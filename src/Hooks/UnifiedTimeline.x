@@ -1405,9 +1405,11 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             continue;
         }
         if (newestA > 0 && SortKey(object) > newestA) {
-            // Newer than A's newest: A's next refresh (which refreshes B too) sorts it in.
+            // 7.3.170: newer than A's newest goes in at the top (it was left
+            // for "A's next refresh", but B refreshes with A and is nearly
+            // always newer, so B's newest tweets never showed; the user: B's
+            // own timeline has tweets the unified one does not).
             newer++;
-            continue;
         }
         // 7.3.151: classed (ClassifyB) once it really goes onto the list, below.
         [bItems addObject:object];
@@ -1475,7 +1477,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             continue;
         }
         long long key = BlockKey(rows);
-        if (key <= 0 || key <= oldestA || (newestA > 0 && key > newestA)) {
+        if (key <= 0 || key <= oldestA) {  // 7.3.170: newer than A goes in at the top too
             modRange++;
             continue;
         }

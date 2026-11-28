@@ -1154,6 +1154,16 @@ static NSDictionary* ModuleInfo(id transformer, id module, NSDictionary* oldCach
         info[@"why"] = [NSString stringWithFormat:@"%lu sections with rows", (unsigned long)filled];
         return info;
     }
+    // 7.3.170: the module's own tweets, whatever happens below; a module that
+    // cannot go in whole still gives them (StatusesOfModule).
+    NSMutableArray* own = [NSMutableArray array];
+    for (id row in rows) {
+        id model = unwrapDataViewItem(row);
+        if (IsStatusItem(model) && model != row && !BoolGetter(model, @"isPromoted") && NumberGetter(model, @"statusID") > 0) {
+            [own addObject:model];
+        }
+    }
+    info[@"statuses"] = own;
     NSString* shape = nil;
     NSUInteger statuses = 0;
     for (id row in rows) {
@@ -1245,6 +1255,29 @@ static void CheckSharedStatus(id aStatus, id bStatus) {
         gStatusShared = YES;
         UnifiedLog(@"A's and B's streams share status objects; rows are told apart by their view models only");
     }
+}
+
+// 7.3.170 (the user: a tweet in a conversation B's own timeline shows, and
+// B's reply in it, never came onto the unified list): a module of B's that
+// cannot go in whole (A has one of its tweets, it has a "show more" row,
+// its rows are shaped unlike A's, it is out of range) used to be left out
+// with every tweet in it. Its tweets now go in one by one, as B's other
+// standalone tweets do, when they are view models of the class A's own
+// standalone rows are.
+static NSMutableArray<NSString*>* gLeftOut;  // the last merge's B tweets left out, for the dump
+
+static void NoteLeftOut(id model, NSString* why) {
+    if (!gLeftOut) gLeftOut = [NSMutableArray array];
+    if (gLeftOut.count >= 40) return;
+    id text = Getter(ActedStatusOf(model), @"text");
+    NSString* snippet = [text isKindOfClass:[NSString class]] ? [(NSString*)text substringToIndex:MIN((NSUInteger)24, [(NSString*)text length])] : @"";
+    snippet = [snippet stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+    [gLeftOut addObject:[NSString stringWithFormat:@"%lld %@ \"%@\"", NumberGetter(model, @"statusID"), why, snippet]];
+}
+
+static NSArray* StatusesOfModule(NSDictionary* info) {
+    NSArray* statuses = info[@"statuses"];
+    return [statuses isKindOfClass:[NSArray class]] ? statuses : @[];
 }
 
 static NSArray* MergedSections(id controller, NSArray* sections) {
@@ -1367,6 +1400,13 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     NSMutableArray* bItems = [NSMutableArray array];
     NSMutableSet<NSNumber*>* both = record[@"both"];
     NSMutableSet<NSNumber*>* bothActed = [NSMutableSet set];  // the originals both have
+    gLeftOut = [NSMutableArray array];
+    NSMutableSet<Class>* rawClasses = [NSMutableSet set];  // what A's standalone rows are
+    for (id item in aItems) {
+        if (unwrapDataViewItem(item) == item && IsStatusItem(item)) [rawClasses addObject:[item class]];
+    }
+    NSHashTable* aloneFromModules = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+    __block NSUInteger modAlone = 0, modAloneSkipped = 0;
     long long oldestB = LLONG_MAX;
     for (id object in bObjects) {
         if (IsStatusItem(object) && SortKey(object) > 0) oldestB = MIN(oldestB, SortKey(object));
@@ -1402,6 +1442,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         }
         if (SortKey(object) <= oldestA) {
             older++;
+            NoteLeftOut(object, @"older than A's bottom");
             continue;
         }
         if (newestA > 0 && SortKey(object) > newestA) {
@@ -1426,6 +1467,33 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     id transformer = ModuleTransformer(controller);
     NSDictionary* oldCache = objc_getAssociatedObject(controller, kModuleCacheKey);
     NSMutableDictionary* newCache = [NSMutableDictionary dictionary];
+    // A module that does not go in whole: its tweets one by one (7.3.170).
+    void (^alone)(NSDictionary*, NSString*) = ^(NSDictionary* info, NSString* why) {
+        for (id model in StatusesOfModule(info)) {
+            long long statusID = NumberGetter(model, @"statusID");
+            long long acted = ActedID(model);
+            if ([aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)])) {
+                [both addObject:@(statusID)];
+                if (acted > 0) [bothActed addObject:@(acted)];
+                continue;  // A's copy shows
+            }
+            if ([bTaken containsObject:@(statusID)]) continue;
+            if (![rawClasses containsObject:[model class]]) {
+                modAloneSkipped++;
+                NoteLeftOut(model, [why stringByAppendingString:@", not a row A has alone"]);
+                continue;
+            }
+            if (SortKey(model) <= 0 || SortKey(model) <= oldestA) {
+                modAloneSkipped++;
+                NoteLeftOut(model, [why stringByAppendingString:@", older than A's bottom"]);
+                continue;
+            }
+            [bItems addObject:model];
+            [bTaken addObject:@(statusID)];
+            [aloneFromModules addObject:model];
+            modAlone++;
+        }
+    };
     for (id object in bObjects) {
         if (IsStatusItem(object)) continue;
         NSString* className = NSStringFromClass([object class]) ?: @"?";
@@ -1446,6 +1514,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 modBad++;
                 NoteModuleWhy(info[@"why"] ?: @"no rows");
             }
+            alone(info, @"module not a plain conversation");
             continue;
         }
         lastShape = info[@"shape"];
@@ -1454,6 +1523,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             NoteModuleWhy([NSString stringWithFormat:@"rows carry %@, A's carry %@", lastShape,
                                                      gAModuleShapes.count ? [[gAModuleShapes allObjects] componentsJoinedByString:@" / "]
                                                                           : @"(A shows no module yet)"]);
+            alone(info, @"module rows unlike A's");
             continue;
         }
         NSMutableArray* children = [NSMutableArray array];
@@ -1474,11 +1544,13 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         }
         if (duplicate) {
             modDupes++;
+            alone(info, @"module shares a tweet with A");
             continue;
         }
         long long key = BlockKey(rows);
         if (key <= 0 || key <= oldestA) {  // 7.3.170: newer than A goes in at the top too
             modRange++;
+            alone(info, @"module out of range");
             continue;
         }
         [bItems addObject:rows];
@@ -1514,7 +1586,9 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                     }
                 } else {
                     [merged addObject:unit];
-                    if (ClassifyB(unit, YES, aBringers, record) == kProvBBoth) followedByA++;
+                    // A module's tweet on its own is B's alone only where B is known to follow (7.3.170).
+                    BOOL fromModule = [aloneFromModules containsObject:unit];
+                    if (ClassifyB(unit, !fromModule, aBringers, record) == kProvBBoth) followedByA++;
                 }
             }
         }
@@ -1551,7 +1625,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             @"(followed by A %lu, newer than A %lu) "
                                             @"both=%lu olderThanA=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
                                             @"B modules seen=%lu inserted=%lu duplicate=%lu untransformable=%lu "
-                                            @"notConversation=%lu outOfRange=%lu",
+                                            @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu)",
                                             (unsigned long)aItems.count, (unsigned long)blocks.count,
                                             (unsigned long)best, (unsigned long)raw, (unsigned long)wrappedCount,
                                             (unsigned long)next, (unsigned long)followedByA, (unsigned long)newer,
@@ -1559,7 +1633,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             (unsigned long)promoted, (unsigned long)(bItems.count - next),
                                             (unsigned long)outOfOrder, (unsigned long)modSeen, (unsigned long)modInserted,
                                             (unsigned long)modDupes, (unsigned long)modBad, (unsigned long)modOther,
-                                            (unsigned long)modRange];
+                                            (unsigned long)modRange, (unsigned long)modAlone, (unsigned long)modAloneSkipped];
     NSMutableArray* result = [sections mutableCopy];
     result[target] = merged;
     return result;
@@ -1901,7 +1975,8 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
     aKept = lead.count + tail.count;
 
     NSMutableArray* bRows = [NSMutableArray array];
-    NSUInteger bStatuses = 0, bModules = 0, bSkipped = 0, promoted = 0;
+    NSUInteger bStatuses = 0, bModules = 0, bSkipped = 0, promoted = 0, bAlone = 0;
+    gLeftOut = [NSMutableArray array];
     id stream = Getter(gBTimeline, @"stream");
     id bObjects = Getter(stream, @"streamObjects");
     if ([bObjects isKindOfClass:[NSArray class]]) {
@@ -1909,6 +1984,10 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
         NSDictionary* oldCache = objc_getAssociatedObject(controller, kModuleCacheKey);
         NSMutableDictionary* newCache = [NSMutableDictionary dictionary];
         NSMutableSet<NSNumber*>* taken = [NSMutableSet set];
+        NSMutableSet<Class>* rawClasses = [NSMutableSet set];  // what B's standalone rows are
+        for (id object in bObjects) {
+            if (IsStatusItem(object)) [rawClasses addObject:[object class]];
+        }
         for (id object in bObjects) {
             if (IsStatusItem(object)) {
                 if (BoolGetter(object, @"isPromoted")) {
@@ -1930,17 +2009,27 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
             }
             NSDictionary* info = ModuleInfo(transformer, object, oldCache, newCache);
             NSArray* rows = info[@"rows"];
-            if (!rows || ![gAModuleShapes containsObject:info[@"shape"]]) {
-                bSkipped++;
-                continue;
-            }
             BOOL duplicate = NO;
             for (id row in rows) {
                 id model = unwrapDataViewItem(row);
                 if (IsStatusItem(model) && [taken containsObject:@(NumberGetter(model, @"statusID"))]) duplicate = YES;
             }
-            if (duplicate) {
+            if (!rows || ![gAModuleShapes containsObject:info[@"shape"]] || duplicate) {
+                // 7.3.170: its tweets one by one, like B's standalone ones.
                 bSkipped++;
+                for (id model in StatusesOfModule(info)) {
+                    long long statusID = NumberGetter(model, @"statusID");
+                    if ([taken containsObject:@(statusID)]) continue;
+                    if (![rawClasses containsObject:[model class]]) {
+                        NoteLeftOut(model, @"B only: module tweet not a row shown alone");
+                        continue;
+                    }
+                    [taken addObject:@(statusID)];
+                    RecordEntry(record, model, kProvBOnly);
+                    [record[@"bOnly"] addObject:@(statusID)];
+                    [bRows addObject:model];
+                    bAlone++;
+                }
                 continue;
             }
             for (id row in rows) {
@@ -1971,9 +2060,9 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
         emptyAskedAt = CFAbsoluteTimeGetCurrent();
         RefreshB(101, @"B only, B's stream empty");
     }
-    gLastMerge = [NSString stringWithFormat:@"B only: B statuses=%lu modules=%lu skipped=%lu promoted=%lu | A rows left out=%lu, "
-                                            @"A's non-tweet rows kept=%lu",
-                                            (unsigned long)bStatuses, (unsigned long)bModules, (unsigned long)bSkipped,
+    gLastMerge = [NSString stringWithFormat:@"B only: B statuses=%lu modules=%lu skipped=%lu (their tweets alone %lu) promoted=%lu | "
+                                            @"A rows left out=%lu, A's non-tweet rows kept=%lu",
+                                            (unsigned long)bStatuses, (unsigned long)bModules, (unsigned long)bSkipped, (unsigned long)bAlone,
                                             (unsigned long)promoted, (unsigned long)aDropped, (unsigned long)aKept];
     return result;
 }
@@ -3923,6 +4012,8 @@ NSString* NFBUnifiedTimelineDebugText(void) {
     [out appendFormat:@"following lists:\n%@", NFBUnifiedFollowSyncDebugText()];
     [out appendFormat:@"reposts as B:\n%@\n", NFBUnifiedRepostDebugText()];
     [out appendFormat:@"B stream watch: %@\n", gBWatchNote];
+    [out appendFormat:@"B tweets left out in the last merge (%lu):\n  %@\n", (unsigned long)gLeftOut.count,
+                      gLeftOut.count ? [gLeftOut componentsJoinedByString:@"\n  "] : @"(none)"];
     [out appendFormat:@"home view: %ld (0 mixed, 2 B only) | last switch: %@\n", (long)HomeView(), gHomeViewNote];
     [out appendFormat:@"merges:\n  %@\n", gMergeHistory.count ? [gMergeHistory componentsJoinedByString:@"\n  "] : @"(none)"];
     [out appendFormat:@"last merge: %@\nB-only ids=%lu both=%lu A-only=%lu blocked=%lu likedAsB=%lu repostedAsB=%lu\n",

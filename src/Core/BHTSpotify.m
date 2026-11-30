@@ -34,6 +34,7 @@ static const uint16_t kLoopbackPort = 8888;
 @property (nonatomic, readwrite) NSTimeInterval lastProgress;
 @property (nonatomic, readwrite) NSTimeInterval lastDuration;
 @property (nonatomic, copy, readwrite) NSString* lastAlbum;
+@property (nonatomic, copy, readwrite) NSString* lastTrackID;
 @property (nonatomic, strong, readwrite) NSDate* lastAnswerAt;
 @end
 
@@ -410,6 +411,7 @@ static NSString* ChallengeForVerifier(NSString* verifier) {
                   NSString* artist = nil;
                   NSString* url = nil;
                   NSString* album = nil;
+                  NSString* trackID = nil;
                   BOOL playing = NO;
                   NSTimeInterval progress = 0, duration = 0;
 
@@ -440,6 +442,9 @@ static NSString* ChallengeForVerifier(NSString* verifier) {
                           url = item[@"external_urls"][@"spotify"];
                           id albumName = [item[@"album"] isKindOfClass:[NSDictionary class]] ? item[@"album"][@"name"] : nil;
                           album = [albumName isKindOfClass:[NSString class]] ? albumName : nil;
+                          trackID = [item[@"type"] isEqual:@"track"] && [item[@"id"] isKindOfClass:[NSString class]]
+                                        ? item[@"id"]
+                                        : nil;
                       }
                   }
                   // A refusal (expired login, rate limit, app restrictions) is an error, not
@@ -463,6 +468,7 @@ static NSString* ChallengeForVerifier(NSString* verifier) {
                           self.lastProgress = progress;
                           self.lastDuration = duration;
                           self.lastAlbum = album;
+                          self.lastTrackID = trackID;
                           self.lastAnswerAt = answeredAt;
                       }
                       if (result) {

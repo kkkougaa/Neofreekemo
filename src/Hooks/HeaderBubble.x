@@ -699,6 +699,8 @@ void NFBNewTweetsLog(NSString* line) {
     }
 }
 
+static NSString* LyricsDebugLine(void);
+
 NSString* NFBBubbleDebugText(void) {
     NSMutableString* out = [NSMutableString string];
     [out appendFormat:@"bubble=%d dday=%d spotify=%d interval=%ld%c",
@@ -708,8 +710,7 @@ NSString* NFBBubbleDebugText(void) {
                       (long)[BHTSettings integerForKey:@"kemo_bubble_spotify_interval"], 10];
     [out appendFormat:@"logoShift: %@%c", gLogoShiftDebug, 10];
     [out appendFormat:@"spotify: connected=%d last=%@%c", [BHTSpotify shared].isConnected, gSpotifyLog, 10];
-    [out appendFormat:@"lyrics=%d %@ line=%ld shown=%@%c", [BHTSettings boolForKey:@"kemo_bubble_lyrics"], gLyricLog,
-                      (long)gLyricIndex, gLyricText ?: @"-", 10];
+    [out appendFormat:@"%@%c", LyricsDebugLine(), 10];
     [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
     [out appendFormat:@"account=%@ badgeLast=%@ lastScan=%@%c", gAccountKey, gBadgeLast, gLastScanText, 10];
     for (NSString* line in gNewTweetsLog) {
@@ -813,27 +814,28 @@ static void CheckDDay(void) {
 
 // MARK: Lyrics
 
-// The song's timed lyrics come from LRCLIB once per song (BHTLyrics); where Spotify is in
-// the song is its last answer plus the time since, so the line changes on time between the
-// checks, which are every few seconds. Each check sets the clock right again.
+// The song's timed lyrics come once per song (BHTLyrics asks BiniLyrics, Musixmatch, Unison,
+// then LRCLIB). Where Spotify is in the song is its last answer plus the time since, so the
+// lyrics move on time between the checks (every 5 seconds), and each check sets the clock right.
 
-static NSString* gLyricKey;                 // "title|artist" the lyrics below belong to
-static NSArray<NSNumber*>* gLyricTimes;      // nil while unknown or when there are none
-static NSArray<NSString*>* gLyricLines;
-static NSUInteger gLyricGeneration;         // a late answer for an old song is dropped
+static NSString* gLyricKey;                  // the song the lyrics below belong to
+static NSArray<BHTLyricLine*>* gLyricLines;  // nil while unknown or when there are none
+static NSUInteger gLyricGeneration;          // a late answer for an old song is dropped
 static NSString* gLyricLog = @"-";
-static NSInteger gLyricIndex = -2;
-static NSString* gLyricText;                // the line on screen, nil when none
+// What is on screen: line i is 2i, the pause after it 2i+1; -2 is nothing.
+static NSInteger gLyricSlot = -2;
+static NSString* gLyricText;
 
-// Lyrics are shown a moment early: the answer is a little old by the time it arrives,
-// and a line read just as it starts feels late.
-static const NSTimeInterval kLyricLead = 0.25;
+// Shown a moment early: the answer is a little old by the time it arrives.
+static const NSTimeInterval kLyricLead = 0.2;
+// A pause this long between two lines shows notes instead of holding the last line.
+static const NSTimeInterval kLyricBreak = 3.0;
 
 static BOOL LyricsEnabled(void) {
     return BubbleEnabled() && [BHTSettings boolForKey:@"kemo_bubble_lyrics"];
 }
 
-// Where Spotify is in the song right now, by its last answer and the time since.
+// Where Spotify is in the song right now.
 static NSTimeInterval LyricsClock(void) {
     BHTSpotify* spotify = [BHTSpotify shared];
     return spotify.lastProgress - [spotify.lastAnswerAt timeIntervalSinceNow] + kLyricLead;
@@ -842,93 +844,139 @@ static NSTimeInterval LyricsClock(void) {
 // MARK: Lyric line view
 
 // The line sits right of the profile picture, in the empty part of the top bar, as plain
-// text (no bubble). Like karaoke, the accent colour fills it from the left as it is sung.
-// LRCLIB times whole lines, not words, so the fill runs evenly from the line's start to a
-// little before the next line's start; it is a guide, not word timing. A line wider than
-// the space scrolls along so the part being sung stays in view.
+// text. Like karaoke, the accent colour fills it as it is sung: word by word when the source
+// times words (BiniLyrics, Musixmatch, Unison often do), else evenly across the line (LRCLIB
+// times lines only, so then it is a guide). A line wider than the space scrolls with the fill.
 
 static const NSInteger kLyricHostTag = 0x4E464C59;
 static const NSInteger kLyricStageTag = 0x4E464C5A;
 static const NSInteger kLyricLineTag = 0x4E464C5B;
 static const CGFloat kLyricHeight = 30.0;
 
-@interface NFBLyricLine : UIView
+@interface NFBLyricLineView : UIView
 @property (nonatomic, strong) UIView* content;
 @property (nonatomic, strong) CALayer* fillMask;
-@property (nonatomic, copy) NSString* text;
-@property (nonatomic, assign) NSInteger index;
+@property (nonatomic, strong) BHTLyricLine* line; // nil for a pause
+@property (nonatomic, assign) NSInteger slot;
 @property (nonatomic, assign) CGFloat textWidth;
+@property (nonatomic, assign) NSTimeInterval from; // when the fill starts and ends
+@property (nonatomic, assign) NSTimeInterval to;   // (line timing and pauses)
+@property (nonatomic, copy) NSArray<NSValue*>* wordSpans; // x from and to of each word
 @end
 
-@implementation NFBLyricLine
+@implementation NFBLyricLineView
 @end
 
-static NFBLyricLine* MakeLyricLine(NSString* text, NSInteger index, CGSize size) {
-    NFBLyricLine* line = [[NFBLyricLine alloc] initWithFrame:CGRectMake(0, 0, size.width, size.height)];
-    line.tag = kLyricLineTag;
-    line.userInteractionEnabled = NO;
-    line.text = text;
-    line.index = index;
+static UIFont* LyricFont(void) {
+    return [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+}
 
-    UIFont* font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+static NFBLyricLineView* MakeLyricLineView(NSString* text, BHTLyricLine* model, NSInteger slot,
+                                           NSTimeInterval from, NSTimeInterval to, CGSize size) {
+    NFBLyricLineView* view = [[NFBLyricLineView alloc] initWithFrame:CGRectMake(0, 0, size.width, size.height)];
+    view.tag = kLyricLineTag;
+    view.userInteractionEnabled = NO;
+    view.line = model;
+    view.slot = slot;
+    view.from = from;
+    view.to = to;
+
+    UIFont* font = LyricFont();
+    NSDictionary* attributes = @{NSFontAttributeName : font};
+    // With word timing the text is put together from the words, so their places are known.
+    if (model.words.count) {
+        NSMutableString* built = [NSMutableString string];
+        NSMutableArray<NSValue*>* spans = [NSMutableArray array];
+        for (BHTLyricWord* word in model.words) {
+            if (built.length && !word.joined) {
+                [built appendString:@" "];
+            }
+            CGFloat x0 = [built sizeWithAttributes:attributes].width;
+            [built appendString:word.text];
+            CGFloat x1 = [built sizeWithAttributes:attributes].width;
+            [spans addObject:[NSValue valueWithCGPoint:CGPointMake(x0, x1)]];
+        }
+        text = built;
+        view.wordSpans = spans;
+    }
+
     UILabel* base = [UILabel new];
     base.text = text;
     base.font = font;
     base.textColor = [[UIColor labelColor] colorWithAlphaComponent:0.32];
     CGFloat width = ceil([base sizeThatFits:CGSizeMake(CGFLOAT_MAX, size.height)].width);
-    line.textWidth = width;
+    view.textWidth = width;
 
     UILabel* fill = [UILabel new];
     fill.text = text;
     fill.font = font;
     fill.textColor = CurrentAccentColor();
 
-    line.content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, size.height)];
-    base.frame = line.content.bounds;
-    fill.frame = line.content.bounds;
-    [line.content addSubview:base];
-    [line.content addSubview:fill];
-    line.fillMask = [CALayer layer];
-    line.fillMask.backgroundColor = [UIColor blackColor].CGColor;
-    line.fillMask.frame = CGRectMake(0, 0, 0, size.height);
-    fill.layer.mask = line.fillMask;
-    [line addSubview:line.content];
-    return line;
+    view.content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, size.height)];
+    base.frame = view.content.bounds;
+    fill.frame = view.content.bounds;
+    [view.content addSubview:base];
+    [view.content addSubview:fill];
+    view.fillMask = [CALayer layer];
+    view.fillMask.backgroundColor = [UIColor blackColor].CGColor;
+    view.fillMask.frame = CGRectMake(0, 0, 0, size.height);
+    fill.layer.mask = view.fillMask;
+    [view addSubview:view.content];
+    return view;
 }
 
-// Every frame: how far the line on screen is sung, and hidden while the bubble talks.
+// How far along the line the fill has got at `at`.
+static CGFloat LyricFilled(NFBLyricLineView* view, NSTimeInterval at) {
+    NSArray<BHTLyricWord*>* words = view.line.words;
+    if (words.count && view.wordSpans.count == words.count) {
+        CGFloat x = 0;
+        for (NSUInteger k = 0; k < words.count; k++) {
+            BHTLyricWord* word = words[k];
+            CGPoint span = view.wordSpans[k].CGPointValue;
+            if (at < word.start) {
+                break;
+            }
+            NSTimeInterval end = word.end > word.start ? word.end : word.start + 0.3;
+            if (at < end) {
+                return span.x + (span.y - span.x) * (at - word.start) / (end - word.start);
+            }
+            x = span.y;
+        }
+        return x;
+    }
+    if (view.to <= view.from) {
+        return 0;
+    }
+    return view.textWidth * MAX(0, MIN(1, (at - view.from) / (view.to - view.from)));
+}
+
+// Every frame: the fill, the scroll, and stepping aside while the bubble talks.
 static void UpdateLyricFill(UIView* host) {
     UIView* stage = [host viewWithTag:kLyricStageTag];
-    NFBLyricLine* line = (NFBLyricLine*)[stage viewWithTag:kLyricLineTag];
     if (!stage) {
         return;
     }
     CGFloat wanted = [host.window viewWithTag:kBubbleTag] ? 0 : 1;
     if (fabs(stage.alpha - wanted) > 0.01) {
-        stage.alpha += (wanted - stage.alpha) * 0.2; // eases out of the bubble's way
+        stage.alpha += (wanted - stage.alpha) * 0.2;
         if (fabs(stage.alpha - wanted) < 0.02) {
             stage.alpha = wanted;
         }
     }
-    if (![line isKindOfClass:[NFBLyricLine class]] || line.index < 0 ||
-        line.index >= (NSInteger)gLyricTimes.count) {
+    NFBLyricLineView* view = (NFBLyricLineView*)[stage viewWithTag:kLyricLineTag];
+    if (![view isKindOfClass:[NFBLyricLineView class]]) {
         return;
     }
-    double start = gLyricTimes[line.index].doubleValue;
-    double next = line.index + 1 < (NSInteger)gLyricTimes.count ? gLyricTimes[line.index + 1].doubleValue
-                                                                : start + 5;
-    double span = MAX(0.4, MIN((next - start) * 0.9, 8.0));
-    double sung = MAX(0, MIN(1, (LyricsClock() - start) / span));
-    CGFloat filled = line.textWidth * sung;
+    CGFloat filled = LyricFilled(view, LyricsClock());
     CGFloat room = CGRectGetWidth(stage.bounds);
     // Scrolls only when the line does not fit, keeping the filling edge a little past the middle.
-    CGFloat offset = MAX(0, MIN(filled - room * 0.6, line.textWidth - room));
+    CGFloat offset = MAX(0, MIN(filled - room * 0.6, view.textWidth - room));
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    line.fillMask.frame = CGRectMake(0, 0, filled, CGRectGetHeight(line.bounds));
-    CGRect frame = line.content.frame;
+    view.fillMask.frame = CGRectMake(0, 0, filled, CGRectGetHeight(view.bounds));
+    CGRect frame = view.content.frame;
     frame.origin.x = -offset;
-    line.content.frame = frame;
+    view.content.frame = frame;
     [CATransaction commit];
 }
 
@@ -946,6 +994,7 @@ static void UpdateLyricFill(UIView* host) {
 
 static NFBLyricFollow* gLyricFollow;
 
+// Puts the line of gLyricSlot on screen (or takes the lyrics away when there is none).
 static void RenderLyric(void) {
     UIWindow* window = NFBKeyWindow();
     UIImageView* logo = window ? HeaderLogoInWindow(window) : nil;
@@ -987,13 +1036,32 @@ static void RenderLyric(void) {
         [gLyricFollow attachHost:host logo:logo];
     }
     UIView* stage = [host viewWithTag:kLyricStageTag];
-    NFBLyricLine* old = (NFBLyricLine*)[stage viewWithTag:kLyricLineTag];
-    if ([old isKindOfClass:[NFBLyricLine class]] && old.index == gLyricIndex &&
-        [old.text isEqualToString:gLyricText]) {
+    NFBLyricLineView* old = (NFBLyricLineView*)[stage viewWithTag:kLyricLineTag];
+    if ([old isKindOfClass:[NFBLyricLineView class]] && old.slot == gLyricSlot) {
         return;
     }
-    NFBLyricLine* line = MakeLyricLine(gLyricText, gLyricIndex, stage.bounds.size);
-    [stage addSubview:line];
+
+    // What fills and over how long, for lines without word timing and for pauses.
+    NSInteger index = gLyricSlot / 2;
+    BOOL pause = gLyricSlot % 2 == 1;
+    BHTLyricLine* model = index < (NSInteger)gLyricLines.count ? gLyricLines[index] : nil;
+    BHTLyricLine* next = index + 1 < (NSInteger)gLyricLines.count ? gLyricLines[index + 1] : nil;
+    NSTimeInterval from = model.start;
+    NSTimeInterval to;
+    if (pause) {
+        from = model.end > 0 ? model.end : model.start;
+        to = next ? next.start : from + 5;
+        model = nil;
+    } else if (model.text.length == 0) {
+        // An empty LRC line is a pause too.
+        to = next ? next.start : from + 5;
+        model = nil;
+    } else {
+        to = model.end > model.start ? model.end
+                                     : model.start + MAX(0.4, MIN(((next ? next.start : model.start + 5) - model.start) * 0.9, 8.0));
+    }
+    NFBLyricLineView* view = MakeLyricLineView(gLyricText, model, gLyricSlot, from, to, stage.bounds.size);
+    [stage addSubview:view];
     UpdateLyricFill(host);
     if (old) {
         // The sung line rolls up and away while the next one rises in, as on a karaoke screen.
@@ -1009,26 +1077,43 @@ static void RenderLyric(void) {
                 [old removeFromSuperview];
             }];
     }
-    line.alpha = 0;
-    line.transform = CGAffineTransformMakeTranslation(0, 14);
+    view.alpha = 0;
+    view.transform = CGAffineTransformMakeTranslation(0, 14);
     [UIView animateWithDuration:0.45
                           delay:old ? 0.05 : 0
          usingSpringWithDamping:0.8
           initialSpringVelocity:0
                         options:0
                      animations:^{
-                         line.alpha = 1;
-                         line.transform = CGAffineTransformIdentity;
+                         view.alpha = 1;
+                         view.transform = CGAffineTransformIdentity;
                      }
                      completion:nil];
 }
 
-static void SetLyricText(NSString* text) {
-    if (text == gLyricText || [text isEqualToString:gLyricText]) {
+static void ShowLyricSlot(NSInteger slot) {
+    if (slot == gLyricSlot) {
+        // The top bar can be rebuilt (a tab switch, the logo leaving and coming back).
+        if (gLyricText && ![NFBKeyWindow() viewWithTag:kLyricHostTag]) {
+            RenderLyric();
+        }
         return;
     }
-    gLyricText = text;
+    gLyricSlot = slot;
+    if (slot < 0) {
+        gLyricText = nil;
+    } else if (slot % 2 == 1) {
+        gLyricText = @"♪ ♪ ♪";
+    } else {
+        NSString* text = gLyricLines[slot / 2].text;
+        gLyricText = text.length ? text : @"♪ ♪ ♪";
+    }
     RenderLyric();
+}
+
+static NSString* LyricsDebugLine(void) {
+    return [NSString stringWithFormat:@"lyrics=%d %@ slot=%ld shown=%@", [BHTSettings boolForKey:@"kemo_bubble_lyrics"],
+                                      gLyricLog, (long)gLyricSlot, gLyricText ?: @"-"];
 }
 
 // Called with every Spotify answer (title nil when nothing is playing).
@@ -1036,83 +1121,81 @@ static void LyricsTrackUpdate(NSString* title, NSString* artist) {
     if (!LyricsEnabled()) {
         return;
     }
-    NSString* key = title.length ? [NSString stringWithFormat:@"%@|%@", title, artist ?: @""] : nil;
+    BHTSpotify* spotify = [BHTSpotify shared];
+    NSString* key = title.length ? [NSString stringWithFormat:@"%@|%@|%@", spotify.lastTrackID ?: @"", title, artist ?: @""]
+                                 : nil;
     if (key && [key isEqualToString:gLyricKey]) {
         return;
     }
     gLyricKey = key;
-    gLyricTimes = nil;
     gLyricLines = nil;
-    gLyricIndex = -2;
     NSUInteger generation = ++gLyricGeneration;
-    SetLyricText(nil);
+    ShowLyricSlot(-2);
     if (!key) {
         gLyricLog = @"nothing playing";
         return;
     }
-    BHTSpotify* spotify = [BHTSpotify shared];
     gLyricLog = [NSString stringWithFormat:@"looking up %@", key];
-    [BHTLyrics fetchForTitle:title
-                      artist:artist
-                       album:spotify.lastAlbum
-                    duration:spotify.lastDuration
-                  completion:^(NSArray<NSNumber*>* times, NSArray<NSString*>* lines, NSString* note) {
-                      if (generation != gLyricGeneration) {
-                          return;
-                      }
-                      gLyricTimes = times;
-                      gLyricLines = lines;
-                      gLyricLog = [NSString stringWithFormat:@"%@: %@, %lu lines", key, note,
-                                                             (unsigned long)times.count];
-                      if ([note hasPrefix:@"error"]) {
-                          gLyricKey = nil; // asked again with the next check
-                      }
-                  }];
+    [BHTLyrics fetchForTrackID:spotify.lastTrackID
+                         title:title
+                        artist:artist
+                         album:spotify.lastAlbum
+                      duration:spotify.lastDuration
+                    completion:^(NSArray<BHTLyricLine*>* lines, NSString* note) {
+                        if (generation != gLyricGeneration) {
+                            return;
+                        }
+                        gLyricLines = lines;
+                        gLyricLog = [NSString stringWithFormat:@"%@: %@", key, note];
+                        if (!lines && [note containsString:@"error"]) {
+                            gLyricKey = nil; // a network failure: asked again with the next check
+                        }
+                    }];
 }
 
-// Ten times a second: which line is being sung right now.
+// Ten times a second: which line (or pause) is being sung right now.
 static void LyricsStep(void) {
     BHTSpotify* spotify = [BHTSpotify shared];
     BOOL active = [UIApplication sharedApplication].applicationState == UIApplicationStateActive;
-    if (!LyricsEnabled() || !active || gLyricTimes.count == 0 || !spotify.lastIsPlaying ||
-        !spotify.lastAnswerAt || -[spotify.lastAnswerAt timeIntervalSinceNow] > 60) {
-        gLyricIndex = -2;
-        SetLyricText(nil);
+    NSUInteger count = gLyricLines.count;
+    if (!LyricsEnabled() || !active || count == 0 || !spotify.lastIsPlaying || !spotify.lastAnswerAt ||
+        -[spotify.lastAnswerAt timeIntervalSinceNow] > 60) {
+        ShowLyricSlot(-2);
         return;
     }
     NSTimeInterval at = LyricsClock();
     if (spotify.lastDuration > 0 && at > spotify.lastDuration + 1) {
-        // Past the end: the next song has started and the next check will say which.
-        SetLyricText(nil);
+        ShowLyricSlot(-2); // past the end: the next check will name the next song
         return;
     }
     // The last line that has started (binary search over the start times).
-    NSInteger low = 0, high = (NSInteger)gLyricTimes.count - 1, index = -1;
+    NSInteger low = 0, high = (NSInteger)count - 1, index = -1;
     while (low <= high) {
         NSInteger mid = (low + high) / 2;
-        if (gLyricTimes[mid].doubleValue <= at) {
+        if (gLyricLines[mid].start <= at) {
             index = mid;
             low = mid + 1;
         } else {
             high = mid - 1;
         }
     }
-    if (index == gLyricIndex) {
-        // The top bar can be rebuilt (a tab switch, the logo leaving and coming back).
-        if (gLyricText && ![NFBKeyWindow() viewWithTag:kLyricHostTag]) {
-            RenderLyric();
-        }
-        return;
-    }
-    gLyricIndex = index;
     if (index < 0) {
-        SetLyricText(nil); // before the first line
+        ShowLyricSlot(-2); // before the first line
         return;
     }
-    NSString* line = gLyricLines[index];
-    // A gap in the singing shows notes instead of an empty bar.
-    gLyricText = line.length ? line : @"♪ ♪ ♪";
-    RenderLyric();
+    BHTLyricLine* line = gLyricLines[index];
+    BHTLyricLine* next = index + 1 < (NSInteger)count ? gLyricLines[index + 1] : nil;
+    if (line.end > line.start && at > line.end + 0.3) {
+        if (!next) {
+            ShowLyricSlot(-2); // the last line is over
+            return;
+        }
+        if (next.start - line.end >= kLyricBreak) {
+            ShowLyricSlot(index * 2 + 1);
+            return;
+        }
+    }
+    ShowLyricSlot(index * 2);
 }
 
 // MARK: Spotify

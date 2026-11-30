@@ -23,6 +23,8 @@
 @property (nonatomic, readonly) NSTimeInterval lastDuration;
 // The album of the last track (for the lyrics lookup), nil for an episode.
 @property (nonatomic, copy, readonly) NSString* lastAlbum;
+// Spotify's id of the last track (Musixmatch matches lyrics by it), nil for an episode.
+@property (nonatomic, copy, readonly) NSString* lastTrackID;
 @property (nonatomic, strong, readonly) NSDate* lastAnswerAt;
 
 // Opens Spotify's login page; the completion runs on the main queue.

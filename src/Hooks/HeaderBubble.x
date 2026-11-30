@@ -1137,6 +1137,7 @@ static void LyricsTrackUpdate(NSString* title, NSString* artist) {
     }
     gLyricLog = [NSString stringWithFormat:@"looking up %@", key];
     [BHTLyrics fetchForTrackID:spotify.lastTrackID
+                          isrc:spotify.lastISRC
                          title:title
                         artist:artist
                          album:spotify.lastAlbum

@@ -49,12 +49,15 @@ static id JSONFrom(id value) {
                                                 : nil;
 }
 
-// "83.2", "1:23.2", "00:01:23.200", "83.2s" -> seconds; -1 when unreadable.
+// "83.2", "1:23.2", "00:01:23.200", "83.2s", "500ms" -> seconds; -1 when unreadable.
 static NSTimeInterval ClockTime(NSString* text) {
     if (!IsString(text)) {
         return -1;
     }
     NSString* t = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if ([t hasSuffix:@"ms"]) {
+        return [[t substringToIndex:t.length - 2] doubleValue] / 1000.0;
+    }
     if ([t hasSuffix:@"s"]) {
         t = [t substringToIndex:t.length - 1];
     }
@@ -286,6 +289,7 @@ static NSString* Failure(NSInteger status, NSError* error) {
 
 @interface BHTLyricsQuery : NSObject
 @property (nonatomic, copy) NSString* trackID;
+@property (nonatomic, copy) NSString* isrc;
 @property (nonatomic, copy) NSString* title;
 @property (nonatomic, copy) NSString* artist;
 @property (nonatomic, copy) NSString* album;
@@ -303,7 +307,7 @@ static NSString* Seconds(NSTimeInterval duration) {
 
 // Searched by name; answers with candidates (length, word or line timing, and a link to the
 // TTML file), and the file is a second request.
-static void AskBini(BHTLyricsQuery* q, BHTLyricsDone done) {
+static void AskBiniSearch(BHTLyricsQuery* q, BHTLyricsDone done) {
     NSMutableDictionary* query = [@{@"track" : q.title, @"artist" : q.artist} mutableCopy];
     if (q.duration > 0) {
         query[@"duration"] = Seconds(q.duration);
@@ -325,8 +329,9 @@ static void AskBini(BHTLyricsQuery* q, BHTLyricsDone done) {
                 continue;
             }
             double length = Number(found[@"duration"]);
-            double gap = q.duration > 0 && length > 0 ? fabs(length - q.duration) : 0;
-            if (gap > kLengthSlack) {
+            // A candidate without a length is kept, but behind any that has a close one.
+            double gap = q.duration > 0 ? (length > 0 ? fabs(length - q.duration) : kLengthSlack) : 0;
+            if (length > 0 && gap > kLengthSlack) {
                 continue;
             }
             BOOL word = [found[@"timing_type"] isEqual:@"word"];
@@ -350,6 +355,26 @@ static void AskBini(BHTLyricsQuery* q, BHTLyricsDone done) {
             NSArray* lines = [BHTLyrics linesFromTTML:ttml];
             done(lines, lines ? nil : @"unreadable TTML", NO);
         });
+    });
+}
+
+// BiniLyrics' files now live on lrc.red under the recording's ISRC: with Spotify's ISRC that
+// is the exact recording, so it is asked first, and the search by name only when it has none.
+static void AskBini(BHTLyricsQuery* q, BHTLyricsDone done) {
+    if (!IsString(q.isrc)) {
+        AskBiniSearch(q, done);
+        return;
+    }
+    NSString* code = [q.isrc stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet alphanumericCharacterSet]];
+    NSURL* url = [NSURL URLWithString:[NSString stringWithFormat:@"https://lrc.red/s/%@.ttml", code]];
+    Fetch(url, nil, ^(NSData* file, NSInteger status, NSError* error) {
+        NSString* ttml = status == 200 && file ? [[NSString alloc] initWithData:file encoding:NSUTF8StringEncoding] : nil;
+        NSArray* lines = [BHTLyrics linesFromTTML:ttml];
+        if (lines.count) {
+            done(lines, nil, NO);
+            return;
+        }
+        AskBiniSearch(q, done);
     });
 }
 
@@ -737,6 +762,7 @@ static void AskFrom(NSUInteger i, BHTLyricsQuery* q, NSString* key, NSMutableArr
 }
 
 + (void)fetchForTrackID:(NSString*)trackID
+                   isrc:(NSString*)isrc
                   title:(NSString*)title
                  artist:(NSString*)artist
                   album:(NSString*)album
@@ -754,6 +780,7 @@ static void AskFrom(NSUInteger i, BHTLyricsQuery* q, NSString* key, NSMutableArr
     }
     BHTLyricsQuery* q = [BHTLyricsQuery new];
     q.trackID = trackID;
+    q.isrc = isrc;
     q.title = title;
     q.artist = artist;
     q.album = album;

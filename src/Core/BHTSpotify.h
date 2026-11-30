@@ -25,6 +25,8 @@
 @property (nonatomic, copy, readonly) NSString* lastAlbum;
 // Spotify's id of the last track (Musixmatch matches lyrics by it), nil for an episode.
 @property (nonatomic, copy, readonly) NSString* lastTrackID;
+// The recording's ISRC (BiniLyrics files lyrics under it), nil when Spotify gives none.
+@property (nonatomic, copy, readonly) NSString* lastISRC;
 @property (nonatomic, strong, readonly) NSDate* lastAnswerAt;
 
 // Opens Spotify's login page; the completion runs on the main queue.

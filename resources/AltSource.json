@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.170",
+      "subtitle": "NeoFreeBird version 7.3.171",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.170",
-          "buildVersion": "170",
-          "date": "2026-11-28T17:30:06Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.170/NeoFreeBird-Twitter-sideloaded_7.3.170_12.44.ipa",
-          "size": 273934414,
+          "version": "7.3.171",
+          "buildVersion": "171",
+          "date": "2026-11-30T02:35:46Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.171/NeoFreeBird-Twitter-sideloaded_7.3.171_12.44.ipa",
+          "size": 273978271,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 홈: B의 대화 묶음(답글·스레드)이 통째로 빠지던 문제를 고쳐, 안의 트윗이 하나씩 보여요. A보다 새 B 트윗도 맨 위에 들어가요."
+          "localizedDescription": "Spotify 실시간 가사: 프로필 사진 옆에 지금 부르는 줄이 노래방처럼 차올라요. 일본어엔 후리가나, 긴 줄은 나눠서 보여주고, 탭하면 끄고 켜요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.170",
-      "versionDate": "2026-11-28T17:30:06Z",
-      "versionDescription": "통합 홈: B의 대화 묶음(답글·스레드)이 통째로 빠지던 문제를 고쳐, 안의 트윗이 하나씩 보여요. A보다 새 B 트윗도 맨 위에 들어가요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.170/NeoFreeBird-Twitter-sideloaded_7.3.170_12.44.ipa",
-      "size": 273934414
+      "version": "7.3.171",
+      "versionDate": "2026-11-30T02:35:46Z",
+      "versionDescription": "Spotify 실시간 가사: 프로필 사진 옆에 지금 부르는 줄이 노래방처럼 차올라요. 일본어엔 후리가나, 긴 줄은 나눠서 보여주고, 탭하면 끄고 켜요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.171/NeoFreeBird-Twitter-sideloaded_7.3.171_12.44.ipa",
+      "size": 273978271
     }
   ]
 }

@@ -412,3 +412,4 @@
 "KEMO_CHIRP_FONT_ERROR_WOFF" = "Web fonts (.woff) can't be used. Pick an .otf or .ttf file.";
 "KEMO_CHIRP_FONT_ERROR_OPEN" = "This file can't be opened as a font.";
 "KEMO_CHIRP_FONT_ERROR_RENAME" = "This font is in a format that can't be renamed for Chirp.";
+"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify lyrics live in the bubble (LRCLIB)";

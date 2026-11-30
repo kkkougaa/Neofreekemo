@@ -4,6 +4,7 @@
 //
 
 #import "Core/BHTEvents.h"
+#import "Core/BHTLyrics.h"
 #import "Core/BHTSpotify.h"
 #import "HookHelpers.h"
 
@@ -39,6 +40,8 @@ static BOOL BubbleEnabled(void) {
 // roll to the next value.
 @property (nonatomic, strong) UILabel* numberLabel;
 @property (nonatomic, assign) NSUInteger digitCount;
+// Set when the bubble shows a line of the song's lyrics: the next line slides in over it.
+@property (nonatomic, assign) BOOL lyric;
 @end
 
 @implementation NFBBubbleView
@@ -70,6 +73,8 @@ static NSUInteger gNewShown; // how many new tweets are still above the screen
 static NSString* gShownText;
 static BOOL gTransientSpotify; // the notice is a song change: Spotify mark and floating notes
 static NSString* gTransientSymbol; // otherwise: SF Symbol name for a notice, or nil
+// The lyric line being sung (Spotify), shown only when there is nothing else to say.
+static NSString* gLyricText;
 
 // The official Spotify mark, shipped as nfb_spotify_logo.png in the tweak bundle.
 static UIImage* SpotifyMark(void) {
@@ -336,6 +341,12 @@ static void RenderBubble(void) {
     NSString* text = (gTransientText && gPersistentText)
                          ? [NSString stringWithFormat:@"%@ · %@", gPersistentText, gTransientText]
                          : (gTransientText ?: gPersistentText);
+    // Lyrics fill the place when nothing else is being said; a notice covers them for its
+    // five seconds and the lyrics come back after.
+    BOOL lyricMode = text.length == 0 && gLyricText.length > 0;
+    if (lyricMode) {
+        text = gLyricText;
+    }
     UIWindow* window = NFBKeyWindow();
     UIImageView* logo = window ? HeaderLogoInWindow(window) : nil;
     UIView* existing = [window viewWithTag:kBubbleTag];
@@ -349,8 +360,8 @@ static void RenderBubble(void) {
     }
     BOOL withSpotify = gTransientText && gTransientSpotify;
     NSString* symbol = (gTransientText && !gTransientSpotify) ? gTransientSymbol : nil;
-    BOOL withMark = withSpotify || symbol.length > 0;
-    NSString* shownKey = [NSString stringWithFormat:@"%@|%d|%@", text, withSpotify, symbol ?: @""];
+    BOOL withMark = withSpotify || symbol.length > 0 || lyricMode;
+    NSString* shownKey = [NSString stringWithFormat:@"%@|%d|%@|%d", text, withSpotify, symbol ?: @"", lyricMode];
     if (existing && [gShownText isEqualToString:shownKey]) {
         return;
     }
@@ -417,6 +428,11 @@ static void RenderBubble(void) {
         label.font = font;
         label.textColor = [UIColor whiteColor];
         label.lineBreakMode = NSLineBreakByTruncatingTail;
+        if (lyricMode) {
+            // A long line shrinks a little before it is cut short.
+            label.adjustsFontSizeToFitWidth = YES;
+            label.minimumScaleFactor = 0.72;
+        }
         textWidth = ceil([label sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
     }
     // The Spotify mark takes the place of the music note in front of the title.
@@ -427,6 +443,7 @@ static void RenderBubble(void) {
         initWithFrame:CGRectMake(right - width, 0, width, kBubbleHeight)];
     bubble.tag = kBubbleTag;
     bubble.userInteractionEnabled = NO;
+    bubble.lyric = lyricMode;
 
     CAShapeLayer* shape = [CAShapeLayer layer];
     shape.path = BubblePath(width, kBubbleHeight).CGPath;
@@ -448,7 +465,7 @@ static void RenderBubble(void) {
     }
     if (withMark) {
         UIImage* markImage = SpotifyMark();
-        if (!withSpotify) {
+        if (!withSpotify && !lyricMode) {
             UIImageSymbolConfiguration* config =
                 [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
             markImage = [[UIImage systemImageNamed:symbol withConfiguration:config]
@@ -478,11 +495,40 @@ static void RenderBubble(void) {
     }
     [gFollow attachHost:host logo:logo];
 
-    if (existing) {
+    BOOL lyricToLyric = lyricMode && [existing isKindOfClass:[NFBBubbleView class]] &&
+                        ((NFBBubbleView*)existing).lyric;
+    if (lyricToLyric) {
+        // The next lyric line: the old one drifts up and fades while the new one rises in.
+        UIView* oldHost = existing.superview.tag == kBubbleHostTag ? existing.superview : existing;
+        existing.tag = 0;
+        [UIView animateWithDuration:0.28
+            delay:0
+            options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState
+            animations:^{
+                existing.alpha = 0;
+                existing.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(0.94, 0.94),
+                                                             CGAffineTransformMakeTranslation(0, -9));
+            }
+            completion:^(BOOL finished) {
+                [oldHost removeFromSuperview];
+            }];
+        bubble.alpha = 0;
+        bubble.transform = CGAffineTransformMakeTranslation(0, 9);
+        [UIView animateWithDuration:0.42
+                              delay:0.06
+             usingSpringWithDamping:0.78
+              initialSpringVelocity:0
+                            options:0
+                         animations:^{
+                             bubble.alpha = 1;
+                             bubble.transform = CGAffineTransformIdentity;
+                         }
+                         completion:nil];
+    } else if (existing) {
         // Just a change of words (or of the count): swapped in place.
         RemoveHostOf(existing);
     } else {
-        if ([BHTSettings boolForKey:@"kemo_haptics"]) {
+        if (!lyricMode && [BHTSettings boolForKey:@"kemo_haptics"]) {
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
         }
         bubble.alpha = 0;
@@ -502,7 +548,7 @@ static void RenderBubble(void) {
     if (withSpotify && !existing) {
         StartNoteEffect(window, right - width, CGRectGetMidY(logoFrame));
     }
-    if (!existing) {
+    if (!existing && !lyricMode) {
         BlinkLogo(logo);
     }
 }
@@ -706,6 +752,8 @@ NSString* NFBBubbleDebugText(void) {
                       (long)[BHTSettings integerForKey:@"kemo_bubble_spotify_interval"], 10];
     [out appendFormat:@"logoShift: %@%c", gLogoShiftDebug, 10];
     [out appendFormat:@"spotify: connected=%d last=%@%c", [BHTSpotify shared].isConnected, gSpotifyLog, 10];
+    [out appendFormat:@"lyrics=%d %@ line=%ld shown=%@%c", [BHTSettings boolForKey:@"kemo_bubble_lyrics"], gLyricLog,
+                      (long)gLyricIndex, gLyricText ?: @"-", 10];
     [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
     [out appendFormat:@"account=%@ badgeLast=%@ lastScan=%@%c", gAccountKey, gBadgeLast, gLastScanText, 10];
     for (NSString* line in gNewTweetsLog) {
@@ -807,6 +855,114 @@ static void CheckDDay(void) {
     }
 }
 
+// MARK: Lyrics
+
+// The song's timed lyrics come from LRCLIB once per song (BHTLyrics); where Spotify is in
+// the song is its last answer plus the time since, so the line changes on time between the
+// checks, which are every few seconds. Each check sets the clock right again.
+
+static NSString* gLyricKey;                 // "title|artist" the lyrics below belong to
+static NSArray<NSNumber*>* gLyricTimes;      // nil while unknown or when there are none
+static NSArray<NSString*>* gLyricLines;
+static NSUInteger gLyricGeneration;         // a late answer for an old song is dropped
+static NSString* gLyricLog = @"-";
+static NSInteger gLyricIndex = -2;
+
+// Lyrics are shown a moment early: the answer is a little old by the time it arrives,
+// and a line read just as it starts feels late.
+static const NSTimeInterval kLyricLead = 0.35;
+
+static BOOL LyricsEnabled(void) {
+    return BubbleEnabled() && [BHTSettings boolForKey:@"kemo_bubble_lyrics"];
+}
+
+static void SetLyricText(NSString* text) {
+    if (text == gLyricText || [text isEqualToString:gLyricText]) {
+        return;
+    }
+    gLyricText = text;
+    RenderBubble();
+}
+
+// Called with every Spotify answer (title nil when nothing is playing).
+static void LyricsTrackUpdate(NSString* title, NSString* artist) {
+    if (!LyricsEnabled()) {
+        return;
+    }
+    NSString* key = title.length ? [NSString stringWithFormat:@"%@|%@", title, artist ?: @""] : nil;
+    if (key && [key isEqualToString:gLyricKey]) {
+        return;
+    }
+    gLyricKey = key;
+    gLyricTimes = nil;
+    gLyricLines = nil;
+    gLyricIndex = -2;
+    NSUInteger generation = ++gLyricGeneration;
+    SetLyricText(nil);
+    if (!key) {
+        gLyricLog = @"nothing playing";
+        return;
+    }
+    BHTSpotify* spotify = [BHTSpotify shared];
+    gLyricLog = [NSString stringWithFormat:@"looking up %@", key];
+    [BHTLyrics fetchForTitle:title
+                      artist:artist
+                       album:spotify.lastAlbum
+                    duration:spotify.lastDuration
+                  completion:^(NSArray<NSNumber*>* times, NSArray<NSString*>* lines, NSString* note) {
+                      if (generation != gLyricGeneration) {
+                          return;
+                      }
+                      gLyricTimes = times;
+                      gLyricLines = lines;
+                      gLyricLog = [NSString stringWithFormat:@"%@: %@, %lu lines", key, note,
+                                                             (unsigned long)times.count];
+                      if ([note hasPrefix:@"error"]) {
+                          gLyricKey = nil; // asked again with the next check
+                      }
+                  }];
+}
+
+// Ten times a second: which line is being sung right now.
+static void LyricsStep(void) {
+    BHTSpotify* spotify = [BHTSpotify shared];
+    BOOL active = [UIApplication sharedApplication].applicationState == UIApplicationStateActive;
+    if (!LyricsEnabled() || !active || gLyricTimes.count == 0 || !spotify.lastIsPlaying ||
+        !spotify.lastAnswerAt || -[spotify.lastAnswerAt timeIntervalSinceNow] > 60) {
+        gLyricIndex = -2;
+        SetLyricText(nil);
+        return;
+    }
+    NSTimeInterval at = spotify.lastProgress - [spotify.lastAnswerAt timeIntervalSinceNow] + kLyricLead;
+    if (spotify.lastDuration > 0 && at > spotify.lastDuration + 1) {
+        // Past the end: the next song has started and the next check will say which.
+        SetLyricText(nil);
+        return;
+    }
+    // The last line that has started (binary search over the start times).
+    NSInteger low = 0, high = (NSInteger)gLyricTimes.count - 1, index = -1;
+    while (low <= high) {
+        NSInteger mid = (low + high) / 2;
+        if (gLyricTimes[mid].doubleValue <= at) {
+            index = mid;
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    if (index == gLyricIndex) {
+        return;
+    }
+    gLyricIndex = index;
+    if (index < 0) {
+        SetLyricText(nil); // before the first line
+        return;
+    }
+    NSString* line = gLyricLines[index];
+    // A gap in the singing keeps the bubble open with notes instead of closing it.
+    SetLyricText(line.length ? line : @"♪ ♪ ♪");
+}
+
 // MARK: Spotify
 
 static NSString* gLastTrack;
@@ -814,7 +970,11 @@ static NSDate* gSpotifyAt;
 
 static void CheckSpotify(void) {
     NSInteger interval = MAX([BHTSettings integerForKey:@"kemo_bubble_spotify_interval"], 5);
-    if (![BHTSettings boolForKey:@"kemo_bubble_spotify"]) {
+    BOOL notices = [BHTSettings boolForKey:@"kemo_bubble_spotify"];
+    if (LyricsEnabled()) {
+        // The lyrics need the song change and the position soon, so they ask every 5 seconds.
+        interval = 5;
+    } else if (!notices) {
         return;
     }
     if (![BHTSpotify shared].isConnected) {
@@ -845,6 +1005,7 @@ static void CheckSpotify(void) {
                 return;
             }
             NFBClickerMusicUpdate(title, artist);
+            LyricsTrackUpdate(title, artist);
             if (title.length == 0) {
                 // Nothing is playing. The next song after this counts as a change.
                 gLastTrack = @"";
@@ -857,7 +1018,7 @@ static void CheckSpotify(void) {
                                                      changed ? @"changed, showing" : @"same or first"];
             gLastTrack = track;
             // The clicker character says it (with notes) when it is on screen.
-            if (changed && !NFBClickerSay(title, YES)) {
+            if (changed && notices && !NFBClickerSay(title, YES)) {
                 NFBShowBubbleWithIcon(title, @"spotify");
             }
         }];
@@ -1062,6 +1223,14 @@ static void ApplyLogoShift(UIView* control) {
                                                                   block:^(NSTimer* t) {
                                                                       Tick();
                                                                   }];
+                    }
+                    static NSTimer* lyricTimer;
+                    if (!lyricTimer) {
+                        lyricTimer = [NSTimer scheduledTimerWithTimeInterval:0.1
+                                                                     repeats:YES
+                                                                       block:^(NSTimer* t) {
+                                                                           LyricsStep();
+                                                                       }];
                     }
                 }];
 }

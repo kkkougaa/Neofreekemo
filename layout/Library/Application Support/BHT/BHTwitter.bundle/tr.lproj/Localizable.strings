@@ -426,6 +426,7 @@
 "KEMO_LOGO_LOADING_TITLE" = "Loading dots on the logo";
 "KEMO_HEADER_BUBBLE_TITLE" = "Logo speech bubble";
 "KEMO_BUBBLE_SPOTIFY_TITLE" = "Bubble when the Spotify song changes";
+"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify lyrics live in the bubble (LRCLIB)";
 "KEMO_BUBBLE_MENU_TITLE" = "Speech bubble";
 "KEMO_BUBBLE_PAGE_TITLE" = "Speech bubble";
 "KEMO_BUBBLE_NEW_TWEETS_TITLE" = "New tweet count";

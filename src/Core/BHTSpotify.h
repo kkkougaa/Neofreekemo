@@ -21,6 +21,8 @@
 @property (nonatomic, readonly) BOOL lastIsPlaying;
 @property (nonatomic, readonly) NSTimeInterval lastProgress;
 @property (nonatomic, readonly) NSTimeInterval lastDuration;
+// The album of the last track (for the lyrics lookup), nil for an episode.
+@property (nonatomic, copy, readonly) NSString* lastAlbum;
 @property (nonatomic, strong, readonly) NSDate* lastAnswerAt;
 
 // Opens Spotify's login page; the completion runs on the main queue.

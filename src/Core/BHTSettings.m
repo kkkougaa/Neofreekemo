@@ -503,6 +503,12 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_header_bubble"
                     },
                     @{
+                        @"key": @"kemo_bubble_lyrics",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_header_bubble"
+                    },
+                    @{
                         @"type": @"compactButton",
                         @"key": @"kemo_bubble_spotify_interval",
                         @"default": @15,

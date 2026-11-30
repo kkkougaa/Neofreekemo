@@ -12,8 +12,10 @@
 
 // One screenful of a line.
 @interface BHTLyricPage : NSObject
-// Font and furigana, no colour (the view draws it in its own colour).
+// The font, no colour (the view draws it in its own colour).
 @property (nonatomic, copy) NSAttributedString* text;
+// {range, reading} for the kanji on this page; the view draws them itself at one height.
+@property (nonatomic, copy) NSArray<NSDictionary*>* furigana;
 // When the page comes up: the line's start for the first page, else its first word's.
 @property (nonatomic, assign) NSTimeInterval start;
 // The words on this page with their times, and where each sits in `text`.
@@ -37,9 +39,15 @@
 
 @end
 
-// Draws a page in one colour, furigana included, centred in its height.
+// Draws a page in one colour, furigana included. Every page puts its baseline at the same
+// height, and every furigana at the same height above it, whatever font iOS falls back to
+// for a glyph. `alpha` is applied after the colour is resolved for the light or dark look
+// (a dynamic colour can drop an alpha given to it beforehand).
 @interface BHTLyricTextView : UIView
-- (instancetype)initWithPage:(BHTLyricPage*)page color:(UIColor*)color height:(CGFloat)height;
+- (instancetype)initWithPage:(BHTLyricPage*)page
+                       color:(UIColor*)color
+                       alpha:(CGFloat)alpha
+                      height:(CGFloat)height;
 // Width of the drawn text.
 @property (nonatomic, readonly) CGFloat textWidth;
 // Where character `index` of the page's text starts, in points from the left.

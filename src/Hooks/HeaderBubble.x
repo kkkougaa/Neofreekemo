@@ -865,7 +865,9 @@ static const NSInteger kLyricOffTag = 0x4E464C5C;
 static const CGFloat kLyricHeight = 40.0;
 
 // The unsung text takes the theme's own text colour, faint; the sung part the accent.
-static UIColor* LyricDimColor(void) {
+// The faintness is applied when drawing, after the colour is resolved (see BHTLyricTextView).
+static const CGFloat kLyricDimAlpha = 0.32;
+static UIColor* LyricTextColor(void) {
     UIColor* text = nil;
     id settings = [objc_getClass("TAEColorSettings") respondsToSelector:@selector(sharedSettings)]
                       ? [objc_getClass("TAEColorSettings") performSelector:@selector(sharedSettings)]
@@ -878,7 +880,16 @@ static UIColor* LyricDimColor(void) {
         id color = [palette performSelector:@selector(textColor)];
         text = [color isKindOfClass:[UIColor class]] ? color : nil;
     }
-    return [text ?: [UIColor labelColor] colorWithAlphaComponent:0.3];
+    return text ?: [UIColor labelColor];
+}
+
+static UIColor* LyricDimColor(void) {
+    UIWindow* window = NFBKeyWindow();
+    UIColor* color = LyricTextColor();
+    if (window) {
+        color = [color resolvedColorWithTraitCollection:window.traitCollection];
+    }
+    return [color colorWithAlphaComponent:kLyricDimAlpha];
 }
 
 @interface NFBLyricLineView : UIView
@@ -898,8 +909,14 @@ static NFBLyricLineView* MakeLyricLineView(BHTLyricPage* page, NSInteger slot, C
     view.userInteractionEnabled = NO;
     view.page = page;
     view.slot = slot;
-    BHTLyricTextView* base = [[BHTLyricTextView alloc] initWithPage:page color:LyricDimColor() height:size.height];
-    BHTLyricTextView* fill = [[BHTLyricTextView alloc] initWithPage:page color:CurrentAccentColor() height:size.height];
+    BHTLyricTextView* base = [[BHTLyricTextView alloc] initWithPage:page
+                                                              color:LyricTextColor()
+                                                              alpha:kLyricDimAlpha
+                                                             height:size.height];
+    BHTLyricTextView* fill = [[BHTLyricTextView alloc] initWithPage:page
+                                                              color:CurrentAccentColor()
+                                                              alpha:1
+                                                             height:size.height];
     view.fill = fill;
     view.fillMask = [CALayer layer];
     view.fillMask.backgroundColor = [UIColor blackColor].CGColor;
@@ -993,16 +1010,16 @@ static UIView* MakeLyricOffView(CGSize size) {
     note.text = @"♪";
     note.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
     note.textAlignment = NSTextAlignmentCenter;
-    note.textColor = [LyricDimColor() colorWithAlphaComponent:0.9];
+    note.textColor = [LyricDimColor() colorWithAlphaComponent:0.55];
     note.frame = CGRectMake(0, (size.height - 22) / 2, 22, 22);
     note.layer.cornerRadius = 11;
     note.layer.borderWidth = 1.5;
-    note.layer.borderColor = [LyricDimColor() colorWithAlphaComponent:0.5].CGColor;
+    note.layer.borderColor = [LyricDimColor() colorWithAlphaComponent:0.35].CGColor;
     [view addSubview:note];
     UILabel* label = [UILabel new];
     label.text = @"가사 꺼짐";
     label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-    label.textColor = [LyricDimColor() colorWithAlphaComponent:0.9];
+    label.textColor = [LyricDimColor() colorWithAlphaComponent:0.55];
     label.frame = CGRectMake(28, 0, size.width - 28, size.height);
     [view addSubview:label];
     return view;
@@ -1038,15 +1055,61 @@ static void SwapLyricViews(UIView* stage, UIView* old, UIView* view) {
                      completion:nil];
 }
 
-// The space between the profile picture and the logo, in window points (empty when the logo
-// is not on screen).
+// Where the things at the left of the top bar end, in window points: the profile picture,
+// and in the A/B unified mode the pair of pictures and the glass capsule round them
+// (UnifiedHomeSign.x). Measured from what is on screen, at most twice a second.
+static CGFloat LyricLeftEdge(UIWindow* window, UIView* logo) {
+    static CGFloat edge;
+    static CFAbsoluteTime measuredAt;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (edge > 0 && now - measuredAt < 0.5) {
+        return edge;
+    }
+    measuredAt = now;
+    UIView* bar = logo.superview;
+    while (bar && ![bar isKindOfClass:[UINavigationBar class]]) {
+        bar = bar.superview;
+    }
+    CGRect logoFrame = [window convertRect:logo.bounds fromView:logo];
+    CGFloat midY = CGRectGetMidY(logoFrame);
+    CGFloat found = 0;
+    if (bar) {
+        NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:bar];
+        NSUInteger visited = 0;
+        while (queue.count && visited < 600) {
+            UIView* view = queue.lastObject;
+            [queue removeLastObject];
+            visited++;
+            if (view.hidden || view.alpha < 0.05 || view == logo) {
+                continue;
+            }
+            if (view != bar) {
+                CGRect frame = [window convertRect:view.bounds fromView:view];
+                // Small things on the left half, level with the logo: pictures, capsules, badges.
+                BOOL level = CGRectGetMinY(frame) < midY && CGRectGetMaxY(frame) > midY;
+                BOOL small = CGRectGetWidth(frame) >= 12 && CGRectGetWidth(frame) <= 160 && CGRectGetHeight(frame) <= 60;
+                if (level && small && CGRectGetMaxX(frame) < CGRectGetWidth(window.bounds) / 2 &&
+                    ([view isKindOfClass:[UIImageView class]] || [view isKindOfClass:[UIVisualEffectView class]] ||
+                     [view isKindOfClass:[UIControl class]] || view.layer.contents)) {
+                    found = MAX(found, CGRectGetMaxX(frame));
+                }
+            }
+            [queue addObjectsFromArray:view.subviews];
+        }
+    }
+    edge = found > 0 ? found + 8 : kLeftLimit - 4;
+    return edge;
+}
+
+// The space between the things at the left of the top bar and the logo, in window points
+// (empty when the logo is not on screen).
 static CGRect LyricRoom(UIWindow* window, UIImageView* logo) {
     if (!window || !logo.window) {
         return CGRectZero;
     }
     CGRect logoFrame = [window convertRect:logo.bounds fromView:logo];
-    CGFloat left = kLeftLimit - 4;
-    CGFloat right = CGRectGetMinX(logoFrame) - 10;
+    CGFloat left = MAX(kLeftLimit - 4, LyricLeftEdge(window, logo));
+    CGFloat right = CGRectGetMinX(logoFrame) - 6;
     if (right - left < 60) {
         return CGRectZero;
     }
@@ -1073,6 +1136,14 @@ static void RenderLyric(void) {
         }
         return;
     }
+    if (host && (fabs(CGRectGetWidth(host.bounds) - CGRectGetWidth(room)) > 2 ||
+                 fabs(CGRectGetMinX(host.frame) - CGRectGetMinX(room)) > 2)) {
+        // The left side changed (the unified pair came or went): start over in the new room.
+        host.tag = 0;
+        [gLyricFollow stop];
+        [host removeFromSuperview];
+        host = nil;
+    }
     if (!host) {
         host = [[UIView alloc] initWithFrame:room];
         host.tag = kLyricHostTag;
@@ -1098,7 +1169,8 @@ static void RenderLyric(void) {
         }
         return;
     }
-    if ([line isKindOfClass:[NFBLyricLineView class]] && ((NFBLyricLineView*)line).slot == gLyricSlot) {
+    if ([line isKindOfClass:[NFBLyricLineView class]] && ((NFBLyricLineView*)line).slot == gLyricSlot &&
+        ((NFBLyricLineView*)line).page == gLyricPage) {
         return;
     }
     NFBLyricLineView* view = MakeLyricLineView(gLyricPage, gLyricSlot, stage.bounds.size);
@@ -1138,7 +1210,7 @@ static NSArray<BHTLyricPage*>* LyricPagesFor(NSInteger index, BOOL pause, CGFloa
 }
 
 static void ShowLyricSlot(NSInteger slot, BHTLyricPage* page) {
-    if (slot == gLyricSlot) {
+    if (slot == gLyricSlot && (slot < 0 || page == gLyricPage)) {
         // The top bar can be rebuilt (a tab switch, the logo leaving and coming back).
         if (slot >= 0 && ![NFBKeyWindow() viewWithTag:kLyricHostTag]) {
             RenderLyric();

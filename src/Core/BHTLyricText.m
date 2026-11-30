@@ -8,7 +8,7 @@
 
 static const CGFloat kFontSize = 15.0;
 static const CGFloat kSmallestFontSize = 14.0; // "not shrunk too much": below this the line is cut
-static const CGFloat kLoneWordMinSize = 11.0;
+static const CGFloat kLoneWordMinSize = 13.0; // the user wants no tiny text
 
 @implementation BHTLyricPage
 @end
@@ -174,30 +174,12 @@ static NSArray<BHTLyricWord*>* SpreadWords(NSString* text, NSTimeInterval from, 
     return words;
 }
 
+// Furigana are not Core Text ruby: ruby sits on top of each glyph's own font, and iOS draws
+// kanji and kana from different fallback fonts, so the readings came out at different
+// heights. The view draws them itself at one height instead.
 static NSAttributedString* Styled(NSString* text, NSArray<NSDictionary*>* furigana, CGFloat size) {
     UIFont* font = [UIFont systemFontOfSize:size weight:UIFontWeightBold];
-    NSMutableAttributedString* out = [[NSMutableAttributedString alloc]
-        initWithString:text
-            attributes:@{
-                NSFontAttributeName : font,
-                (__bridge NSString*)kCTForegroundColorFromContextAttributeName : @YES,
-            }];
-    for (NSDictionary* ruby in furigana) {
-        NSRange range = [ruby[@"range"] rangeValue];
-        if (NSMaxRange(range) > text.length) {
-            continue;
-        }
-        CFStringRef texts[kCTRubyPositionCount] = {(__bridge CFStringRef)ruby[@"reading"], NULL, NULL, NULL};
-        CTRubyAnnotationRef annotation =
-            CTRubyAnnotationCreate(kCTRubyAlignmentCenter, kCTRubyOverhangAuto, 0.5, texts);
-        if (annotation) {
-            [out addAttribute:(__bridge NSString*)kCTRubyAnnotationAttributeName
-                        value:(__bridge id)annotation
-                        range:range];
-            CFRelease(annotation);
-        }
-    }
-    return out;
+    return [[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName : font}];
 }
 
 static CGFloat Width(NSAttributedString* text) {
@@ -302,6 +284,7 @@ static NSArray<NSDictionary*>* FuriganaWithin(NSArray<NSDictionary*>* furigana, 
         }
         BHTLyricPage* page = [BHTLyricPage new];
         page.text = Styled(pageText, pageFurigana, pageSize);
+        page.furigana = pageFurigana;
         page.start = pages.count == 0 ? line.start : words[first].start;
         page.words = [words subarrayWithRange:NSMakeRange(first, last - first + 1)];
         NSMutableArray<NSValue*>* pageRanges = [NSMutableArray array];
@@ -321,26 +304,31 @@ static NSArray<NSDictionary*>* FuriganaWithin(NSArray<NSDictionary*>* furigana, 
 #pragma mark - Drawing
 
 @implementation BHTLyricTextView {
+    BHTLyricPage* _page;
     CTLineRef _line;
     UIColor* _color;
-    CGFloat _ascent;
-    CGFloat _descent;
+    CGFloat _alpha;
 }
 
-- (instancetype)initWithPage:(BHTLyricPage*)page color:(UIColor*)color height:(CGFloat)height {
-    _line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)page.text);
-    CGFloat ascent = 0, descent = 0;
-    CGFloat width = _line ? ceil(CTLineGetTypographicBounds(_line, &ascent, &descent, NULL)) : 0;
-    self = [super initWithFrame:CGRectMake(0, 0, width, height)];
+- (instancetype)initWithPage:(BHTLyricPage*)page
+                       color:(UIColor*)color
+                       alpha:(CGFloat)alpha
+                      height:(CGFloat)height {
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)page.text);
+    CGFloat width = line ? ceil(CTLineGetTypographicBounds(line, NULL, NULL, NULL)) : 0;
+    self = [super initWithFrame:CGRectMake(0, 0, width + 4, height)];
     if (self) {
+        _page = page;
+        _line = line;
         _textWidth = width;
         _color = color;
-        _ascent = ascent;
-        _descent = descent;
+        _alpha = alpha;
         self.opaque = NO;
         self.backgroundColor = [UIColor clearColor];
         self.userInteractionEnabled = NO;
         self.contentMode = UIViewContentModeRedraw;
+    } else if (line) {
+        CFRelease(line);
     }
     return self;
 }
@@ -360,21 +348,73 @@ static NSArray<NSDictionary*>* FuriganaWithin(NSArray<NSDictionary*>* furigana, 
     [self setNeedsDisplay]; // a dynamic colour resolves anew in light and dark
 }
 
+// The same text with an explicit colour on every character.
+static CTLineRef ColoredLine(NSAttributedString* text, CGColorRef color) {
+    NSMutableAttributedString* colored = [text mutableCopy];
+    [colored addAttribute:(__bridge NSString*)kCTForegroundColorAttributeName
+                    value:(__bridge id)color
+                    range:NSMakeRange(0, colored.length)];
+    return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)colored);
+}
+
 - (void)drawRect:(CGRect)rect {
-    if (!_line) {
+    if (!_line || _page.text.length == 0) {
         return;
     }
+    UITraitCollection* traits = self.window.traitCollection ?: self.traitCollection;
+    UIColor* resolved = [[_color resolvedColorWithTraitCollection:traits] colorWithAlphaComponent:_alpha];
+    CGColorRef cg = resolved.CGColor;
+    CGFloat height = CGRectGetHeight(self.bounds);
+
+    // One baseline for every page: the 15pt line centred a little below the middle, which
+    // leaves the room above for furigana.
+    UIFont* font = [UIFont systemFontOfSize:kFontSize weight:UIFontWeightBold];
+    CGFloat center = height / 2 + 3;
+    CGFloat baselineDown = center + (font.ascender + font.descender) / 2;
+
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGContextSaveGState(context);
-    CGContextSetFillColorWithColor(context, [_color resolvedColorWithTraitCollection:self.traitCollection].CGColor);
     CGContextSetTextMatrix(context, CGAffineTransformIdentity);
-    CGContextTranslateCTM(context, 0, CGRectGetHeight(self.bounds));
+    CGContextTranslateCTM(context, 0, height);
     CGContextScaleCTM(context, 1, -1);
-    // The base text is centred; furigana, when the line has them, ride above it.
-    UIFont* font = [UIFont systemFontOfSize:kFontSize weight:UIFontWeightBold];
-    CGFloat baseline = (CGRectGetHeight(self.bounds) - (font.ascender - font.descender)) / 2 - font.descender;
-    CGContextSetTextPosition(context, 0, baseline);
-    CTLineDraw(_line, context);
+
+    CTLineRef line = ColoredLine(_page.text, cg);
+    if (line) {
+        CGContextSetTextPosition(context, 0, height - baselineDown);
+        CTLineDraw(line, context);
+        CFRelease(line);
+    }
+
+    // Furigana: centred over their kanji, all on one baseline just above the tallest glyph.
+    UIFont* rubyFont = [UIFont systemFontOfSize:kFontSize * 0.5 weight:UIFontWeightSemibold];
+    CGFloat rubyBaselineDown = baselineDown - kFontSize * 0.98 - 1.5;
+    for (NSDictionary* ruby in _page.furigana) {
+        NSRange range = [ruby[@"range"] rangeValue];
+        if (NSMaxRange(range) > _page.text.length) {
+            continue;
+        }
+        CGFloat x0 = [self offsetForIndex:range.location];
+        CGFloat x1 = [self offsetForIndex:NSMaxRange(range)];
+        NSAttributedString* reading = [[NSAttributedString alloc]
+            initWithString:ruby[@"reading"]
+                attributes:@{NSFontAttributeName : rubyFont}];
+        CTLineRef rubyLine = ColoredLine(reading, cg);
+        if (!rubyLine) {
+            continue;
+        }
+        CGFloat width = CTLineGetTypographicBounds(rubyLine, NULL, NULL, NULL);
+        // A reading wider than its kanji may hang over a little; beyond that it is narrowed.
+        CGFloat room = (x1 - x0) + kFontSize * 0.5;
+        CGFloat squeeze = width > room ? room / width : 1;
+        CGFloat start = (x0 + x1) / 2 - width * squeeze / 2;
+        CGContextSaveGState(context);
+        CGContextTranslateCTM(context, start, height - rubyBaselineDown);
+        CGContextScaleCTM(context, squeeze, 1);
+        CGContextSetTextPosition(context, 0, 0);
+        CTLineDraw(rubyLine, context);
+        CGContextRestoreGState(context);
+        CFRelease(rubyLine);
+    }
     CGContextRestoreGState(context);
 }
 

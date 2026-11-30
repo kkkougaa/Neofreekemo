@@ -635,6 +635,26 @@ static NSInteger FirstInteger(NSString* text) {
 extern void NFBChatNote(NSString* line);
 static NSString* gDMBadgeRaw;
 
+// Only X's own tab bar says unread numbers. Until 7.3.173 any labelled view in
+// the bottom strip counted, and timeline rows parked below the screen did too:
+// a tweet saying "Terminal Notifications ... iOS27+" read as 27 notifications,
+// "ChatGPT ... $25,000" as 25 DMs, and the dock then saved those numbers.
+static BOOL InTabBar(UIView* view, UIWindow* window) {
+    for (UIView* v = view; v && v != window; v = v.superview) {
+        if ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]]) {
+            return NO;
+        }
+        NSString* name = NSStringFromClass(v.class);
+        if ([name hasPrefix:@"NFB"]) {
+            return NO;
+        }
+        if ([name containsString:@"TabBar"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static NSDictionary<NSString*, NSNumber*>* ScanBadges(UIWindow* window) {
     NSArray* dmWords = @[ @"쪽지", @"메시지", @"DM", @"Messages", @"Message", @"Chat", @"채팅", @"メッセージ", @"チャット" ];
     NSArray* notificationWords = @[ @"알림", @"Notifications", @"通知", @"お知らせ" ];
@@ -648,8 +668,9 @@ static NSDictionary<NSString*, NSNumber*>* ScanBadges(UIWindow* window) {
         [queue removeObjectAtIndex:0];
         visited++;
         NSString* label = view.accessibilityLabel;
-        if (label.length > 0 && view.window &&
-            CGRectGetMinY([window convertRect:view.bounds fromView:view]) > bottomEdge) {
+        CGRect inWindow = label.length > 0 && view.window ? [window convertRect:view.bounds fromView:view] : CGRectNull;
+        if (label.length > 0 && view.window && CGRectGetMinY(inWindow) > bottomEdge &&
+            CGRectGetMinY(inWindow) < CGRectGetHeight(window.bounds) && InTabBar(view, window)) {
             NSString* kind = nil;
             for (NSString* word in dmWords) {
                 if ([label localizedCaseInsensitiveContainsString:word]) {

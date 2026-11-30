@@ -430,7 +430,7 @@
 "KEMO_THUMB_SIDE" = "Small photo size";
 "KEMO_HEADER_BUBBLE_TITLE" = "Logo speech bubble";
 "KEMO_BUBBLE_SPOTIFY_TITLE" = "Bubble when the Spotify song changes";
-"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify lyrics live in the bubble (LRCLIB)";
+"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify live lyrics next to the profile picture (LRCLIB)";
 "KEMO_BUBBLE_MENU_TITLE" = "Speech bubble";
 "KEMO_BUBBLE_PAGE_TITLE" = "Speech bubble";
 "KEMO_BUBBLE_DDAY_TITLE" = "D-day (from D-1, once a day)";

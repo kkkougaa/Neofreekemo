@@ -40,8 +40,6 @@ static BOOL BubbleEnabled(void) {
 // roll to the next value.
 @property (nonatomic, strong) UILabel* numberLabel;
 @property (nonatomic, assign) NSUInteger digitCount;
-// Set when the bubble shows a line of the song's lyrics: the next line slides in over it.
-@property (nonatomic, assign) BOOL lyric;
 @end
 
 @implementation NFBBubbleView
@@ -73,8 +71,6 @@ static NSUInteger gNewShown; // how many new tweets are still above the screen
 static NSString* gShownText;
 static BOOL gTransientSpotify; // the notice is a song change: Spotify mark and floating notes
 static NSString* gTransientSymbol; // otherwise: SF Symbol name for a notice, or nil
-// The lyric line being sung (Spotify), shown only when there is nothing else to say.
-static NSString* gLyricText;
 
 // The official Spotify mark, shipped as nfb_spotify_logo.png in the tweak bundle.
 static UIImage* SpotifyMark(void) {
@@ -226,6 +222,7 @@ static void StartNoteEffect(UIWindow* window, CGFloat left, CGFloat midY) {
 @property (nonatomic, weak) UIView* logo;
 @property (nonatomic, assign) CGFloat baseLogoX;
 @property (nonatomic, assign) CGFloat baseHostX;
+- (void)step:(CADisplayLink*)link;
 @end
 
 @implementation NFBBubbleFollow
@@ -341,12 +338,6 @@ static void RenderBubble(void) {
     NSString* text = (gTransientText && gPersistentText)
                          ? [NSString stringWithFormat:@"%@ · %@", gPersistentText, gTransientText]
                          : (gTransientText ?: gPersistentText);
-    // Lyrics fill the place when nothing else is being said; a notice covers them for its
-    // five seconds and the lyrics come back after.
-    BOOL lyricMode = text.length == 0 && gLyricText.length > 0;
-    if (lyricMode) {
-        text = gLyricText;
-    }
     UIWindow* window = NFBKeyWindow();
     UIImageView* logo = window ? HeaderLogoInWindow(window) : nil;
     UIView* existing = [window viewWithTag:kBubbleTag];
@@ -360,8 +351,8 @@ static void RenderBubble(void) {
     }
     BOOL withSpotify = gTransientText && gTransientSpotify;
     NSString* symbol = (gTransientText && !gTransientSpotify) ? gTransientSymbol : nil;
-    BOOL withMark = withSpotify || symbol.length > 0 || lyricMode;
-    NSString* shownKey = [NSString stringWithFormat:@"%@|%d|%@|%d", text, withSpotify, symbol ?: @"", lyricMode];
+    BOOL withMark = withSpotify || symbol.length > 0;
+    NSString* shownKey = [NSString stringWithFormat:@"%@|%d|%@", text, withSpotify, symbol ?: @""];
     if (existing && [gShownText isEqualToString:shownKey]) {
         return;
     }
@@ -428,11 +419,6 @@ static void RenderBubble(void) {
         label.font = font;
         label.textColor = [UIColor whiteColor];
         label.lineBreakMode = NSLineBreakByTruncatingTail;
-        if (lyricMode) {
-            // A long line shrinks a little before it is cut short.
-            label.adjustsFontSizeToFitWidth = YES;
-            label.minimumScaleFactor = 0.72;
-        }
         textWidth = ceil([label sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
     }
     // The Spotify mark takes the place of the music note in front of the title.
@@ -443,7 +429,6 @@ static void RenderBubble(void) {
         initWithFrame:CGRectMake(right - width, 0, width, kBubbleHeight)];
     bubble.tag = kBubbleTag;
     bubble.userInteractionEnabled = NO;
-    bubble.lyric = lyricMode;
 
     CAShapeLayer* shape = [CAShapeLayer layer];
     shape.path = BubblePath(width, kBubbleHeight).CGPath;
@@ -465,7 +450,7 @@ static void RenderBubble(void) {
     }
     if (withMark) {
         UIImage* markImage = SpotifyMark();
-        if (!withSpotify && !lyricMode) {
+        if (!withSpotify) {
             UIImageSymbolConfiguration* config =
                 [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
             markImage = [[UIImage systemImageNamed:symbol withConfiguration:config]
@@ -495,40 +480,11 @@ static void RenderBubble(void) {
     }
     [gFollow attachHost:host logo:logo];
 
-    BOOL lyricToLyric = lyricMode && [existing isKindOfClass:[NFBBubbleView class]] &&
-                        ((NFBBubbleView*)existing).lyric;
-    if (lyricToLyric) {
-        // The next lyric line: the old one drifts up and fades while the new one rises in.
-        UIView* oldHost = existing.superview.tag == kBubbleHostTag ? existing.superview : existing;
-        existing.tag = 0;
-        [UIView animateWithDuration:0.28
-            delay:0
-            options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState
-            animations:^{
-                existing.alpha = 0;
-                existing.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(0.94, 0.94),
-                                                             CGAffineTransformMakeTranslation(0, -9));
-            }
-            completion:^(BOOL finished) {
-                [oldHost removeFromSuperview];
-            }];
-        bubble.alpha = 0;
-        bubble.transform = CGAffineTransformMakeTranslation(0, 9);
-        [UIView animateWithDuration:0.42
-                              delay:0.06
-             usingSpringWithDamping:0.78
-              initialSpringVelocity:0
-                            options:0
-                         animations:^{
-                             bubble.alpha = 1;
-                             bubble.transform = CGAffineTransformIdentity;
-                         }
-                         completion:nil];
-    } else if (existing) {
+    if (existing) {
         // Just a change of words (or of the count): swapped in place.
         RemoveHostOf(existing);
     } else {
-        if (!lyricMode && [BHTSettings boolForKey:@"kemo_haptics"]) {
+        if ([BHTSettings boolForKey:@"kemo_haptics"]) {
             [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
         }
         bubble.alpha = 0;
@@ -548,7 +504,7 @@ static void RenderBubble(void) {
     if (withSpotify && !existing) {
         StartNoteEffect(window, right - width, CGRectGetMidY(logoFrame));
     }
-    if (!existing && !lyricMode) {
+    if (!existing) {
         BlinkLogo(logo);
     }
 }
@@ -867,13 +823,204 @@ static NSArray<NSString*>* gLyricLines;
 static NSUInteger gLyricGeneration;         // a late answer for an old song is dropped
 static NSString* gLyricLog = @"-";
 static NSInteger gLyricIndex = -2;
+static NSString* gLyricText;                // the line on screen, nil when none
 
 // Lyrics are shown a moment early: the answer is a little old by the time it arrives,
 // and a line read just as it starts feels late.
-static const NSTimeInterval kLyricLead = 0.35;
+static const NSTimeInterval kLyricLead = 0.25;
 
 static BOOL LyricsEnabled(void) {
     return BubbleEnabled() && [BHTSettings boolForKey:@"kemo_bubble_lyrics"];
+}
+
+// Where Spotify is in the song right now, by its last answer and the time since.
+static NSTimeInterval LyricsClock(void) {
+    BHTSpotify* spotify = [BHTSpotify shared];
+    return spotify.lastProgress - [spotify.lastAnswerAt timeIntervalSinceNow] + kLyricLead;
+}
+
+// MARK: Lyric line view
+
+// The line sits right of the profile picture, in the empty part of the top bar, as plain
+// text (no bubble). Like karaoke, the accent colour fills it from the left as it is sung.
+// LRCLIB times whole lines, not words, so the fill runs evenly from the line's start to a
+// little before the next line's start; it is a guide, not word timing. A line wider than
+// the space scrolls along so the part being sung stays in view.
+
+static const NSInteger kLyricHostTag = 0x4E464C59;
+static const NSInteger kLyricStageTag = 0x4E464C5A;
+static const NSInteger kLyricLineTag = 0x4E464C5B;
+static const CGFloat kLyricHeight = 30.0;
+
+@interface NFBLyricLine : UIView
+@property (nonatomic, strong) UIView* content;
+@property (nonatomic, strong) CALayer* fillMask;
+@property (nonatomic, copy) NSString* text;
+@property (nonatomic, assign) NSInteger index;
+@property (nonatomic, assign) CGFloat textWidth;
+@end
+
+@implementation NFBLyricLine
+@end
+
+static NFBLyricLine* MakeLyricLine(NSString* text, NSInteger index, CGSize size) {
+    NFBLyricLine* line = [[NFBLyricLine alloc] initWithFrame:CGRectMake(0, 0, size.width, size.height)];
+    line.tag = kLyricLineTag;
+    line.userInteractionEnabled = NO;
+    line.text = text;
+    line.index = index;
+
+    UIFont* font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    UILabel* base = [UILabel new];
+    base.text = text;
+    base.font = font;
+    base.textColor = [[UIColor labelColor] colorWithAlphaComponent:0.32];
+    CGFloat width = ceil([base sizeThatFits:CGSizeMake(CGFLOAT_MAX, size.height)].width);
+    line.textWidth = width;
+
+    UILabel* fill = [UILabel new];
+    fill.text = text;
+    fill.font = font;
+    fill.textColor = CurrentAccentColor();
+
+    line.content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, size.height)];
+    base.frame = line.content.bounds;
+    fill.frame = line.content.bounds;
+    [line.content addSubview:base];
+    [line.content addSubview:fill];
+    line.fillMask = [CALayer layer];
+    line.fillMask.backgroundColor = [UIColor blackColor].CGColor;
+    line.fillMask.frame = CGRectMake(0, 0, 0, size.height);
+    fill.layer.mask = line.fillMask;
+    [line addSubview:line.content];
+    return line;
+}
+
+// Every frame: how far the line on screen is sung, and hidden while the bubble talks.
+static void UpdateLyricFill(UIView* host) {
+    UIView* stage = [host viewWithTag:kLyricStageTag];
+    NFBLyricLine* line = (NFBLyricLine*)[stage viewWithTag:kLyricLineTag];
+    if (!stage) {
+        return;
+    }
+    CGFloat wanted = [host.window viewWithTag:kBubbleTag] ? 0 : 1;
+    if (fabs(stage.alpha - wanted) > 0.01) {
+        stage.alpha += (wanted - stage.alpha) * 0.2; // eases out of the bubble's way
+        if (fabs(stage.alpha - wanted) < 0.02) {
+            stage.alpha = wanted;
+        }
+    }
+    if (![line isKindOfClass:[NFBLyricLine class]] || line.index < 0 ||
+        line.index >= (NSInteger)gLyricTimes.count) {
+        return;
+    }
+    double start = gLyricTimes[line.index].doubleValue;
+    double next = line.index + 1 < (NSInteger)gLyricTimes.count ? gLyricTimes[line.index + 1].doubleValue
+                                                                : start + 5;
+    double span = MAX(0.4, MIN((next - start) * 0.9, 8.0));
+    double sung = MAX(0, MIN(1, (LyricsClock() - start) / span));
+    CGFloat filled = line.textWidth * sung;
+    CGFloat room = CGRectGetWidth(stage.bounds);
+    // Scrolls only when the line does not fit, keeping the filling edge a little past the middle.
+    CGFloat offset = MAX(0, MIN(filled - room * 0.6, line.textWidth - room));
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    line.fillMask.frame = CGRectMake(0, 0, filled, CGRectGetHeight(line.bounds));
+    CGRect frame = line.content.frame;
+    frame.origin.x = -offset;
+    line.content.frame = frame;
+    [CATransaction commit];
+}
+
+@interface NFBLyricFollow : NFBBubbleFollow
+@end
+
+@implementation NFBLyricFollow
+- (void)step:(CADisplayLink*)link {
+    [super step:link];
+    if (self.host) {
+        UpdateLyricFill(self.host);
+    }
+}
+@end
+
+static NFBLyricFollow* gLyricFollow;
+
+static void RenderLyric(void) {
+    UIWindow* window = NFBKeyWindow();
+    UIImageView* logo = window ? HeaderLogoInWindow(window) : nil;
+    UIView* host = [window viewWithTag:kLyricHostTag];
+    if (gLyricText.length == 0 || !logo || !logo.window) {
+        if (host) {
+            host.tag = 0;
+            [gLyricFollow stop];
+            [UIView animateWithDuration:0.3
+                animations:^{
+                    host.alpha = 0;
+                }
+                completion:^(BOOL finished) {
+                    [host removeFromSuperview];
+                }];
+        }
+        return;
+    }
+    CGRect logoFrame = [window convertRect:logo.bounds fromView:logo];
+    CGFloat left = kLeftLimit - 4;
+    CGFloat right = CGRectGetMinX(logoFrame) - 10;
+    if (right - left < 60) {
+        return;
+    }
+    if (!host) {
+        host = [[UIView alloc] initWithFrame:CGRectMake(left, CGRectGetMidY(logoFrame) - kLyricHeight / 2,
+                                                        right - left, kLyricHeight)];
+        host.tag = kLyricHostTag;
+        host.userInteractionEnabled = NO;
+        UIView* stage = [[UIView alloc] initWithFrame:host.bounds];
+        stage.tag = kLyricStageTag;
+        stage.clipsToBounds = YES;
+        stage.userInteractionEnabled = NO;
+        [host addSubview:stage];
+        [window addSubview:host];
+        if (!gLyricFollow) {
+            gLyricFollow = [NFBLyricFollow new];
+        }
+        [gLyricFollow attachHost:host logo:logo];
+    }
+    UIView* stage = [host viewWithTag:kLyricStageTag];
+    NFBLyricLine* old = (NFBLyricLine*)[stage viewWithTag:kLyricLineTag];
+    if ([old isKindOfClass:[NFBLyricLine class]] && old.index == gLyricIndex &&
+        [old.text isEqualToString:gLyricText]) {
+        return;
+    }
+    NFBLyricLine* line = MakeLyricLine(gLyricText, gLyricIndex, stage.bounds.size);
+    [stage addSubview:line];
+    UpdateLyricFill(host);
+    if (old) {
+        // The sung line rolls up and away while the next one rises in, as on a karaoke screen.
+        old.tag = 0;
+        [UIView animateWithDuration:0.3
+            delay:0
+            options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState
+            animations:^{
+                old.alpha = 0;
+                old.transform = CGAffineTransformMakeTranslation(0, -14);
+            }
+            completion:^(BOOL finished) {
+                [old removeFromSuperview];
+            }];
+    }
+    line.alpha = 0;
+    line.transform = CGAffineTransformMakeTranslation(0, 14);
+    [UIView animateWithDuration:0.45
+                          delay:old ? 0.05 : 0
+         usingSpringWithDamping:0.8
+          initialSpringVelocity:0
+                        options:0
+                     animations:^{
+                         line.alpha = 1;
+                         line.transform = CGAffineTransformIdentity;
+                     }
+                     completion:nil];
 }
 
 static void SetLyricText(NSString* text) {
@@ -881,7 +1028,7 @@ static void SetLyricText(NSString* text) {
         return;
     }
     gLyricText = text;
-    RenderBubble();
+    RenderLyric();
 }
 
 // Called with every Spotify answer (title nil when nothing is playing).
@@ -933,7 +1080,7 @@ static void LyricsStep(void) {
         SetLyricText(nil);
         return;
     }
-    NSTimeInterval at = spotify.lastProgress - [spotify.lastAnswerAt timeIntervalSinceNow] + kLyricLead;
+    NSTimeInterval at = LyricsClock();
     if (spotify.lastDuration > 0 && at > spotify.lastDuration + 1) {
         // Past the end: the next song has started and the next check will say which.
         SetLyricText(nil);
@@ -951,6 +1098,10 @@ static void LyricsStep(void) {
         }
     }
     if (index == gLyricIndex) {
+        // The top bar can be rebuilt (a tab switch, the logo leaving and coming back).
+        if (gLyricText && ![NFBKeyWindow() viewWithTag:kLyricHostTag]) {
+            RenderLyric();
+        }
         return;
     }
     gLyricIndex = index;
@@ -959,8 +1110,9 @@ static void LyricsStep(void) {
         return;
     }
     NSString* line = gLyricLines[index];
-    // A gap in the singing keeps the bubble open with notes instead of closing it.
-    SetLyricText(line.length ? line : @"♪ ♪ ♪");
+    // A gap in the singing shows notes instead of an empty bar.
+    gLyricText = line.length ? line : @"♪ ♪ ♪";
+    RenderLyric();
 }
 
 // MARK: Spotify

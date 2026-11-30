@@ -380,7 +380,7 @@
 "KEMO_THUMB_SIDE" = "작은 사진 크기";
 "KEMO_HEADER_BUBBLE_TITLE" = "로고 말풍선 (새 트윗·DM·알림·D-day)";
 "KEMO_BUBBLE_SPOTIFY_TITLE" = "곡이 바뀌면 말풍선으로 알림";
-"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify 가사를 말풍선에 실시간으로 (LRCLIB)";
+"KEMO_BUBBLE_LYRICS_TITLE" = "Spotify 실시간 가사 (프로필 사진 옆, LRCLIB)";
 "KEMO_BUBBLE_MENU_TITLE" = "말풍선";
 "KEMO_BUBBLE_PAGE_TITLE" = "말풍선";
 "KEMO_BUBBLE_DDAY_TITLE" = "D-day (D-1부터, 하루 한 번)";

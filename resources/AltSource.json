@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.174",
+      "subtitle": "NeoFreeBird version 7.3.175",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.174",
-          "buildVersion": "174",
-          "date": "2026-12-01T00:41:57Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.174/NeoFreeBird-Twitter-sideloaded_7.3.174_12.44.ipa",
-          "size": 273996000,
+          "version": "7.3.175",
+          "buildVersion": "175",
+          "date": "2026-12-01T01:46:35Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.175/NeoFreeBird-Twitter-sideloaded_7.3.175_12.48.ipa",
+          "size": 273438892,
           "minOSVersion": "15.0",
-          "localizedDescription": "NeoFreeBird 7.4.0에서 가져왔어요: 기록의 동영상·아티클 탭 숨기기, 새로고침 되돌리기, X 12.46 웹 로그인, XChat 첨부 수정, iPhone Duo 세로 탭바, Dim 테마의 동영상 컨트롤과 리퀴드 글래스 버튼·아이콘 색 수정."
+          "localizedDescription": "X 12.48로 올렸어요. 새로고침 되돌리기(다시 하기 포함)가 켜지고, 12.48에서 이름이 바뀐 세로 탭바와 상단 바 부분을 맞췄어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.174",
-      "versionDate": "2026-12-01T00:41:57Z",
-      "versionDescription": "NeoFreeBird 7.4.0에서 가져왔어요: 기록의 동영상·아티클 탭 숨기기, 새로고침 되돌리기, X 12.46 웹 로그인, XChat 첨부 수정, iPhone Duo 세로 탭바, Dim 테마의 동영상 컨트롤과 리퀴드 글래스 버튼·아이콘 색 수정.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.174/NeoFreeBird-Twitter-sideloaded_7.3.174_12.44.ipa",
-      "size": 273996000
+      "version": "7.3.175",
+      "versionDate": "2026-12-01T01:46:35Z",
+      "versionDescription": "X 12.48로 올렸어요. 새로고침 되돌리기(다시 하기 포함)가 켜지고, 12.48에서 이름이 바뀐 세로 탭바와 상단 바 부분을 맞췄어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.175/NeoFreeBird-Twitter-sideloaded_7.3.175_12.48.ipa",
+      "size": 273438892
     }
   ]
 }

@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.175",
+      "subtitle": "NeoFreeBird version 7.3.176",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.175",
-          "buildVersion": "175",
-          "date": "2026-12-01T01:46:35Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.175/NeoFreeBird-Twitter-sideloaded_7.3.175_12.48.ipa",
-          "size": 273438892,
+          "version": "7.3.176",
+          "buildVersion": "176",
+          "date": "2026-12-01T02:05:03Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.176/NeoFreeBird-Twitter-sideloaded_7.3.176_12.48.ipa",
+          "size": 273441774,
           "minOSVersion": "15.0",
-          "localizedDescription": "X 12.48로 올렸어요. 새로고침 되돌리기(다시 하기 포함)가 켜지고, 12.48에서 이름이 바뀐 세로 탭바와 상단 바 부분을 맞췄어요."
+          "localizedDescription": "홈 로고가 다시 오른쪽에 와요(12.48에서 X 자체 상단 바로 바뀐 데 맞춤, 말풍선·가사·로고 메뉴도 같이). 통합 모드에 'For You 새 버전도 쓰기 (실험)' 토글을 추가했어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.175",
-      "versionDate": "2026-12-01T01:46:35Z",
-      "versionDescription": "X 12.48로 올렸어요. 새로고침 되돌리기(다시 하기 포함)가 켜지고, 12.48에서 이름이 바뀐 세로 탭바와 상단 바 부분을 맞췄어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.175/NeoFreeBird-Twitter-sideloaded_7.3.175_12.48.ipa",
-      "size": 273438892
+      "version": "7.3.176",
+      "versionDate": "2026-12-01T02:05:03Z",
+      "versionDescription": "홈 로고가 다시 오른쪽에 와요(12.48에서 X 자체 상단 바로 바뀐 데 맞춤, 말풍선·가사·로고 메뉴도 같이). 통합 모드에 'For You 새 버전도 쓰기 (실험)' 토글을 추가했어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.176/NeoFreeBird-Twitter-sideloaded_7.3.176_12.48.ipa",
+      "size": 273441774
     }
   ]
 }

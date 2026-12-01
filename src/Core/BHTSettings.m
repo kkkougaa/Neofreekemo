@@ -456,6 +456,12 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_unified_exp"
                     },
                     @{
+                        @"key": @"kemo_unified_foryou_rewrite",
+                        @"default": @NO,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
                         @"type": @"compactButton",
                         @"key": @"kemo_unified_dock_order_button",
                         @"titleKey": @"KEMO_UNIFIED_DOCK_ORDER_TITLE",

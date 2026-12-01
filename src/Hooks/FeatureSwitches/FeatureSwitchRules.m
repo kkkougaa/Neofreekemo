@@ -42,13 +42,8 @@ NSArray<BHTFeatureSwitchRule*>* BHTFeatureSwitchRules(void) {
             ],
                              @YES),
 
-            // The For You rewrite may build that tab differently from the
-            // T1TimelineFactory path UnifiedTimeline.x mixes B into, so with
-            // the A/B unified experiment on it keeps X's own value.
-            BHTSettingSwitches(@[
-                @"ios_home_timeline_for_you_rewrite_enabled",
-            ],
-                               @"kemo_unified_exp", nil, @YES),
+            // ios_home_timeline_for_you_rewrite_enabled is decided in
+            // FeatureSwitches.m (it depends on two settings).
 
             // Undo refresh. The three switches are new in X 12.48 (absent from
             // 12.44); redo and the title come with it.

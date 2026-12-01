@@ -42,8 +42,14 @@ NSArray<BHTFeatureSwitchRule*>* BHTFeatureSwitchRules(void) {
             ],
                              @YES),
 
-            // ios_home_timeline_for_you_rewrite_enabled is decided in
-            // FeatureSwitches.m (it depends on two settings).
+            // The For You rewrite (NeoFreeBird 2011b47 turns it on) lists For
+            // You in TimelineEngineViewController, which UnifiedTimeline.x does
+            // not mix B into, so with the A/B unified experiment on it keeps
+            // X's own value. Undo refresh works without it (7.3.177, device).
+            BHTSettingSwitches(@[
+                @"ios_home_timeline_for_you_rewrite_enabled",
+            ],
+                               @"kemo_unified_exp", nil, @YES),
 
             // Undo refresh. The three switches are new in X 12.48 (absent from
             // 12.44); redo and the title come with it.

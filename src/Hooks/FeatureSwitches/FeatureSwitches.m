@@ -305,15 +305,6 @@ static id FeatureSwitchAnyOverrideForKeyInner(NSString* key) {
         // Twitter branding is on).
     }
 
-    // The For You rewrite (NeoFreeBird 2011b47 turns it on). It may build that
-    // tab differently from the T1TimelineFactory path UnifiedTimeline.x mixes
-    // B into, so with the A/B unified experiment on it keeps X's own value,
-    // unless "kemo_unified_foryou_rewrite" asks to try it with the mix.
-    if ([key isEqualToString:@"ios_home_timeline_for_you_rewrite_enabled"]) {
-        BOOL unified = [BHTSettings boolForKey:@"kemo_unified_exp"];
-        return unified && ![BHTSettings boolForKey:@"kemo_unified_foryou_rewrite"] ? nil : @YES;
-    }
-
     // iPad: phone navigation, and no quick composer, or the message bar does not
     // show (NeoFreeBird 69267f8). The quick composer stays on iPhone (7.3.69).
     if ([key isEqualToString:@"ios_ipad_phone_navigation_enabled"]) {

@@ -589,8 +589,6 @@
 "KEMO_UNIFIED_EXP_DETAIL" = "Pick \"Unified account\" in the account dock to mix the timelines of A and B; chats are A's only. A post only B sees reacts as B; on a post both see, a tap goes as A and a long press on like or repost asks which account.";
 "HOME_TIMELINE_UNDO_REFRESH_LABEL" = "Undo refresh";
 "HOME_TIMELINE_REDO_REFRESH_LABEL" = "Redo refresh";
-"KEMO_UNIFIED_FORYOU_REWRITE_TITLE" = "Use the new For You too (experiment)";
-"KEMO_UNIFIED_FORYOU_REWRITE_DETAIL" = "Turns on X's new For You (with undo refresh) in unified mode as well. Turn it off if B's posts go missing or repeat. Takes effect after restarting the app.";
 "KEMO_UNIFIED_B_TITLE" = "Account B";
 "KEMO_UNIFIED_B_NONE" = "None";
 "KEMO_UNIFIED_B_ACTIVE" = "in use";

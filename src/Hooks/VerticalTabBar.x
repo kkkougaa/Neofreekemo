@@ -11,12 +11,14 @@
 // X 12.44 (XServiceLibraries, XNavigation.TabBarController) already draws the
 // tab bar as a vertical column; it decides where the column goes in a helper
 // that reads, in this order:
-//   1. its own `allowsVerticalSidebar` (a Bool passed to its init),
+//   1. its own `allowsVerticalSidebar` (12.48: `allowsVerticalTabBar`), a Bool
+//      passed to its init,
 //   2. `-[UITraitCollection verticalBarEdge]` of the controller's view, iOS
 //      27.1 and later only (1 = leading, 2 = trailing, anything else = none),
 //   3. the view's safe area inset on that side, taken as the column's room (0
 //      means no column).
-// The FAB goes in the column, at the end set by `sidebarFABPlacement`
+// The FAB goes in the column, at the end set by `sidebarFABPlacement` (12.48:
+// `columnFABPlacement`)
 // (Optional<TabBarSidebarFABPlacement>: top = 0, bottom = 1, nil = 2).
 // Scroll hiding stays X's own.
 
@@ -39,6 +41,7 @@ static BOOL VTBOn(void) {
 // one byte Bools and small enums, and only when the ivar sits inside the
 // instance.
 static BOOL VTBSetByte(id object, const char* name, unsigned char value) {
+    if (!name) return NO;
     Class cls = object_getClass(object);
     Ivar ivar = class_getInstanceVariable(cls, name);
     if (!ivar) return NO;
@@ -49,7 +52,27 @@ static BOOL VTBSetByte(id object, const char* name, unsigned char value) {
     return YES;
 }
 
+// X 12.48 renamed the column's stored properties: allowsVerticalSidebar became
+// allowsVerticalTabBar and sidebarFABPlacement became columnFABPlacement (its
+// type TabBarSidebarFABPlacement became ColumnFABPlacement), read from the two
+// builds' class dumps. Each is used under the name this build has. The shake
+// dump reads isTabBarVertical where 12.44 had isHostingVerticalSidebar.
+static const char* VTBIvarName(Class cls, const char* newName, const char* oldName) {
+    if (class_getInstanceVariable(cls, newName)) return newName;
+    if (class_getInstanceVariable(cls, oldName)) return oldName;
+    return NULL;
+}
+
+static const char* VTBAllowsIvar(Class cls) {
+    return VTBIvarName(cls, "allowsVerticalTabBar", "allowsVerticalSidebar");
+}
+
+static const char* VTBFABIvar(Class cls) {
+    return VTBIvarName(cls, "columnFABPlacement", "sidebarFABPlacement");
+}
+
 static int VTBByte(id object, const char* name) {
+    if (!name) return -1;
     Class cls = object_getClass(object);
     Ivar ivar = class_getInstanceVariable(cls, name);
     if (!ivar) return -1;
@@ -60,8 +83,9 @@ static int VTBByte(id object, const char* name) {
 
 static void VTBPrepare(UIViewController* controller) {
     if (!VTBOn()) return;
-    VTBSetByte(controller, "allowsVerticalSidebar", 1);
-    VTBSetByte(controller, "sidebarFABPlacement", kVTBFABBottom);
+    Class cls = object_getClass(controller);
+    VTBSetByte(controller, VTBAllowsIvar(cls), 1);
+    VTBSetByte(controller, VTBFABIvar(cls), kVTBFABBottom);
 }
 
 // X takes the column's room from the safe area on its side. The window gives
@@ -146,8 +170,9 @@ NSString* NFBVerticalTabBarDebugText(void) {
         return out;
     }
     [out appendFormat:@" allows=%d hosting=%d arrangement=%d fab=%d displaysFAB=%d barHidden=%d",
-                      VTBByte(found, "allowsVerticalSidebar"), VTBByte(found, "isHostingVerticalSidebar"),
-                      VTBByte(found, "appliedColumnArrangement"), VTBByte(found, "sidebarFABPlacement"),
+                      VTBByte(found, VTBAllowsIvar(cls)),
+                      VTBByte(found, VTBIvarName(cls, "isTabBarVertical", "isHostingVerticalSidebar")),
+                      VTBByte(found, "appliedColumnArrangement"), VTBByte(found, VTBFABIvar(cls)),
                       VTBByte(found, "displaysFAB"), VTBByte(found, "isBarHidden")];
     [out appendFormat:@" safe=%@ extra=%@", NSStringFromUIEdgeInsets(found.view.safeAreaInsets),
                       NSStringFromUIEdgeInsets(found.additionalSafeAreaInsets)];
@@ -163,8 +188,7 @@ NSString* NFBVerticalTabBarDebugText(void) {
 %ctor {
     if (!NFBLiquidGlassEnabled() || is_iPad()) return;
     Class controller = NSClassFromString(kVTBController);
-    if (controller && class_getInstanceVariable(controller, "allowsVerticalSidebar") &&
-        class_getInstanceVariable(controller, "sidebarFABPlacement")) {
+    if (controller && VTBAllowsIvar(controller) && VTBFABIvar(controller)) {
         %init(VTBController);
     }
     // Only iOS 27.1 and later have it; X does not ask below that.

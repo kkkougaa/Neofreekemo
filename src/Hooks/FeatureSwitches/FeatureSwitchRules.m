@@ -50,8 +50,12 @@ NSArray<BHTFeatureSwitchRule*>* BHTFeatureSwitchRules(void) {
             ],
                                @"kemo_unified_exp", nil, @YES),
 
+            // Undo refresh. The three switches are new in X 12.48 (absent from
+            // 12.44); redo and the title come with it.
             BHTFixedSwitches(@[
                 @"ios_home_timeline_undo_enabled",
+                @"ios_home_timeline_undo_redo_enabled",
+                @"ios_home_timeline_undo_refresh_title_enabled",
                 @"ios_home_timeline_visible_first_boot_refresh_enabled",
                 @"ios_native_articles_enabled",
                 @"ios_client_performance_background_task_fixes_enabled",

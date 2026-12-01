@@ -1,4 +1,5 @@
 #import "../HookHelpers.h"
+#import "../Theme/BHTDimPalette.h"
 
 static const void* kBHTRestoredTimestampKey = &kBHTRestoredTimestampKey;
 static const void* kBHTTwoFingerTapKey = &kBHTTwoFingerTapKey;

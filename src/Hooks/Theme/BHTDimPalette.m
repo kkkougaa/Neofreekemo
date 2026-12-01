@@ -206,6 +206,7 @@ static UIColor* BHTCurrentAccentColor(id<TAEColorPalette> palette) {
 }
 
 UIColor* _Nullable BHTDimReplacementForResolvedColor(UIColor* resolved) {
+    if (BHTGlassButtonUsesNativeColors()) return nil;
     CGFloat red = 0, green = 0, blue = 0, alpha = 0;
     if (![resolved getRed:&red green:&green blue:&blue alpha:&alpha]) {
         return nil;

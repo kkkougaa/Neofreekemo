@@ -61,6 +61,10 @@
 "HIDE_TWEET_BUTTON_DETAIL" = "내비게이션 바에서 트윗 버튼을 제거합니다.";
 "HIDE_VERIFIED_TWEETS_TITLE" = "인증된 계정의 트윗 숨기기";
 "HIDE_VERIFIED_TWEETS_DETAIL" = "타임라인과 답글에서 인증된 계정의 트윗을 숨깁니다. 단, 작성자가 해당 타래에서 답글을 달았거나 내가 팔로우 중인 계정은 제외됩니다.";
+"HIDE_VIDEO_HISTORY_TITLE" = "기록의 동영상 탭 숨기기";
+"HIDE_VIDEO_HISTORY_DETAIL" = "앱을 재시작하면 기록에서 동영상 탭이 사라집니다.";
+"HIDE_ARTICLE_HISTORY_TITLE" = "기록의 아티클 탭 숨기기";
+"HIDE_ARTICLE_HISTORY_DETAIL" = "앱을 재시작하면 기록에서 아티클 탭이 사라집니다. 「아티클 탭을 이전내역으로」를 켜 두면 숨기지 않습니다.";
 "RESTORE_REFRESH_SOUNDS_TITLE" = "당겨서 새로고침 효과음";
 
 /* grok */
@@ -459,8 +463,11 @@
 "DEFAULT_REPLY_SORTING_DETAIL" = "모든 트윗에 적용할 기본 답글 정렬 방식을 고릅니다.";
 "LIQUID_GLASS_TITLE" = "리퀴드 글래스 켜기";
 "LIQUID_GLASS_DETAIL" = "X의 새 리퀴드 글래스 디자인을 씁니다. 실험 중인 디자인이라 문제가 생길 수 있습니다.";
+"VERTICAL_TAB_RAIL_TITLE" = "세로 탭바 (iPhone Duo)";
+"VERTICAL_TAB_RAIL_DETAIL" = "탭바와 게시 버튼을 화면 옆의 세로 바로 옮깁니다. X 12.46 이상이 필요합니다.";
 "LIQUID_GLASS_RESTART_ALERT_TITLE" = "재시작 필요";
 "LIQUID_GLASS_RESTART_ALERT_MESSAGE" = "리퀴드 글래스 디자인을 적용하려면 앱을 재시작해야 합니다.";
+"VERTICAL_TAB_RAIL_RESTART_ALERT_MESSAGE" = "세로 탭바를 적용하려면 앱을 재시작해야 합니다.";
 "LIQUID_GLASS_RESTART_ALERT_RESTART_BUTTON" = "재시작";
 "HIDE_QUICK_COMPOSE_TITLE" = "입력창 숨기기";
 "HIDE_QUICK_COMPOSE_DETAIL" = "탭바 위의 \"무슨 일이 일어나고 있나요?\" 입력창을 없앱니다. 리퀴드 글래스 전용. 재시작 후 적용됩니다.";

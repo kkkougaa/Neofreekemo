@@ -30,6 +30,16 @@ typedef NS_ENUM(NSInteger, BHTDimShadeKind) {
 BHTDimShadeKind BHTDimShadeOfColor(UIColor* _Nullable color);
 
 UIColor* _Nullable BHTDimReplacementForResolvedColor(UIColor* resolved);
+
+// While X configures an XDSButton, nested UIKit calls see the native Dark
+// colors instead of Dim's (NeoFreeBird b5cbab7, 5171b81).
+void BHTBeginGlassButtonColors(void);
+void BHTEndGlassButtonColors(void);
+BOOL BHTGlassButtonUsesNativeColors(void);
+
+// Dim behind the video player's bottom bar controls (NeoFreeBird 5171b81).
+void BHTUpdateDimVideoControls(UIView* controls);
+BOOL BHTRestoringVideoControlsBackground(void);
 BOOL BHTColorIsCloseToWhite(UIColor* _Nullable color);
 
 // Keeps source's dynamic color identifier, so X can reload the color from the

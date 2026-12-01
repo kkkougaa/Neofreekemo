@@ -1,9 +1,31 @@
 #import "Theme.h"
-#import "../HookHelpers.h"
 
-static BOOL updatingTabIconColor = NO;
+%group GlassIconForeground
 
-%hook TAEColorSettings
+%hook UIImageView
+
+- (UIColor*)_baseMultiplyColorWithImage:(UIImage*)image
+                    symbolConfiguration:(UIImageSymbolConfiguration*)configuration
+             shouldResolveDynamicColors:(BOOL)resolve {
+    UIColor* color = %orig;
+    UITraitCollection* traits = self.window.traitCollection;
+    if (!color || image.renderingMode != UIImageRenderingModeAlwaysTemplate ||
+        traits.userInterfaceStyle != UIUserInterfaceStyleDark ||
+        self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed ||
+        !NFBLiquidGlassEnabled() || !BHTDimThemeEnabled() || !BHTIsGlassIcon(self)) {
+        return color;
+    }
+
+    return BHTColorIsCloseToWhite([color resolvedColorWithTraitCollection:traits])
+               ? UIColor.whiteColor
+               : color;
+}
+
+%end
+
+%end
+
+    %hook TAEColorSettings
 
 - (void)setPrimaryColorOption:(NSInteger)colorOption {
     NSNumber* selectedColor = BHTSelectedThemeColor();
@@ -220,6 +242,9 @@ static BOOL updatingTabIconColor = NO;
         BHTRefreshDimBackground(self);
     }
 
+    if ([self isKindOfClass:UILabel.class]) {
+        BHTRefreshDimGlassLabelForConfiguration((UILabel*)self);
+    }
     if (self.window && NFBLiquidGlassEnabled() && BHTDimThemeEnabled() &&
         ([self isKindOfClass:UILabel.class] || [self isKindOfClass:UIImageView.class] ||
          [self isKindOfClass:NSClassFromString(@"TFNButton")])) {
@@ -231,6 +256,92 @@ static BOOL updatingTabIconColor = NO;
             }
         }
     }
+}
+
+%end
+
+// X can configure a glass button's slot label after the button's layout pass.
+%hook UILabel
+
+- (void)setTextColor:(UIColor*)color {
+    %orig(color);
+    BHTRefreshDimGlassLabelForConfiguration(self);
+}
+
+- (void)setAttributedText:(NSAttributedString*)text {
+    %orig(text);
+    BHTRefreshDimGlassLabelForConfiguration(self);
+}
+
+%end
+
+// Dim on Liquid Glass buttons (NeoFreeBird b5cbab7, 5171b81): X configures the
+// button with the native Dark colors, then its white-ish labels go white and
+// navigation buttons get a darker glass tint.
+%hook XDSButton
+
+- (id)initWithFrame:(CGRect)frame {
+    BHTBeginGlassButtonColors();
+    id result;
+    @try {
+        result = %orig(frame);
+    }
+    @finally {
+        BHTEndGlassButtonColors();
+    }
+    return result;
+}
+
+- (id)initWithCoder:(NSCoder*)coder {
+    BHTBeginGlassButtonColors();
+    id result;
+    @try {
+        result = %orig(coder);
+    }
+    @finally {
+        BHTEndGlassButtonColors();
+    }
+    return result;
+}
+
+- (void)applyConfiguration:(id)configuration animated:(BOOL)animated completion:(id)completion {
+    BHTBeginGlassButtonColors();
+    @try {
+        %orig(configuration, animated, completion);
+    }
+    @finally {
+        BHTEndGlassButtonColors();
+    }
+    BHTRefreshDimGlassButtonLabels((UIControl*)self);
+}
+
+- (void)layoutSubviews {
+    BHTBeginGlassButtonColors();
+    @try {
+        %orig;
+    }
+    @finally {
+        BHTEndGlassButtonColors();
+    }
+    BHTUpdateNavigationGlassButton((UIView*)self);
+    BHTRefreshDimGlassButtonLabels((UIControl*)self);
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    BHTUpdateNavigationGlassButton((UIView*)self);
+    BHTRefreshDimGlassButtonLabels((UIControl*)self);
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection*)previousTraits {
+    %orig;
+    BHTUpdateNavigationGlassButton((UIView*)self);
+    BHTRefreshDimGlassButtonLabels((UIControl*)self);
+}
+
+- (void)setEnabled:(BOOL)enabled {
+    %orig(enabled);
+    BHTRefreshDimGlassButtonLabels((UIControl*)self);
 }
 
 %end
@@ -498,3 +609,13 @@ static BOOL updatingTabIconColor = NO;
 }
 
 %end
+
+%ctor {
+    %init;
+    if (@available(iOS 26.0, *)) {
+        SEL selector = @selector(_baseMultiplyColorWithImage:symbolConfiguration:shouldResolveDynamicColors:);
+        if (class_getInstanceMethod(UIImageView.class, selector)) {
+            %init(GlassIconForeground);
+        }
+    }
+}

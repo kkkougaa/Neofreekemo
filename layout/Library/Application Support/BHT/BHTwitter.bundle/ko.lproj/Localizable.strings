@@ -596,6 +596,8 @@
 "KEMO_UNIFIED_A_TITLE" = "A 계정";
 "KEMO_UNIFIED_A_NONE" = "지금 쓰는 계정";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "항상 계정 묻기";
+"HOME_TIMELINE_UNDO_REFRESH_LABEL" = "새로고침 되돌리기";
+"HOME_TIMELINE_REDO_REFRESH_LABEL" = "다시 새로고침";
 "KEMO_UNIFIED_FORYOU_REWRITE_TITLE" = "For You 새 버전도 쓰기 (실험)";
 "KEMO_UNIFIED_FORYOU_REWRITE_DETAIL" = "통합 모드에서도 X의 새 For You(새로고침 되돌리기 포함)를 켭니다. B 트윗이 빠지거나 겹치면 끄세요. 앱을 재시작해야 적용됩니다.";
 "KEMO_UNIFIED_ALWAYS_ASK_DETAIL" = "A만 보는 게시물에도 마음에 들어요·재게시·답글·북마크할 때 어느 계정으로 할지 묻습니다. B만 보는 게시물은 언제나 B입니다.";

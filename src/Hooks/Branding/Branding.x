@@ -15,6 +15,22 @@
     @try {
         NSString* result = %orig;
         ProbeTimeString(self, key, tableName, result);
+        // X 12.48's undo / redo refresh capsule ships its labels in English
+        // only (TwitterHomeStrings has no ko or ja entry), so X falls back to
+        // "Undo refresh" / "Redo refresh". Ours fill in where we have one.
+        static NSDictionary<NSString*, NSString*>* untranslated;
+        static dispatch_once_t untranslatedOnce;
+        dispatch_once(&untranslatedOnce, ^{
+            untranslated = @{
+                @"HOME_TIMELINE_UNDO_REFRESH_LABEL": @"Undo refresh",
+                @"HOME_TIMELINE_REDO_REFRESH_LABEL": @"Redo refresh",
+            };
+        });
+        NSString* english = key ? untranslated[key] : nil;
+        if (english && (!result.length || [result isEqualToString:english] || [result isEqualToString:key])) {
+            NSString* ours = [[BHTBundle sharedBundle] localizedStringForKey:key];
+            if (ours.length && ![ours isEqualToString:key]) return ours;
+        }
         if (![BHTSettings boolForKey:@"restore_twitter_names"] ||
             self == [BHTBundle sharedBundle].mainBundle) {
             return result;

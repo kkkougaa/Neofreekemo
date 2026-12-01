@@ -46,6 +46,9 @@ class MachO:
                     self.sects[(segname, sname)] = (addr, ssize)
                     q += 80
             p += size
+        self.image_base = min((seg[0] for seg in self.segs if seg[0]), default=0)
+        if self.image_base < 0x100000000:
+            self.image_base = 0
 
     def off(self, vm):
         for vmaddr, vmsize, fileoff, filesize in self.segs:
@@ -72,7 +75,13 @@ class MachO:
         raw = struct.unpack_from("<Q", self.data, o)[0]
         if raw >> 63:
             return 0, True
-        return raw & 0xFFFFFFFFF, False
+        # Chained fixups store the target as an offset from the image's base:
+        # 0 for frameworks, 0x100000000 (__TEXT's vmaddr) for the main
+        # executable, whose class names otherwise came out empty.
+        target = raw & 0xFFFFFFFFF
+        if target and target < self.image_base:
+            target += self.image_base
+        return target, False
 
     def cstr(self, vm):
         o = self.off(vm)

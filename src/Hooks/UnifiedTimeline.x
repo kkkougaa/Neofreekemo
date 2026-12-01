@@ -340,6 +340,7 @@ static BOOL gActiveCacheValid;
 static BOOL gActiveCacheValue;
 static BOOL gActiveCacheQueued;
 static BOOL gEverActive;  // NO: no hook in this file does anything but call X
+static NSCountedSet* gSectionSetters;  // list controller classes that set sections (7.3.177 probe)
 static BOOL gWasActive;
 static NSString* gInactiveHint;  // why, when the caller knows (the dock)
 static NSString* gInactiveNote = @"(not yet)";
@@ -4004,6 +4005,35 @@ NSString* NFBUnifiedTimelineDebugText(void) {
         [out appendFormat:@"B stream: %@\n  load methods: %@\n", [chain componentsJoinedByString:@" < "],
                           loads.count ? [loads componentsJoinedByString:@" "] : @"(none)"];
     }
+    {
+        NSMutableArray* seen = [NSMutableArray array];
+        for (NSString* name in gSectionSetters) {
+            [seen addObject:[NSString stringWithFormat:@"%@ x%lu", name, (unsigned long)[gSectionSetters countForObject:name]]];
+        }
+        [out appendFormat:@"list controllers seen: %@\n", seen.count ? [seen componentsJoinedByString:@", "] : @"(none)"];
+        // The For You rewrite's list (TwitterHomeFeatureImplementation.TimelineEngineViewController):
+        // its class chain and stored properties, read at run time (it is not in the
+        // class list of the binary).
+        Class engine = NSClassFromString(@"TwitterHomeFeatureImplementation.TimelineEngineViewController");
+        if (!engine) engine = NSClassFromString(@"_TtC32TwitterHomeFeatureImplementation28TimelineEngineViewController");
+        if (engine) {
+            NSMutableArray* chain = [NSMutableArray array];
+            for (Class c = engine; c && c != [UIViewController class]; c = class_getSuperclass(c)) {
+                [chain addObject:NSStringFromClass(c)];
+            }
+            NSMutableArray* ivars = [NSMutableArray array];
+            unsigned int count = 0;
+            Ivar* list = class_copyIvarList(engine, &count);
+            for (unsigned int i = 0; i < count; i++) [ivars addObject:@(ivar_getName(list[i]))];
+            free(list);
+            [out appendFormat:@"engine: %@ | ivars: %@ | setSections=%d timeline=%d\n", [chain componentsJoinedByString:@" < "],
+                              [ivars componentsJoinedByString:@" "],
+                              [engine instancesRespondToSelector:@selector(setSections:restoreScrollPosition:)],
+                              [engine instancesRespondToSelector:NSSelectorFromString(@"timeline")]];
+        } else {
+            [out appendString:@"engine: class not found\n"];
+        }
+    }
     [out appendFormat:@"For You: A timelines=%lu B=%@ objects=%lu | %@\n", (unsigned long)gForYouTimelines.count,
                       gBForYouTimeline ? @"made" : @"none",
                       (unsigned long)([Getter(Getter(gBForYouTimeline, @"stream"), @"streamObjects") isKindOfClass:[NSArray class]]
@@ -4623,10 +4653,22 @@ static void FollowBottomLoad(id stream, long long source) {
 }
 %end
 
+// 7.3.177 probe: which list controllers set sections, so the For You rewrite's
+// TimelineEngineViewController can be told apart from THFHomeTimelineItems-
+// ViewController (shake dump, "list controllers seen"). gSectionSetters is
+// declared next to gEverActive.
+
+static void NoteSectionSetter(id controller, NSString* how) {
+    if (!gEverActive) return;
+    if (!gSectionSetters) gSectionSetters = [NSCountedSet set];
+    [gSectionSetters addObject:[NSString stringWithFormat:@"%@ %@", NSStringFromClass([controller class]), how]];
+}
+
 %hook TFNItemsDataViewController
 
 
 - (void)setSections:(NSArray*)sections restoreScrollPosition:(BOOL)restoreScrollPosition {
+    NoteSectionSetter(self, @"setSections");
     %orig(SectionsForController(self, sections), restoreScrollPosition);
 }
 
@@ -4634,6 +4676,7 @@ static void FollowBottomLoad(id stream, long long source) {
     reconfigureItemIdentifiers:(NSArray*)identifiers
               withRowAnimation:(long long)animation
                     completion:(id)completion {
+    NoteSectionSetter(self, @"updateSections");
     %orig(SectionsForController(self, sections), identifiers, animation, completion);
 }
 

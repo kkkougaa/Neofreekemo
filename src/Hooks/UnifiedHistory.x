@@ -1029,12 +1029,13 @@ static void UHScanTop(UIWindow* window, void (^block)(UIView* view, CGRect frame
 }
 
 // X's search views as the dump names them (TFNNavigationBarSearchView and its
-// TFNSearchBar / XDSSearchCapsule, XNavigation's LiquidNavigationBarSearchFieldView)
-// and UIKit's own.
+// TFNSearchBar / XDSSearchCapsule, XNavigation's LiquidNavigationBarSearchFieldView,
+// NavigationBarSearchFieldView from X 12.48 on) and UIKit's own.
 static BOOL UHIsSearchField(UIView* view) {
     if ([view isKindOfClass:[UISearchBar class]] || [view isKindOfClass:[UISearchTextField class]]) return YES;
     static const char* const names[] = {"TFNNavigationBarSearchView", "_TtC11XNavigation34LiquidNavigationBarSearchFieldView",
-                                        "TFNSearchBar", "XDSSearchCapsule"};
+                                        "_TtC11XNavigation28NavigationBarSearchFieldView", "TFNSearchBar",
+                                        "XDSSearchCapsule"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         Class searchClass = objc_getClass(names[i]);
         if (searchClass && [view isKindOfClass:searchClass]) return YES;

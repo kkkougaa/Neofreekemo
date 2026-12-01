@@ -468,7 +468,8 @@ static void HSRestoreSharedBackground(UIBarButtonItem* item) {
 // X's bar's group view (one glass platter) this view sits in; nil in any other bar.
 __attribute__((unused)) static UIView* HSGroupViewOf(UIView* view) {
     for (UIView* up = view.superview; up && ![up isKindOfClass:[UIWindow class]]; up = up.superview) {
-        if ([NSStringFromClass([up class]) containsString:@"LiquidNavigationBarItemGroupView"]) return up;
+        // LiquidNavigationBarItemGroupView up to X 12.44, NavigationBarItemGroupView from 12.48.
+        if ([NSStringFromClass([up class]) containsString:@"NavigationBarItemGroupView"]) return up;
     }
     return nil;
 }

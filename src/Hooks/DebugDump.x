@@ -42,6 +42,7 @@ extern NSString* NFBReadabilityDebugText(void);
 extern NSArray<NSString*>* NFBRowLayoutClasses(void);
 extern CGFloat NFBLastMediaWidth(void);
 extern NSString* NFBPullAnimationDebugText(void);
+extern NSString* NFBUndoSwitchDebugText(void);
 extern NSString* NFBParodyLabelDebugText(void);
 extern NSString* NFBChirpFontDebugText(void);
 extern NSString* NFBClickerDebugText(void);
@@ -576,6 +577,7 @@ static void DumpRowProbe(UIWindow* window, NSMutableString* out) {
     // The header (logo place and look), early so it is never cut off.
     [out appendFormat:@"== HEADER ==%c%@%c%@%cparodyLabel: %@%c", 10, NFBBubbleDebugText(), 10, NFBPullAnimationDebugText(),
                       10, NFBParodyLabelDebugText(), 10];
+    [out appendFormat:@"== UNDO REFRESH SWITCHES ==%c%@%c", 10, NFBUndoSwitchDebugText(), 10];
     // The top navigation bar (where the logo is), hidden pieces included, with
     // which picture each image view shows.
     UIView* navBar = FindViewByClassParts(window, @[ @"XNavigation", @"Bar" ]);

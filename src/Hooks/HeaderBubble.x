@@ -17,6 +17,8 @@
 // optional Spotify now-playing check, which talks to Spotify and not to X.
 
 extern UIImageView* HeaderLogoInWindow(UIWindow* window);
+extern BOOL NFBIsHomeLogo(UIView* view);
+extern NSString* NFBHomeLogoDebugText(UIWindow* window);
 extern UIWindow* NFBKeyWindow(void);
 extern void NFBRecentTick(void);
 extern UIImage* NFBRenderLogoSVG(NSString* fileName, CGSize size, UIColor* color);
@@ -731,6 +733,7 @@ NSString* NFBBubbleDebugText(void) {
                       [BHTSettings boolForKey:@"kemo_bubble_spotify"],
                       (long)[BHTSettings integerForKey:@"kemo_bubble_spotify_interval"], 10];
     [out appendFormat:@"logoShift: %@%c", gLogoShiftDebug, 10];
+    [out appendFormat:@"homeLogo: %@%c", NFBHomeLogoDebugText(NFBKeyWindow()), 10];
     [out appendFormat:@"spotify: connected=%d last=%@%c", [BHTSpotify shared].isConnected, gSpotifyLog, 10];
     [out appendFormat:@"%@%c", LyricsDebugLine(), 10];
     [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
@@ -1442,6 +1445,17 @@ static void Tick(void) {
 // button on the left.
 static const CGFloat kLogoSize = 40.0;
 
+// X 12.48 draws its own top bar on every screen, so there only the home logo
+// (marked by HeaderLogoLoading.x) is moved, never another screen's title.
+static BOOL IsXOwnTitleView(UIView* view) {
+    static Class titleViewClass;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        titleViewClass = NSClassFromString(@"_TtC11XNavigation22NavigationBarTitleView");
+    });
+    return titleViewClass && [view isKindOfClass:titleViewClass];
+}
+
 static void ApplyLogoShift(UIView* control) {
     UIWindow* window = control.window;
     UIView* parent = control.superview;
@@ -1449,6 +1463,7 @@ static void ApplyLogoShift(UIView* control) {
         return;
     }
 
+    BOOL ownBar = IsXOwnTitleView(control);
     UIImageView* logo = nil;
     for (UIView* sub in control.subviews) {
         NSMutableArray<UIView*>* stack = [NSMutableArray arrayWithObject:sub];
@@ -1456,13 +1471,21 @@ static void ApplyLogoShift(UIView* control) {
             UIView* view = stack.lastObject;
             [stack removeLastObject];
             if ([view isKindOfClass:[UIImageView class]] && CGRectGetWidth(view.bounds) >= 24 &&
-                CGRectGetWidth(view.bounds) <= 80 && ((UIImageView*)view).image) {
+                CGRectGetWidth(view.bounds) <= 80 && ((UIImageView*)view).image &&
+                (!ownBar || NFBIsHomeLogo(view))) {
                 logo = (UIImageView*)view;
             }
             [stack addObjectsFromArray:view.subviews];
         }
     }
     if (!logo) {
+        // X's own bar can hand the same title view to another screen's title.
+        if (ownBar && !CATransform3DIsIdentity(control.layer.sublayerTransform)) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            control.layer.sublayerTransform = CATransform3DIdentity;
+            [CATransaction commit];
+        }
         return;
     }
 
@@ -1496,8 +1519,15 @@ static void ApplyLogoShift(UIView* control) {
 
     // Measured inside the navigation bar, not the window: while the side drawer slides
     // the whole screen sideways, but the bar's own coordinates stay put.
+    // In X's own bar (12.48) the bar is XNavigation's NavigationBarView.
+    static Class ownBarClass;
+    static dispatch_once_t ownBarOnce;
+    dispatch_once(&ownBarOnce, ^{
+        ownBarClass = NSClassFromString(@"_TtC11XNavigation17NavigationBarView");
+    });
     UIView* reference = parent;
-    while (reference && ![reference isKindOfClass:[UINavigationBar class]]) {
+    while (reference && ![reference isKindOfClass:[UINavigationBar class]] &&
+           !(ownBarClass && [reference isKindOfClass:ownBarClass])) {
         reference = reference.superview;
     }
     reference = reference ?: window;
@@ -1569,6 +1599,31 @@ static void ApplyLogoShift(UIView* control) {
 }
 
 %hook _UINavigationBarTitleControl
+
+- (void)layoutSubviews {
+    %orig;
+    ApplyLogoShift((UIView*)self);
+}
+
+- (void)setCenter:(CGPoint)center {
+    %orig;
+    ApplyLogoShift((UIView*)self);
+}
+
+- (void)setFrame:(CGRect)frame {
+    %orig;
+    ApplyLogoShift((UIView*)self);
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    ApplyLogoShift((UIView*)self);
+}
+
+%end
+
+// X 12.48's own bar: the title view that holds the home logo.
+%hook _TtC11XNavigation22NavigationBarTitleView
 
 - (void)layoutSubviews {
     %orig;

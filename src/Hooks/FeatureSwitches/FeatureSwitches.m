@@ -250,7 +250,37 @@ NSString* NFBPullAnimationDebugText(void) {
                                       [BHTSettings boolForKey:@"kemo_plain_refresh"], (long)gPullAnimationAsked];
 }
 
+// For the shake dump: which undo refresh switches X asked about, how often,
+// and what it was told (nil = X's own value).
+static NSMutableDictionary<NSString*, NSString*>* gUndoAsked;
+
+static void NFBNoteUndoAsk(NSString* key, id value) {
+    @synchronized([NSObject class]) {
+        if (!gUndoAsked) gUndoAsked = [NSMutableDictionary dictionary];
+        NSInteger count = [[gUndoAsked[key] componentsSeparatedByString:@"x"].firstObject integerValue] + 1;
+        gUndoAsked[key] = [NSString stringWithFormat:@"%ldx=%@", (long)count, value ?: @"orig"];
+    }
+}
+
+NSString* NFBUndoSwitchDebugText(void) {
+    @synchronized([NSObject class]) {
+        return gUndoAsked.count ? gUndoAsked.description : @"(X never asked)";
+    }
+}
+
+static id FeatureSwitchAnyOverrideForKeyInner(NSString* key);
+
 id FeatureSwitchAnyOverrideForKey(NSString* key) {
+    id value = FeatureSwitchAnyOverrideForKeyInner(key);
+    if ([key isKindOfClass:[NSString class]] &&
+        ([key hasPrefix:@"ios_home_timeline_undo"] ||
+         [key isEqualToString:@"ios_home_timeline_for_you_rewrite_enabled"])) {
+        NFBNoteUndoAsk(key, value);
+    }
+    return value;
+}
+
+static id FeatureSwitchAnyOverrideForKeyInner(NSString* key) {
     if (![key isKindOfClass:[NSString class]]) {
         return nil;
     }

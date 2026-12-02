@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.177",
+      "subtitle": "NeoFreeBird version 7.3.178",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.177",
-          "buildVersion": "177",
-          "date": "2026-12-01T02:22:47Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.177/NeoFreeBird-Twitter-sideloaded_7.3.177_12.48.ipa",
-          "size": 273444915,
+          "version": "7.3.178",
+          "buildVersion": "178",
+          "date": "2026-12-02T01:01:13Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.178/NeoFreeBird-Twitter-sideloaded_7.3.178_12.48.ipa",
+          "size": 273444450,
           "minOSVersion": "15.0",
-          "localizedDescription": "새로고침 되돌리기·다시 새로고침이 한국어로 나와요. 통합 모드에서 For You 새 버전을 켰을 때 B 추천 트윗이 안 섞이는 원인을 찾기 위한 덤프 항목을 넣었어요."
+          "localizedDescription": "통합 모드에서 가사 자막이 A/B 사진 자리를 덮지 않아요(12.48의 X 자체 상단 바에서도 왼쪽 끝을 제대로 재요). 통합 모드의 'For You 새 버전도 쓰기 (실험)' 토글을 뺐어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.177",
-      "versionDate": "2026-12-01T02:22:47Z",
-      "versionDescription": "새로고침 되돌리기·다시 새로고침이 한국어로 나와요. 통합 모드에서 For You 새 버전을 켰을 때 B 추천 트윗이 안 섞이는 원인을 찾기 위한 덤프 항목을 넣었어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.177/NeoFreeBird-Twitter-sideloaded_7.3.177_12.48.ipa",
-      "size": 273444915
+      "version": "7.3.178",
+      "versionDate": "2026-12-02T01:01:13Z",
+      "versionDescription": "통합 모드에서 가사 자막이 A/B 사진 자리를 덮지 않아요(12.48의 X 자체 상단 바에서도 왼쪽 끝을 제대로 재요). 통합 모드의 'For You 새 버전도 쓰기 (실험)' 토글을 뺐어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.178/NeoFreeBird-Twitter-sideloaded_7.3.178_12.48.ipa",
+      "size": 273444450
     }
   ]
 }

@@ -109,29 +109,43 @@ extern BOOL NFBUnifiedIsActive(void);
 
 // Only while the unified mode is in use: on A alone or B alone nothing here
 // acts, whatever was shown earlier. The mode is read on the main thread (it
-// looks at the account in use) and remembered for callers on other threads.
+// looks at the account in use) and remembered for every caller.
+//
+// 7.3.179: never worked out inside the caller. X writes scribe events from
+// inside its feature-switch queue (TFSFeatureSwitches, a dispatch_sync on
+// com.twitter.FeatureSwitches.readerwriter); working the mode out there asks
+// X for the account in use, which reads a feature switch, which syncs on the
+// same queue again: libdispatch stops the app ("dispatch_sync called on queue
+// already owned by current thread", crash of 2026-12-02 on 7.3.177). So the
+// answer is refreshed later on a clean main-queue turn, and callers read what
+// was last worked out. A stale YES only drops more; the IDs are noted only
+// after a merge, which comes after the mode is on, so a stale NO has nothing
+// to let through.
 static BOOL gGuardActive;
 static CFAbsoluteTime gGuardActiveAt;
+static BOOL gGuardRefreshQueued;
+
+static void GuardRefreshSoon(void) {
+    @synchronized(GuardLock()) {
+        if (gGuardRefreshQueued || CFAbsoluteTimeGetCurrent() - gGuardActiveAt <= 1.0) return;
+        gGuardRefreshQueued = YES;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        BOOL active = NO;
+        @try {
+            active = NFBUnifiedIsActive();
+        } @catch (__unused NSException* exception) {
+        }
+        @synchronized(GuardLock()) {
+            gGuardActive = active;
+            gGuardActiveAt = CFAbsoluteTimeGetCurrent();
+            gGuardRefreshQueued = NO;
+        }
+    });
+}
 
 static BOOL GuardActive(void) {
-    if ([NSThread isMainThread]) {
-        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-        BOOL stale;
-        @synchronized(GuardLock()) {
-            stale = now - gGuardActiveAt > 1.0;
-        }
-        if (stale) {
-            BOOL active = NO;
-            @try {
-                active = NFBUnifiedIsActive();
-            } @catch (__unused NSException* exception) {
-            }
-            @synchronized(GuardLock()) {
-                gGuardActive = active;
-                gGuardActiveAt = now;
-            }
-        }
-    }
+    GuardRefreshSoon();
     @synchronized(GuardLock()) {
         return gGuardActive;
     }

@@ -1090,8 +1090,15 @@ static CGFloat LyricLeftEdge(UIWindow* window, UIView* logo) {
         return edge;
     }
     measuredAt = now;
+    // UIKit's bar up to X 12.44; from 12.48 X draws its own (XNavigation's NavigationBarView).
+    // Without this the search found no bar there and the lyrics ran over the unified pair.
+    static Class ownBarClass;
+    static dispatch_once_t ownBarOnce;
+    dispatch_once(&ownBarOnce, ^{
+        ownBarClass = NSClassFromString(@"_TtC11XNavigation17NavigationBarView");
+    });
     UIView* bar = logo.superview;
-    while (bar && ![bar isKindOfClass:[UINavigationBar class]]) {
+    while (bar && ![bar isKindOfClass:[UINavigationBar class]] && !(ownBarClass && [bar isKindOfClass:ownBarClass])) {
         bar = bar.superview;
     }
     CGRect logoFrame = [window convertRect:logo.bounds fromView:logo];

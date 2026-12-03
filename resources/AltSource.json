@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.179",
+      "subtitle": "NeoFreeBird version 7.3.180",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.179",
-          "buildVersion": "179",
-          "date": "2026-12-02T07:13:36Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.179/NeoFreeBird-Twitter-sideloaded_7.3.179_12.48.ipa",
-          "size": 273444325,
+          "version": "7.3.180",
+          "buildVersion": "180",
+          "date": "2026-12-03T06:18:55Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.180/NeoFreeBird-Twitter-sideloaded_7.3.180_12.48.ipa",
+          "size": 273459609,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드에서 가끔 앱이 꺼지던 문제를 고쳤어요(기록 가드가 X 기능 스위치 큐 안에서 계정을 묻다가 멈추던 것). 7.3.178의 가사 자막이 A/B 사진을 덮지 않게 한 수정도 들어 있어요."
+          "localizedDescription": "새 기능이 늘었어요: 통합 모드에서 글을 쓸 때 지금 어느 계정으로 보내는지 작성 화면에 표시해줘요(표시만 하고 막지는 않아요). 설정 검색이 생겨 원하는 항목을 바로 찾을 수 있고, 타임라인에서 키워드·정규식·특정 유저를 골라 숨기는 커스텀 필터도 추가됐어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.179",
-      "versionDate": "2026-12-02T07:13:36Z",
-      "versionDescription": "통합 모드에서 가끔 앱이 꺼지던 문제를 고쳤어요(기록 가드가 X 기능 스위치 큐 안에서 계정을 묻다가 멈추던 것). 7.3.178의 가사 자막이 A/B 사진을 덮지 않게 한 수정도 들어 있어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.179/NeoFreeBird-Twitter-sideloaded_7.3.179_12.48.ipa",
-      "size": 273444325
+      "version": "7.3.180",
+      "versionDate": "2026-12-03T06:18:55Z",
+      "versionDescription": "새 기능이 늘었어요: 통합 모드에서 글을 쓸 때 지금 어느 계정으로 보내는지 작성 화면에 표시해줘요(표시만 하고 막지는 않아요). 설정 검색이 생겨 원하는 항목을 바로 찾을 수 있고, 타임라인에서 키워드·정규식·특정 유저를 골라 숨기는 커스텀 필터도 추가됐어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.180/NeoFreeBird-Twitter-sideloaded_7.3.180_12.48.ipa",
+      "size": 273459609
     }
   ]
 }

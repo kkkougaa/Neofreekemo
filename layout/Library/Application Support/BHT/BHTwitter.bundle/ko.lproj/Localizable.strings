@@ -369,6 +369,17 @@
 "SPOTIFY_REDIRECT_TITLE" = "Spotify Redirect URI";
 "SPOTIFY_COPIED_LABEL" = "Redirect URI를 복사했어요. Spotify 대시보드의 Redirect URIs에 그대로 붙여넣고 Add, Save를 눌러 주세요.";
 "KEMO_KEYWORDS_TITLE" = "강조할 키워드";
+"KEMO_COMPOSE_ACCOUNT_GUARD_TITLE" = "작성 중 계정 표시";
+"KEMO_COMPOSE_ACCOUNT_GUARD_DETAIL" = "통합 모드에서 작성 화면에 어느 계정으로 보내는지 표시합니다. 표시 전용이라 전송을 막거나 묻지 않습니다.";
+"KEMO_COMPOSE_GUARD_MESSAGE" = "%@(으)로 보냅니다";
+"SETTINGS_SEARCH_PLACEHOLDER" = "설정 검색";
+"KEMO_CUSTOM_FILTER_TITLE" = "커스텀 타임라인 필터";
+"KEMO_CUSTOM_FILTER_DETAIL" = "본문에 키워드나 정규식이 걸리거나, 작성자가 유저 목록에 있는 게시물을 숨깁니다. 내 게시물은 숨기지 않습니다.";
+"KEMO_FILTER_KEYWORDS_TITLE" = "필터 키워드";
+"KEMO_FILTER_PATTERNS_TITLE" = "필터 정규식";
+"KEMO_FILTER_USERS_TITLE" = "필터 유저";
+"KEMO_FILTER_ADD_TITLE" = "항목 추가";
+"KEMO_FILTER_INVALID_PATTERN_TITLE" = "올바른 정규식이 아닙니다.";
 "KEMO_KEYWORD_ADD_TITLE" = "키워드 추가";
 "KEMO_SHAKE_DUMP_TITLE" = "볼륨을 내려서 화면 구조 복사";
 "KEMO_EVENTS_TITLE" = "행사 일정 (D-day)";

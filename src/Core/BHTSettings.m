@@ -150,6 +150,29 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                       @"default": @NO},
                     @{@"key": @"hide_paid_tweets",
                       @"default": @NO},
+                    @{@"key": @"kemo_custom_filter",
+                      @"default": @NO},
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_filter_keywords_button",
+                        @"titleKey": @"KEMO_FILTER_KEYWORDS_TITLE",
+                        @"action": @"openFilterKeywords:",
+                        @"parentKey": @"kemo_custom_filter"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_filter_patterns_button",
+                        @"titleKey": @"KEMO_FILTER_PATTERNS_TITLE",
+                        @"action": @"openFilterPatterns:",
+                        @"parentKey": @"kemo_custom_filter"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_filter_users_button",
+                        @"titleKey": @"KEMO_FILTER_USERS_TITLE",
+                        @"action": @"openFilterUsers:",
+                        @"parentKey": @"kemo_custom_filter"
+                    },
                     @{@"key": @"hide_verified_tweets",
                       @"default": @NO},
                     @{@"key": @"hide_video_history",
@@ -451,6 +474,12 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     },
                     @{
                         @"key": @"kemo_unified_always_ask",
+                        @"default": @NO,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_compose_account_guard",
                         @"default": @NO,
                         @"type": @"toggle",
                         @"parentKey": @"kemo_unified_exp"
@@ -1252,6 +1281,29 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsIndex(void) {
         keys = [collected.array copy];
     });
     return keys;
+}
+
+// Every row of every page, deduplicated by key, for the settings search.
+// Order follows the page dictionary, so callers that show the entries sort
+// them themselves (the registry cannot localize titles).
++ (NSArray<NSDictionary*>*)allSettingsEntries {
+    static NSArray<NSDictionary*>* entries;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSMutableArray<NSDictionary*>* collected = [NSMutableArray array];
+        NSMutableSet<NSString*>* seen = [NSMutableSet set];
+        for (NSDictionary* page in BHTSettingsPages().allValues) {
+            for (NSDictionary* setting in page[@"settings"]) {
+                NSString* key = setting[@"key"];
+                if (key && ![seen containsObject:key]) {
+                    [seen addObject:key];
+                    [collected addObject:setting];
+                }
+            }
+        }
+        entries = [collected copy];
+    });
+    return entries;
 }
 
 + (BOOL)boolForKey:(NSString*)key {

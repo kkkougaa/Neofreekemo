@@ -1,0 +1,28 @@
+@class Alpha : NSObject
+  ivar name @"NSString"
+  ivar count i
+  ivar legacy d
+  prop title (nonatomic,strong)
+  prop subtitle (nonatomic,copy)
+  prop legacyProp (nonatomic,assign)
+  + sharedInstance @
+  + deprecatedFactory @
+  - init @
+  - greet: @
+  - oldMethod v
+
+@class Beta : UIView
+  ivar betaFlag B
+  - betaWork v
+
+@class RemovedClass : NSObject
+  ivar gone i
+  - vanish v
+
+@category Alpha (Helpers)
+  - helperOld v
+  - helperCommon @
+  + helperClassOld @
+
+@category Beta (Extras)
+  - extraWork v

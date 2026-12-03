@@ -1,0 +1,31 @@
+@class Alpha : UIResponder
+  ivar name @"NSString"
+  ivar count q
+  ivar fresh B
+  prop title (nonatomic,strong)
+  prop subtitle (nonatomic,strong)
+  prop newProp (nonatomic,weak)
+  + sharedInstance @
+  + newFactory @
+  - init @
+  - greet: v
+  - brandNew v
+
+@class Beta : UIView
+  ivar betaFlag B
+  - betaWork v
+
+@class AddedClass : NSObject
+  ivar shiny i
+  - shine v
+
+@category Alpha (Helpers)
+  - helperCommon @
+  - helperNew v
+  + helperClassOld v
+
+@category Beta (Extras)
+  - extraWork v
+
+@category AddedClass (Fun)
+  - funWork v

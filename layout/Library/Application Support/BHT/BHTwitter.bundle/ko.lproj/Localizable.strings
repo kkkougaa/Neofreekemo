@@ -372,6 +372,7 @@
 "KEMO_COMPOSE_ACCOUNT_GUARD_TITLE" = "작성 중 계정 표시";
 "KEMO_COMPOSE_ACCOUNT_GUARD_DETAIL" = "통합 모드에서 작성 화면에 어느 계정으로 보내는지 표시합니다. 표시 전용이라 전송을 막거나 묻지 않습니다.";
 "KEMO_COMPOSE_GUARD_MESSAGE" = "%@(으)로 보냅니다";
+"KEMO_COMPOSE_GUARD_UNKNOWN" = "보낼 계정을 확인하지 못했어요. 왼쪽 위 프로필을 확인해주세요";
 "SETTINGS_SEARCH_PLACEHOLDER" = "설정 검색";
 "KEMO_CUSTOM_FILTER_TITLE" = "커스텀 타임라인 필터";
 "KEMO_CUSTOM_FILTER_DETAIL" = "본문에 키워드나 정규식이 걸리거나, 작성자가 유저 목록에 있는 게시물을 숨깁니다. 내 게시물은 숨기지 않습니다.";

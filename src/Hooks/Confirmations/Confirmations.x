@@ -25,20 +25,14 @@ extern void NFBDraftNoteSent(UIViewController* composer);
     });
 }
 
-// While the banner is on, the composer carries the account in use as its
-// navigation prompt ("Posting as @account"), so it is unmissable before
-// the send button is reached. Display only — a composer without a
-// navigation bar simply shows nothing extra, and sending is never
-// blocked or asked about.
+// While the banner is on, the composer carries the account it will send as
+// (its own account, not the app's active one) as its navigation prompt.
+// UnifiedTimeline.x refreshes it after every account switch. Display only —
+// a composer without a navigation bar shows nothing extra, and sending is
+// never blocked or asked about.
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    if (!ComposeAccountGuardEnabled()) {
-        return;
-    }
-    NSString* banner = ComposeAccountBannerText();
-    if (banner.length > 0) {
-        ((UIViewController*)self).navigationItem.prompt = banner;
-    }
+    ComposeAccountBannerRefresh((UIViewController*)self);
 }
 
 %end
@@ -59,13 +53,7 @@ extern void NFBDraftNoteSent(UIViewController* composer);
 // Same display-only banner for the reply composer.
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    if (!ComposeAccountGuardEnabled()) {
-        return;
-    }
-    NSString* banner = ComposeAccountBannerText();
-    if (banner.length > 0) {
-        ((UIViewController*)self).navigationItem.prompt = banner;
-    }
+    ComposeAccountBannerRefresh((UIViewController*)self);
 }
 
 %end

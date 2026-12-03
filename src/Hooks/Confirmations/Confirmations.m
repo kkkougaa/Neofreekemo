@@ -29,55 +29,83 @@ void PlayCustomSendSound(void) {
 
 // MARK: - Compose account banner (display only)
 
-// The account in use, taken the way Timeline.m and AccountBubbles.x take it:
-// the shared host's currentAccount. Nothing here names an X class or method
-// that those files do not already use.
-static id GuardCurrentAccount(void) {
-    Class hostClass = objc_getClass("T1HostViewController");
-    if (!hostClass || ![hostClass respondsToSelector:@selector(sharedHostViewController)]) {
-        return nil;
-    }
-    id host = ((id (*)(id, SEL))objc_msgSend)((id)hostClass, @selector(sharedHostViewController));
-    if (![host respondsToSelector:@selector(currentAccount)]) {
-        return nil;
-    }
-    return ((id (*)(id, SEL))objc_msgSend)(host, @selector(currentAccount));
-}
+// 7.3.181: the banner names the account the composer itself will send as, not
+// the app's active account. In unified mode a reply or quote for B switches
+// only the composer (UnifiedTimeline.x SwitchComposerTo: setAccount: on the
+// composer, its single-tweet and table controllers and the avatar), so the
+// host's currentAccount still says A while the post goes out as B. Every
+// piece is read; when they do not all agree the banner says the account could
+// not be confirmed instead of naming one.
 
-static NSString* GuardStringProp(id object, NSString* name) {
+static id GuardGetter(id object, NSString* name) {
     SEL selector = NSSelectorFromString(name);
     if (!object || ![object respondsToSelector:selector]) {
         return nil;
     }
     NSMethodSignature* signature = [object methodSignatureForSelector:selector];
-    if (!signature || signature.methodReturnType[0] != '@') {
+    if (!signature || signature.numberOfArguments != 2 || signature.methodReturnType[0] != '@') {
         return nil;
     }
     @try {
-        id value = ((id (*)(id, SEL))objc_msgSend)(object, selector);
-        return [value isKindOfClass:[NSString class]] ? value : nil;
+        return ((id (*)(id, SEL))objc_msgSend)(object, selector);
     } @catch (__unused NSException* exception) {
         return nil;
     }
 }
 
-// "@username" for the account in use, probed on the account and its user the
-// way AccountBubbles.x's AccountTitle does. Empty when nothing answers.
-NSString* ComposeAccountTitle(void) {
-    id account = GuardCurrentAccount();
-    if (!account) {
-        return @"";
+static NSString* GuardStringProp(id object, NSString* name) {
+    id value = GuardGetter(object, name);
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+static void GuardCollect(UIViewController* controller, NSString* className, NSMutableArray* found) {
+    if (!controller) {
+        return;
     }
-    id user = nil;
-    SEL userSelector = @selector(user);
-    if ([account respondsToSelector:userSelector]) {
-        @try {
-            user = ((id (*)(id, SEL))objc_msgSend)(account, userSelector);
-        } @catch (__unused NSException* exception) {
-            user = nil;
+    if ([NSStringFromClass([controller class]) isEqualToString:className]) {
+        [found addObject:controller];
+    }
+    for (UIViewController* child in controller.childViewControllers) {
+        GuardCollect(child, className, found);
+    }
+}
+
+// The one account every piece of the composer holds, or nil when one of them
+// holds another (or the composer holds none). The pieces are the ones
+// UnifiedTimeline.x's ComposerIsAll checks before a send.
+static id ComposerAccount(UIViewController* composer) {
+    id account = GuardGetter(composer, @"account");
+    if (!account) {
+        return nil;
+    }
+    NSMutableArray* singles = [NSMutableArray array];
+    NSMutableArray* tables = [NSMutableArray array];
+    GuardCollect(composer, @"T1TweetComposeSingleTweetViewController", singles);
+    GuardCollect(composer, @"T1TweetComposeTableViewController", tables);
+    for (id single in singles) {
+        id held = GuardGetter(single, @"account");
+        if (held && held != account) {
+            return nil;
+        }
+        id avatar = GuardGetter(GuardGetter(single, @"avatarImageView"), @"account");
+        if (avatar && avatar != account) {
+            return nil;
         }
     }
-    for (id source in @[ user ?: [NSNull null], account ]) {
+    for (id table in tables) {
+        id held = GuardGetter(table, @"account");
+        if (held && held != account) {
+            return nil;
+        }
+    }
+    return account;
+}
+
+// "@username" for an account, probed on its user and then the account the
+// way AccountBubbles.x's AccountTitle does. Empty when nothing answers.
+static NSString* AccountHandle(id account) {
+    id user = GuardGetter(account, @"user");
+    for (id source in @[ user ?: [NSNull null], account ?: [NSNull null] ]) {
         if (source == [NSNull null]) {
             continue;
         }
@@ -96,19 +124,29 @@ BOOL ComposeAccountGuardEnabled(void) {
            [BHTSettings boolForKey:@"kemo_unified_exp"];
 }
 
-// The banner text shown in the composer: "Posting as @account" in the
-// current language. Empty when the account's name could not be read, in
-// which case the composer simply shows nothing extra. This is display
-// only — nothing here intercepts or confirms a send.
-NSString* ComposeAccountBannerText(void) {
-    NSString* title = ComposeAccountTitle();
-    if (title.length == 0) {
-        return @"";
+// "Posting as @account" for the account the composer will send as, or a
+// "could not confirm the account" line when its pieces disagree or the name
+// cannot be read. Never the app's active account.
+NSString* ComposeAccountBannerText(UIViewController* composer) {
+    NSString* handle = AccountHandle(ComposerAccount(composer));
+    BHTBundle* bundle = [BHTBundle sharedBundle];
+    if (handle.length == 0) {
+        return [bundle localizedStringForKey:@"KEMO_COMPOSE_GUARD_UNKNOWN"];
     }
-    return [NSString
-        stringWithFormat:[[BHTBundle sharedBundle]
-                             localizedStringForKey:@"KEMO_COMPOSE_GUARD_MESSAGE"],
-                         title];
+    return [NSString stringWithFormat:[bundle localizedStringForKey:@"KEMO_COMPOSE_GUARD_MESSAGE"], handle];
+}
+
+// Sets the composer's navigation prompt to the banner. Called when the
+// composer appears and again after every account switch (UnifiedTimeline.x),
+// so the line follows the account. Display only: no send is touched.
+void ComposeAccountBannerRefresh(UIViewController* composer) {
+    if (!composer || !ComposeAccountGuardEnabled()) {
+        return;
+    }
+    NSString* banner = ComposeAccountBannerText(composer);
+    if (![composer.navigationItem.prompt isEqualToString:banner]) {
+        composer.navigationItem.prompt = banner;
+    }
 }
 
 void ShowConfirmation(void (^confirmed)(void)) {

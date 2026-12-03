@@ -4968,6 +4968,9 @@ static BOOL ComposerIsAll(UIViewController* composer, id account, NSString** det
     return wrong.count == 0;
 }
 
+// Confirmations.m: the display-only "posting as" banner, re-read after a switch.
+extern void ComposeAccountBannerRefresh(UIViewController* composer);
+
 static BOOL gSwitchingComposer;  // this file is switching a composer (not the user, in X's picker)
 
 static void SwitchComposerTo(UIViewController* composer, id account, BOOL quiet) {
@@ -5004,6 +5007,7 @@ static void SwitchComposerTo(UIViewController* composer, id account, BOOL quiet)
         ((void (*)(id, SEL, id))objc_msgSend)(composer, setAccount, account);
     }
     gSwitchingComposer = NO;
+    ComposeAccountBannerRefresh(composer);
     NSString* detail = nil;
     BOOL all = ComposerIsAll(composer, account, &detail);
     BOOL toB = [AccountUserID(account) isEqualToString:BID()];
@@ -5566,6 +5570,8 @@ static void UpdateOtherAvatar(UIView* singleView) {
         }
     }
     if (!composer || !account) return;
+    // The compose account banner follows the switch (X's picker too).
+    ComposeAccountBannerRefresh(composer);
     if (!UnifiedActive() && !objc_getAssociatedObject(composer, kIntendedKey)) return;
     // This file's own switch (SwitchComposerTo) comes through here too; only
     // a switch it did not make is the user's.

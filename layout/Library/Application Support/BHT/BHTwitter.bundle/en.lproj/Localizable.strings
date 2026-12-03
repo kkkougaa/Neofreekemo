@@ -425,6 +425,7 @@
 "KEMO_COMPOSE_ACCOUNT_GUARD_TITLE" = "Show account while composing";
 "KEMO_COMPOSE_ACCOUNT_GUARD_DETAIL" = "In unified mode, the composer shows which account the post will go out as. Display only: sending is never blocked or asked about.";
 "KEMO_COMPOSE_GUARD_MESSAGE" = "Posting as %@";
+"KEMO_COMPOSE_GUARD_UNKNOWN" = "Couldn't confirm the sending account. Check the picture at the top left";
 "SETTINGS_SEARCH_PLACEHOLDER" = "Search settings";
 "KEMO_CUSTOM_FILTER_TITLE" = "Custom timeline filter";
 "KEMO_CUSTOM_FILTER_DETAIL" = "Hide posts whose text matches a keyword or regular expression, or whose author is on the user list. Your own posts are never hidden.";

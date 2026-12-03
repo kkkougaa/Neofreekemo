@@ -409,6 +409,7 @@
 "KEMO_COMPOSE_ACCOUNT_GUARD_TITLE" = "作成中にアカウントを表示";
 "KEMO_COMPOSE_ACCOUNT_GUARD_DETAIL" = "統合モードで、作成画面に送信先のアカウントを表示します。表示のみで、送信を止めたり確認したりしません。";
 "KEMO_COMPOSE_GUARD_MESSAGE" = "%@ として送信します";
+"KEMO_COMPOSE_GUARD_UNKNOWN" = "送信アカウントを確認できませんでした。左上のアイコンを確認してください";
 "SETTINGS_SEARCH_PLACEHOLDER" = "設定を検索";
 "KEMO_CUSTOM_FILTER_TITLE" = "カスタムタイムラインフィルター";
 "KEMO_CUSTOM_FILTER_DETAIL" = "本文にキーワードや正規表現が一致する投稿、またはユーザーリストにある投稿者の投稿を非表示にします。自分の投稿は非表示になりません。";

@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.180",
+      "subtitle": "NeoFreeBird version 7.3.181",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.180",
-          "buildVersion": "180",
-          "date": "2026-12-03T06:18:55Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.180/NeoFreeBird-Twitter-sideloaded_7.3.180_12.48.ipa",
-          "size": 273459609,
+          "version": "7.3.181",
+          "buildVersion": "181",
+          "date": "2026-12-03T08:12:36Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.181/NeoFreeBird-Twitter-sideloaded_7.3.181_12.48.ipa",
+          "size": 273460381,
           "minOSVersion": "15.0",
-          "localizedDescription": "새 기능이 늘었어요: 통합 모드에서 글을 쓸 때 지금 어느 계정으로 보내는지 작성 화면에 표시해줘요(표시만 하고 막지는 않아요). 설정 검색이 생겨 원하는 항목을 바로 찾을 수 있고, 타임라인에서 키워드·정규식·특정 유저를 골라 숨기는 커스텀 필터도 추가됐어요."
+          "localizedDescription": "통합 모드 작성 화면의 계정 표시를 고쳤어요: B로 답글·인용할 때도 앱 계정(A)이 아니라 실제로 보낼 계정을 보여주고, 계정을 바꾸면 표시도 같이 바뀌어요. 확인이 안 되면 계정 이름 대신 확인해 달라는 문구가 떠요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.180",
-      "versionDate": "2026-12-03T06:18:55Z",
-      "versionDescription": "새 기능이 늘었어요: 통합 모드에서 글을 쓸 때 지금 어느 계정으로 보내는지 작성 화면에 표시해줘요(표시만 하고 막지는 않아요). 설정 검색이 생겨 원하는 항목을 바로 찾을 수 있고, 타임라인에서 키워드·정규식·특정 유저를 골라 숨기는 커스텀 필터도 추가됐어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.180/NeoFreeBird-Twitter-sideloaded_7.3.180_12.48.ipa",
-      "size": 273459609
+      "version": "7.3.181",
+      "versionDate": "2026-12-03T08:12:36Z",
+      "versionDescription": "통합 모드 작성 화면의 계정 표시를 고쳤어요: B로 답글·인용할 때도 앱 계정(A)이 아니라 실제로 보낼 계정을 보여주고, 계정을 바꾸면 표시도 같이 바뀌어요. 확인이 안 되면 계정 이름 대신 확인해 달라는 문구가 떠요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.181/NeoFreeBird-Twitter-sideloaded_7.3.181_12.48.ipa",
+      "size": 273460381
     }
   ]
 }

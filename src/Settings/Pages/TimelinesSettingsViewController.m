@@ -7,6 +7,7 @@
 
 #import "Settings/Pages/TimelinesSettingsViewController.h"
 #import "Headers/TWHeaders.h"
+#import "Settings/Pages/KemoFilterListViewController.h"
 
 extern void applyHideCustomTimelinesSetting(void);
 
@@ -22,6 +23,27 @@ extern void applyHideCustomTimelinesSetting(void);
     if ([key isEqualToString:@"hide_custom_timelines"]) {
         applyHideCustomTimelinesSetting();
     }
+}
+
+- (void)openFilterKeywords:(NSDictionary*)sender {
+    [self.navigationController
+        pushViewController:[[KemoFilterListViewController alloc]
+                               initWithKind:KemoFilterListKindKeywords]
+                  animated:YES];
+}
+
+- (void)openFilterPatterns:(NSDictionary*)sender {
+    [self.navigationController
+        pushViewController:[[KemoFilterListViewController alloc]
+                               initWithKind:KemoFilterListKindPatterns]
+                  animated:YES];
+}
+
+- (void)openFilterUsers:(NSDictionary*)sender {
+    [self.navigationController
+        pushViewController:[[KemoFilterListViewController alloc]
+                               initWithKind:KemoFilterListKindUsers]
+                  animated:YES];
 }
 
 @end

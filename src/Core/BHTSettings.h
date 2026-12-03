@@ -20,6 +20,8 @@
 // export. Rows that only push another screen have no preference behind them and
 // are left out.
 + (NSArray<NSString*>*)allPreferenceKeys;
+// Every row of every page, deduplicated by key, for the settings search.
++ (NSArray<NSDictionary*>*)allSettingsEntries;
 + (BOOL)boolForKey:(NSString*)key;
 + (NSInteger)integerForKey:(NSString*)key;
 

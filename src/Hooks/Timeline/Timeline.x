@@ -1,5 +1,6 @@
 #import "Timeline.h"
 #import "../Ads/Ads.h"
+#import "Core/BHTFilterRules.h"
 
 // MARK: - Hide "Discover more", who-to-follow and prompts
 
@@ -94,13 +95,17 @@
                            !inPostInteractions && !openedTweetFromProfile;
     context.hideAITweets = [BHTSettings boolForKey:@"hide_ai_tweets"] && !openedTweetFromProfile;
     context.hidePaidTweets = [BHTSettings boolForKey:@"hide_paid_tweets"] && !openedTweetFromProfile;
+    context.hideCustomFilter = [BHTSettings boolForKey:@"kemo_custom_filter"] &&
+                               !openedTweetFromProfile && !context.inProfile &&
+                               [BHTFilterRules hasRules];
+    context.filterRulesHash = context.hideCustomFilter ? [BHTFilterRules rulesHash] : 0;
 
     return context;
 }
 
 - (BOOL)shouldFilter {
     return self.hideWhoToFollow || self.hidePrompts || self.hideVerified ||
-           self.hideAITweets || self.hidePaidTweets || self.hideQuoteTweets || self.hideRetweets || self.hideBlockedRetweets || self.mediaOnly ||
+           self.hideAITweets || self.hidePaidTweets || self.hideCustomFilter || self.hideQuoteTweets || self.hideRetweets || self.hideBlockedRetweets || self.mediaOnly ||
            self.inConversation;
 }
 
@@ -134,6 +139,8 @@
            self.inNotifications == other.inNotifications &&
            self.hideAITweets == other.hideAITweets &&
            self.hidePaidTweets == other.hidePaidTweets &&
+           self.hideCustomFilter == other.hideCustomFilter &&
+           self.filterRulesHash == other.filterRulesHash &&
            self.mediaOnly == other.mediaOnly &&
            (self.authorRepliedToUserIDs == other.authorRepliedToUserIDs ||
             [self.authorRepliedToUserIDs isEqualToSet:other.authorRepliedToUserIDs]);

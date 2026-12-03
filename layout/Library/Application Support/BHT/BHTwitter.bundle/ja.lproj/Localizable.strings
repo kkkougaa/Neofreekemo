@@ -406,6 +406,17 @@
 "SPOTIFY_REDIRECT_TITLE" = "Spotify Redirect URI";
 "SPOTIFY_COPIED_LABEL" = "Redirect URI copied. Paste it into Redirect URIs on the Spotify dashboard, then press Add and Save.";
 "KEMO_KEYWORDS_TITLE" = "Highlight keywords";
+"KEMO_COMPOSE_ACCOUNT_GUARD_TITLE" = "作成中にアカウントを表示";
+"KEMO_COMPOSE_ACCOUNT_GUARD_DETAIL" = "統合モードで、作成画面に送信先のアカウントを表示します。表示のみで、送信を止めたり確認したりしません。";
+"KEMO_COMPOSE_GUARD_MESSAGE" = "%@ として送信します";
+"SETTINGS_SEARCH_PLACEHOLDER" = "設定を検索";
+"KEMO_CUSTOM_FILTER_TITLE" = "カスタムタイムラインフィルター";
+"KEMO_CUSTOM_FILTER_DETAIL" = "本文にキーワードや正規表現が一致する投稿、またはユーザーリストにある投稿者の投稿を非表示にします。自分の投稿は非表示になりません。";
+"KEMO_FILTER_KEYWORDS_TITLE" = "フィルターキーワード";
+"KEMO_FILTER_PATTERNS_TITLE" = "フィルターパターン（正規表現）";
+"KEMO_FILTER_USERS_TITLE" = "フィルターユーザー";
+"KEMO_FILTER_ADD_TITLE" = "項目を追加";
+"KEMO_FILTER_INVALID_PATTERN_TITLE" = "有効な正規表現ではありません。";
 "KEMO_KEYWORD_ADD_TITLE" = "Add keyword";
 "KEMO_SHAKE_DUMP_TITLE" = "Press volume down to copy screen outline";
 "KEMO_EVENTS_TITLE" = "Event countdowns (D-day)";

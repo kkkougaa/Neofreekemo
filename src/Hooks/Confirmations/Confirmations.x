@@ -10,6 +10,8 @@ extern void NFBDraftNoteSent(UIViewController* composer);
 %hook T1TweetComposeViewController
 
 - (void)_t1_didTapSendButton:(__unsafe_unretained UIButton*)sendButton {
+    // The kemo compose account banner is display only: it never touches
+    // this send path. Sending behaves exactly as stock / tweet_confirm.
     if (![BHTSettings boolForKey:@"tweet_confirm"]) {
         PlayCustomSendSound();
         NFBDraftNoteSent((UIViewController*)self);
@@ -21,6 +23,22 @@ extern void NFBDraftNoteSent(UIViewController* composer);
         NFBDraftNoteSent((UIViewController*)self);
         %orig;
     });
+}
+
+// While the banner is on, the composer carries the account in use as its
+// navigation prompt ("Posting as @account"), so it is unmissable before
+// the send button is reached. Display only — a composer without a
+// navigation bar simply shows nothing extra, and sending is never
+// blocked or asked about.
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (!ComposeAccountGuardEnabled()) {
+        return;
+    }
+    NSString* banner = ComposeAccountBannerText();
+    if (banner.length > 0) {
+        ((UIViewController*)self).navigationItem.prompt = banner;
+    }
 }
 
 %end
@@ -36,6 +54,18 @@ extern void NFBDraftNoteSent(UIViewController* composer);
         PlayCustomSendSound();
         %orig;
     });
+}
+
+// Same display-only banner for the reply composer.
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (!ComposeAccountGuardEnabled()) {
+        return;
+    }
+    NSString* banner = ComposeAccountBannerText();
+    if (banner.length > 0) {
+        ((UIViewController*)self).navigationItem.prompt = banner;
+    }
 }
 
 %end

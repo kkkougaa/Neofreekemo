@@ -1,4 +1,5 @@
 #import "Timeline.h"
+#import "Core/BHTFilterRules.h"
 
 static BOOL StringSuggestsProfile(id value) {
     if (![value isKindOfClass:[NSString class]]) {
@@ -366,6 +367,64 @@ static BOOL ItemIsTweetWithoutMedia(id viewModel) {
     return ItemMediaState(viewModel) == 0;
 }
 
+// MARK: - Custom filter (kemo)
+
+// The same probing UnifiedTimeline.x does: the status behind the view model
+// (representedStatus, falling back to status, unwrapping once more) and an
+// object getter that only answers when the method exists, takes no argument
+// and returns an object. No name here is new to the codebase.
+static id FilterGetter(id object, NSString* name) {
+    SEL selector = NSSelectorFromString(name);
+    if (!object || ![object respondsToSelector:selector]) {
+        return nil;
+    }
+    NSMethodSignature* signature = [object methodSignatureForSelector:selector];
+    if (!signature || signature.numberOfArguments != 2 || signature.methodReturnType[0] != '@') {
+        return nil;
+    }
+    @try {
+        return ((id (*)(id, SEL))objc_msgSend)(object, selector);
+    } @catch (__unused NSException* exception) {
+        return nil;
+    }
+}
+
+static id FilterStatusOf(id viewModel) {
+    id status = FilterGetter(viewModel, @"representedStatus") ?: FilterGetter(viewModel, @"status");
+    return FilterGetter(status, @"representedStatus") ?: status;
+}
+
+static NSString* FilterStringProp(id object, NSString* name) {
+    id value = FilterGetter(object, name);
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+static BOOL ItemMatchesCustomFilter(id viewModel) {
+    // A user's own posts are never hidden by their own filter, like the AI
+    // and paid checks above.
+    long long currentAccountUserID = CurrentAccountUserID();
+    if (currentAccountUserID != 0 &&
+        AdditionalItemRepresentedFromUserID(viewModel) == currentAccountUserID) {
+        return NO;
+    }
+
+    if ([BHTFilterRules textMatches:FilterStringProp(FilterStatusOf(viewModel), @"text")]) {
+        return YES;
+    }
+
+    id author = FilterGetter(viewModel, @"fromUser");
+    if (!author) {
+        id status = FilterStatusOf(viewModel);
+        author = FilterGetter(status, @"fromUser") ?: FilterGetter(status, @"user");
+    }
+    for (NSString* name in @[ @"username", @"screenName" ]) {
+        if ([BHTFilterRules usernameMatches:FilterStringProp(author, name)]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static BOOL ShouldHideTimelineItem(id item, BHTimelineFilterContext* context) {
     id viewModel = unwrapDataViewItem(item);
     NSString* className = NSStringFromClass([viewModel classForCoder]);
@@ -414,6 +473,10 @@ static BOOL ShouldHideTimelineItem(id item, BHTimelineFilterContext* context) {
     }
 
     if (!context.inProfile && context.hidePaidTweets && ItemIsPaidTweet(viewModel)) {
+        return YES;
+    }
+
+    if (!context.inProfile && context.hideCustomFilter && ItemMatchesCustomFilter(viewModel)) {
         return YES;
     }
 

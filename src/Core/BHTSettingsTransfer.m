@@ -43,6 +43,9 @@ static NSString* const kCustomColorKey = @"bh_color_theme_customColor";
 static NSString* const kKemoEventsKey = @"kemo_events";               // BHTEvents
 static NSString* const kKemoAliasesKey = @"kemo_account_aliases";     // BHTAliases
 static NSString* const kKemoKeywordsKey = @"kemo_highlight_keywords"; // BHTKeywords
+static NSString* const kKemoFilterKeywordsKey = @"kemo_filter_keywords";   // BHTFilterRules
+static NSString* const kKemoFilterPatternsKey = @"kemo_filter_patterns";   // BHTFilterRules
+static NSString* const kKemoFilterUsersKey = @"kemo_filter_users";         // BHTFilterRules
 static NSString* const kKemoBubbleOrderKey = @"kemo_account_bubble_order"; // AccountBubbles.x
 
 // The tab registry (every tab seen on this device) is deliberately absent: it
@@ -59,6 +62,9 @@ static NSDictionary<NSString*, Class>* BHTExtraTransferableKeys(void) {
             kKemoEventsKey: [NSArray class],
             kKemoAliasesKey: [NSDictionary class],
             kKemoKeywordsKey: [NSArray class],
+            kKemoFilterKeywordsKey: [NSArray class],
+            kKemoFilterPatternsKey: [NSArray class],
+            kKemoFilterUsersKey: [NSArray class],
             kKemoBubbleOrderKey: [NSArray class]
         };
     });

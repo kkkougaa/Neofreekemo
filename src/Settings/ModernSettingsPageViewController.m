@@ -13,8 +13,10 @@
 #import "Settings/ModernSettingsCells.h"
 #import "ThemeColor/Palette.h"
 
-@interface ModernSettingsPageViewController ()
+@interface ModernSettingsPageViewController () <UISearchResultsUpdating>
 @property (nonatomic, copy) NSString* registryPageKey;
+@property (nonatomic, strong) UISearchController* settingsSearchController;
+@property (nonatomic, copy) NSString* searchText;
 @end
 
 @implementation ModernSettingsPageViewController
@@ -39,6 +41,7 @@
     [super viewDidLoad];
     [self setupNav];
     [self setupTable];
+    [self setupSearch];
 }
 
 #pragma mark - Page Registry
@@ -95,6 +98,67 @@
     [self.tableView registerClass:[ModernSettingsSliderCell class]
            forCellReuseIdentifier:@"SliderCell"];
     [self.view addSubview:self.tableView];
+}
+
+#pragma mark - Settings Search
+
+// One search field over every page of the registry: with a query in it the
+// table shows matching rows from all pages, not just this one, so a setting
+// can be flipped where it was found. Switch and slider rows write by their
+// preference key, so they work from the results as they do on their own page;
+// button rows run their action only when this controller implements it.
+- (void)setupSearch {
+    UISearchController* search =
+        [[UISearchController alloc] initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = [[BHTBundle sharedBundle]
+        localizedStringForKey:@"SETTINGS_SEARCH_PLACEHOLDER"];
+    self.navigationItem.searchController = search;
+    self.definesPresentationContext = YES;
+    self.settingsSearchController = search;
+}
+
+- (BOOL)isSearching {
+    return self.searchText.length > 0;
+}
+
+- (void)applySearchText:(NSString*)query {
+    NSString* needle = [query lowercaseString];
+    NSMutableArray<NSDictionary*>* matches = [NSMutableArray array];
+    for (NSDictionary* entry in [BHTSettings allSettingsEntries]) {
+        NSString* key = entry[@"key"];
+        if (!key || ![self isEntryAvailable:entry]) {
+            continue;
+        }
+        NSString* title = [self localizedTitleForEntry:entry];
+        NSString* detail = [self localizedDetailForKey:key];
+        if ([[title lowercaseString] containsString:needle] ||
+            [[detail lowercaseString] containsString:needle] ||
+            [[key lowercaseString] containsString:needle]) {
+            [matches addObject:entry];
+        }
+    }
+    [matches sortUsingComparator:^NSComparisonResult(NSDictionary* a, NSDictionary* b) {
+        return [[self localizedTitleForEntry:a] localizedCaseInsensitiveCompare:
+                    [self localizedTitleForEntry:b]];
+    }];
+    self.visibleToggles = [matches copy];
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController*)searchController {
+    NSString* query = [searchController.searchBar.text
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([query isEqualToString:self.searchText ?: @""]) {
+        return;
+    }
+    self.searchText = query;
+    if ([self isSearching]) {
+        [self applySearchText:query];
+    } else {
+        [self updateVisibleToggles];
+    }
+    [self.tableView reloadData];
 }
 
 #pragma mark - Visible Toggles
@@ -310,6 +374,11 @@
 }
 
 - (void)updateAndAnimateChangesForKey:(NSString*)key {
+    if ([self isSearching]) {
+        // The rows on screen are search results from other pages; the switch
+        // has already written its key, so there is nothing to animate here.
+        return;
+    }
     NSArray* oldVisibleToggles = self.visibleToggles;
     [self updateVisibleToggles];
     NSArray* newVisibleToggles = self.visibleToggles;

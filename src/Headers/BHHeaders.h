@@ -19,6 +19,10 @@
 @property (nonatomic) BOOL hideBlockedRetweets;
 @property (nonatomic) BOOL hideAITweets;
 @property (nonatomic) BOOL hidePaidTweets;
+@property (nonatomic) BOOL hideCustomFilter;
+// Fingerprint of the custom filter's lists when the context was built, so a
+// rule edit drops the memoized verdicts like a toggle change does.
+@property (nonatomic) NSUInteger filterRulesHash;
 @property (nonatomic) BOOL mediaOnly;
 
 // Surfaces.

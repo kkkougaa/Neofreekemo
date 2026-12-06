@@ -1266,10 +1266,20 @@ static void CheckSharedStatus(id aStatus, id bStatus) {
 // standalone tweets do, when they are view models of the class A's own
 // standalone rows are.
 static NSMutableArray<NSString*>* gLeftOut;  // the last merge's B tweets left out, for the dump
+// 7.3.183: how many were left out for each reason. The list stopped at 40 and
+// the first loop's "older than A's bottom" filled it, so no other reason ever
+// showed; each reason now keeps its own few.
+static NSCountedSet<NSString*>* gLeftOutWhy;
+static NSUInteger gMovedUp;  // the last merge's B reposts put in over A's older copy
+// 7.3.183: how much newer (snowflake units, 10 minutes) B's repost has to be
+// than A's copy before it goes in at its own place.
+static const long long kMoveUpGap = (long long)10 * 60 * 1000 << 22;
 
 static void NoteLeftOut(id model, NSString* why) {
     if (!gLeftOut) gLeftOut = [NSMutableArray array];
-    if (gLeftOut.count >= 40) return;
+    if (!gLeftOutWhy) gLeftOutWhy = [NSCountedSet set];
+    [gLeftOutWhy addObject:why];
+    if ([gLeftOutWhy countForObject:why] > 8 || gLeftOut.count >= 60) return;
     id text = Getter(ActedStatusOf(model), @"text");
     NSString* snippet = [text isKindOfClass:[NSString class]] ? [(NSString*)text substringToIndex:MIN((NSUInteger)24, [(NSString*)text length])] : @"";
     snippet = [snippet stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
@@ -1352,6 +1362,21 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         }
         newestA = MAX(newestA, SortKey(model));
     }
+    // 7.3.183: where A has each original, for B's newer repost of it (below):
+    // the newest place A has it, and A's row when that is its only copy and
+    // a standalone row (one of a conversation is never taken out).
+    NSMutableDictionary<NSNumber*, NSNumber*>* aActedNewest = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSNumber*, id>* aActedRow = [NSMutableDictionary dictionary];
+    for (id item in aItems) {
+        id model = unwrapDataViewItem(item);
+        if (!IsStatusItem(model)) continue;
+        long long acted = ActedID(model);
+        if (acted <= 0) continue;
+        BOOL seen = aActedNewest[@(acted)] != nil;
+        aActedNewest[@(acted)] = @(MAX(aActedNewest[@(acted)].longLongValue, SortKey(model)));
+        BOOL movable = !seen && model == item && !BoolGetter(model, @"isPromoted");
+        aActedRow[@(acted)] = movable ? item : [NSNull null];
+    }
     // 7.3.151: who A follows comes from A's synced list (AFollowSet), not from
     // whoever A's rows happen to be by.
     NSSet<NSNumber*>* aBringers = AFollowSet(aItems);
@@ -1402,6 +1427,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     NSMutableSet<NSNumber*>* both = record[@"both"];
     NSMutableSet<NSNumber*>* bothActed = [NSMutableSet set];  // the originals both have
     gLeftOut = [NSMutableArray array];
+    gLeftOutWhy = [NSCountedSet set];
+    gMovedUp = 0;
     NSMutableSet<Class>* rawClasses = [NSMutableSet set];  // what A's standalone rows are
     for (id item in aItems) {
         if (unwrapDataViewItem(item) == item && IsStatusItem(item)) [rawClasses addObject:[item class]];
@@ -1422,6 +1449,10 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     }
     NSUInteger dupes = 0, older = 0, promoted = 0, followedByA = 0, newer = 0;
     NSMutableSet<NSNumber*>* bTaken = [NSMutableSet set];  // B's statuses that are going in
+    // 7.3.183: B's reposts that go in where A's older copy of the same tweet
+    // stood, and A's rows they stand for (left off the list).
+    NSHashTable* movedUp = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+    NSHashTable* aRowsMoved = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
     for (id object in bObjects) {
         if (!IsStatusItem(object)) continue;
         if (BoolGetter(object, @"isPromoted")) {
@@ -1431,6 +1462,35 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         long long statusID = NumberGetter(object, @"statusID");
         if (statusID <= 0) continue;
         long long acted = ActedID(object);
+        // 7.3.183 (the user: B's timeline still has tweets the unified one
+        // does not): someone B follows reposted a tweet A has from long ago.
+        // B's repost was left out for A's copy, which sits hours down the
+        // list, so it was missing from the top where B's own timeline shows
+        // it. B's repost now goes in at its own time and A's lone older copy
+        // is left off (shown once, at its newest place, as X does). Both have
+        // it, so it reacts as A on a tap (kProvBBoth), as before.
+        if (![aIDs containsObject:@(statusID)] && acted > 0 && acted != statusID && [aActed containsObject:@(acted)] &&
+            ![bTaken containsObject:@(statusID)]) {
+            id aRow = aActedRow[@(acted)];
+            long long aKey = aActedNewest[@(acted)].longLongValue;
+            long long bKey = SortKey(object);
+            if (aRow && aRow != [NSNull null] && ![aRowsMoved containsObject:aRow] && bKey > oldestA &&
+                bKey > aKey + kMoveUpGap) {
+                [both addObject:@(statusID)];
+                [bothActed addObject:@(acted)];
+                CheckSharedStatus(aStatusByID[@(acted)], ActedStatusOf(object));
+                [aRowsMoved addObject:aRow];
+                [movedUp addObject:object];
+                [bItems addObject:object];
+                [bTaken addObject:@(statusID)];
+                gMovedUp++;
+                continue;
+            }
+            if (bKey > aKey + kMoveUpGap) {
+                NoteLeftOut(object, aRow == [NSNull null] ? @"newer repost; A's copy is in a conversation or twice"
+                                                           : @"newer repost; A's copy stays");
+            }
+        }
         if ([aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)])) {
             // A has this tweet (maybe through someone else's repost): shown once, A's copy.
             dupes++;
@@ -1585,6 +1645,13 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                         id model = unwrapDataViewItem(row);
                         if (IsStatusItem(model) && ClassifyB(model, NO, aBringers, record) == kProvBBoth) followedByA++;
                     }
+                } else if ([movedUp containsObject:unit]) {
+                    // 7.3.183: A has this tweet too (its older copy is left
+                    // off): both, so a tap reacts as A.
+                    [merged addObject:unit];
+                    RecordEntry(record, unit, kProvBBoth);
+                    [record[@"both"] addObject:@(NumberGetter(unit, @"statusID"))];
+                    followedByA++;
                 } else {
                     [merged addObject:unit];
                     // A module's tweet on its own is B's alone only where B is known to follow (7.3.170).
@@ -1593,6 +1660,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 }
             }
         }
+        // 7.3.183: A's lone older copy of a tweet B's newer repost now shows.
+        if (block.count == 1 && [aRowsMoved containsObject:block[0]]) continue;
         [merged addObjectsFromArray:block];
     }
     NSMutableArray<NSString*>* otherParts = [NSMutableArray array];
@@ -1626,7 +1695,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             @"(followed by A %lu, newer than A %lu) "
                                             @"both=%lu olderThanA=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
                                             @"B modules seen=%lu inserted=%lu duplicate=%lu untransformable=%lu "
-                                            @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu)",
+                                            @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu) | "
+                                            @"moved up over A's older copy=%lu",
                                             (unsigned long)aItems.count, (unsigned long)blocks.count,
                                             (unsigned long)best, (unsigned long)raw, (unsigned long)wrappedCount,
                                             (unsigned long)next, (unsigned long)followedByA, (unsigned long)newer,
@@ -1634,7 +1704,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             (unsigned long)promoted, (unsigned long)(bItems.count - next),
                                             (unsigned long)outOfOrder, (unsigned long)modSeen, (unsigned long)modInserted,
                                             (unsigned long)modDupes, (unsigned long)modBad, (unsigned long)modOther,
-                                            (unsigned long)modRange, (unsigned long)modAlone, (unsigned long)modAloneSkipped];
+                                            (unsigned long)modRange, (unsigned long)modAlone, (unsigned long)modAloneSkipped,
+                                            (unsigned long)gMovedUp];
     NSMutableArray* result = [sections mutableCopy];
     result[target] = merged;
     return result;
@@ -1651,6 +1722,7 @@ static NSUInteger gBMorePages;
 static BOOL gBMoreAsked;
 static NSUInteger gBMoreCount;
 static long long gBMoreOldest;
+static NSUInteger gBMoreGen;  // 7.3.183: gBStreamGen when the last page was asked for
 static NSString* gMoreNote = @"-";
 
 // 7.3.163: B's For You tweets already shown in an earlier round (a round is
@@ -1978,6 +2050,8 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
     NSMutableArray* bRows = [NSMutableArray array];
     NSUInteger bStatuses = 0, bModules = 0, bSkipped = 0, promoted = 0, bAlone = 0;
     gLeftOut = [NSMutableArray array];
+    gLeftOutWhy = [NSCountedSet set];
+    gMovedUp = 0;
     id stream = Getter(gBTimeline, @"stream");
     id bObjects = Getter(stream, @"streamObjects");
     if ([bObjects isKindOfClass:[NSArray class]]) {
@@ -4042,7 +4116,10 @@ NSString* NFBUnifiedTimelineDebugText(void) {
     [out appendFormat:@"following lists:\n%@", NFBUnifiedFollowSyncDebugText()];
     [out appendFormat:@"reposts as B:\n%@\n", NFBUnifiedRepostDebugText()];
     [out appendFormat:@"B stream watch: %@\n", gBWatchNote];
-    [out appendFormat:@"B tweets left out in the last merge (%lu):\n  %@\n", (unsigned long)gLeftOut.count,
+    NSMutableArray<NSString*>* whyParts = [NSMutableArray array];
+    for (NSString* why in gLeftOutWhy) [whyParts addObject:[NSString stringWithFormat:@"%@ %lu", why, (unsigned long)[gLeftOutWhy countForObject:why]]];
+    [out appendFormat:@"B tweets left out in the last merge (%@; up to 8 of each below):\n  %@\n",
+                      whyParts.count ? [whyParts componentsJoinedByString:@", "] : @"none",
                       gLeftOut.count ? [gLeftOut componentsJoinedByString:@"\n  "] : @"(none)"];
     [out appendFormat:@"home view: %ld (0 mixed, 2 B only) | last switch: %@\n", (long)HomeView(), gHomeViewNote];
     [out appendFormat:@"merges:\n  %@\n", gMergeHistory.count ? [gMergeHistory componentsJoinedByString:@"\n  "] : @"(none)"];
@@ -4511,6 +4588,7 @@ static void FollowARefresh(id timeline, long long source) {
     if (Getter(timeline, @"account") != CurrentAccount()) return;
     if ([gFollowingTimelines containsObject:timeline]) {
         gBMorePages = 0;
+        gBMoreAsked = NO;  // 7.3.183
         RefreshB(source, @"A refreshed");
     } else if ([gForYouTimelines containsObject:timeline]) {
         if (!VisibleControllerForTimeline(timeline)) {
@@ -4578,6 +4656,14 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
             if (IsStatusItem(object) && SortKey(object) > 0) oldest = MIN(oldest, SortKey(object));
         }
     }
+    // 7.3.183: "brought nothing" only once B's stream has answered since the
+    // page was asked for. Asked again while the page was still on its way, it
+    // read as nothing and stopped every later page until B's stream changed
+    // otherwise, so B's older tweets never came onto the list.
+    if (gBMoreAsked && gBStreamGen == gBMoreGen && CFAbsoluteTimeGetCurrent() - gBLastBottom < 20) {
+        gMoreNote = @"Following: B's last page is still on its way";
+        return;
+    }
     if (gBMoreAsked && count == gBMoreCount && oldest == gBMoreOldest) {
         gMoreNote = @"Following: the last page brought nothing; no further page";
         return;
@@ -4591,14 +4677,21 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
         return;
     }
     gBLastBottom = CFAbsoluteTimeGetCurrent();
-    gBMorePages++;
-    gBMoreAsked = YES;
-    gBMoreCount = count;
-    gBMoreOldest = oldest;
     gReqMore++;
     gMoreNote = @"-";
     @try {
         BOOL started = ((BOOL (*)(id, SEL, long long))objc_msgSend)(bStream, selector, source);
+        // 7.3.183: a page X did not start is not counted against the budget
+        // and is not taken for one that brought nothing.
+        if (started) {
+            gBMorePages++;
+            gBMoreAsked = YES;
+            gBMoreCount = count;
+            gBMoreOldest = oldest;
+            gBMoreGen = gBStreamGen;
+        } else {
+            gMoreNote = @"Following: X did not start B's next page";
+        }
         WatchBStream(NO);
         gBBottomLoads++;
         UnifiedLog([NSString stringWithFormat:@"B more (%@, source %lld) started=%d (page %lu/%lu)", why, source, started,
@@ -4624,6 +4717,8 @@ static void FollowBottomLoad(id stream, long long source) {
     for (id timeline in [gFollowingTimelines allObjects]) {
         if (Getter(timeline, @"stream") != stream || Getter(timeline, @"account") != current) continue;
         gBMorePages = 0;
+        // 7.3.183: B answered (or its page is long overdue): ask afresh.
+        if (gBMoreAsked && (gBStreamGen != gBMoreGen || CFAbsoluteTimeGetCurrent() - gBLastBottom > 20)) gBMoreAsked = NO;
         id controller = VisibleControllerForTimeline(timeline);
         if (controller) LoadMoreB(controller, source, @"A loaded more");
         return;

@@ -623,20 +623,32 @@ static UIScrollView* UNListScrollView(UIView* view, int depth) {
     return nil;
 }
 
-// B's screen covers what A's list shows between the bars.
+// B's screen covers A's whole notifications screen, under the bars as A's own
+// list is, so X's B screen works out its own insets the way A's does.
+// 7.3.182 (device screenshot of 7.3.181): it was cut to what A's list shows
+// between the bars, and X's B screen then kept a second top inset of its own
+// for the bar and the 모두 / 멘션 strip, an empty band above B's first row;
+// cut off at the bar, B's list also could not scroll under the glass bar or
+// pull to refresh the way A's does. The 2pt B line stays at the bar's edge.
+static UIView* UNLiveLine(void) {
+    for (UIView* sub in gBLiveHost.subviews) {
+        if (sub.tag == kFilterTag + 1) return sub;
+    }
+    return nil;
+}
+
 static void UNLayoutLive(void) {
     UIViewController* parent = gBLiveParent;
     UIView* host = gBLiveHost;
     if (!parent || !host || host.superview != parent.view) return;
-    CGRect frame = UIEdgeInsetsInsetRect(parent.view.bounds, parent.view.safeAreaInsets);
-    UIScrollView* list = UNListScrollView(parent.view, 0);
-    if (list && list.superview) {
-        CGRect inParent = [list.superview convertRect:list.frame toView:parent.view];
-        UIEdgeInsets insets = list.adjustedContentInset;
-        CGRect visible = UIEdgeInsetsInsetRect(inParent, UIEdgeInsetsMake(insets.top, 0, insets.bottom, 0));
-        if (CGRectGetHeight(visible) > 200 && CGRectGetWidth(visible) > 200) frame = visible;
-    }
+    CGRect frame = parent.view.bounds;
     if (!CGRectEqualToRect(host.frame, frame)) host.frame = frame;
+    UIView* screen = gBLive.isViewLoaded ? gBLive.view : nil;
+    if (screen && screen.superview == host && !CGRectEqualToRect(screen.frame, host.bounds)) screen.frame = host.bounds;
+    UIView* line = UNLiveLine();
+    CGRect lineFrame = CGRectMake(0, parent.view.safeAreaInsets.top, CGRectGetWidth(host.bounds), 2);
+    if (line && !CGRectEqualToRect(line.frame, lineFrame)) line.frame = lineFrame;
+    if (line && host.subviews.lastObject != line) [host bringSubviewToFront:line];
     UIView* filter = gFilterView;
     UIView* floating = filter.superview == parent.view ? filter : nil;
     NSArray<UIView*>* subviews = parent.view.subviews;
@@ -740,7 +752,7 @@ static void UNShowLive(UIViewController* parent) {
     // B's colour along the top: this list is B's.
     UIView* line = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(host.bounds), 2)];
     line.backgroundColor = NFBUnifiedBColor();
-    line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    line.tag = kFilterTag + 1;
     line.userInteractionEnabled = NO;
     [host addSubview:line];
     gBLive = controller;
@@ -752,10 +764,10 @@ static void UNShowLive(UIViewController* parent) {
     @try {
         [parent addChildViewController:controller];
         [parent.view addSubview:host];
-        UNLayoutLive();
-        controller.view.frame = CGRectMake(0, 2, CGRectGetWidth(host.bounds), MAX(0, CGRectGetHeight(host.bounds) - 2));
+        controller.view.frame = host.bounds;
         controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [host insertSubview:controller.view belowSubview:line];
+        UNLayoutLive();
         [controller didMoveToParentViewController:parent];
     } @catch (NSException* exception) {
         UNRemoveLive([NSString stringWithFormat:@"showing threw %@", exception.name]);
@@ -1954,6 +1966,27 @@ static NSString* UNSectionsText(NSArray* sections, NSString* listClass, NSUInteg
     }
 }
 
+static UIScrollView* UNVerticalList(UIView* view, UIView* skip, int depth);
+
+// 7.3.182: where B's screen sits and where its list starts, beside A's.
+static NSString* UNLiveGeometry(void) {
+    UIViewController* parent = gBLiveParent;
+    if (!gBLiveHost || !parent) return @"(B not shown)";
+    UIScrollView* bList = UNVerticalList(gBLiveHost, nil, 0);
+    UIScrollView* aList = UNVerticalList(parent.view, gBLiveHost, 0);
+    NSString* (^describe)(UIScrollView*) = ^NSString*(UIScrollView* list) {
+        if (!list) return @"not found";
+        CGRect inParent = [list convertRect:list.bounds toView:parent.view];
+        return [NSString stringWithFormat:@"%@ at y %.0f h %.0f, inset top %.0f bottom %.0f, offset %.0f",
+                                          NSStringFromClass([list class]), CGRectGetMinY(inParent), CGRectGetHeight(inParent),
+                                          list.adjustedContentInset.top, list.adjustedContentInset.bottom, list.contentOffset.y];
+    };
+    return [NSString stringWithFormat:@"host %@ in screen %@ (safe top %.0f bottom %.0f) | B list: %@ | A list: %@",
+                                      NSStringFromCGRect(gBLiveHost.frame), NSStringFromCGRect(parent.view.bounds),
+                                      parent.view.safeAreaInsets.top, parent.view.safeAreaInsets.bottom, describe(bList),
+                                      describe(aList)];
+}
+
 NSString* NFBUnifiedNotificationsDebugText(void) {
     NSMutableString* out = [NSMutableString string];
     BOOL active = UNActive();
@@ -1990,6 +2023,7 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
     [out appendFormat:@"B tweets known=%lu opened as B here=%lu | reactions in B screen: wired=%d stopped=%lu\n",
                       (unsigned long)gBNotifStatusIDs.count, (unsigned long)gOpenedAsB, gReactionsWired,
                       (unsigned long)gReactionsBlocked];
+    [out appendFormat:@"B layout: %@\n", UNLiveGeometry()];
     [out appendFormat:@"-- B (on screen) --\n%@\n", UNSectionsText(gBLiveSections, gBLiveListClass, gBLiveUpdates, @"(not shown)")];
     [out appendFormat:@"-- B (off screen) --\n%@\n-- A (on screen) --\n%@\n",
                       UNSectionsText(gBNotifSections, gBNotifListClass, gBNotifArrivals, @"(not read yet)"),

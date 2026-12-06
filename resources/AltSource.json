@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.182",
+      "subtitle": "NeoFreeBird version 7.3.183",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.182",
-          "buildVersion": "182",
-          "date": "2026-12-06T15:42:50Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.182/NeoFreeBird-Twitter-sideloaded_7.3.182_12.48.ipa",
-          "size": 273460933,
+          "version": "7.3.183",
+          "buildVersion": "183",
+          "date": "2026-12-06T23:45:38Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.183/NeoFreeBird-Twitter-sideloaded_7.3.183_12.48.ipa",
+          "size": 273462286,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드 알림에서 B 계정을 볼 때 위쪽이 비던 걸 고쳤어요: B 알림 화면이 A 화면과 똑같이 배치돼서 빈 칸 없이 바 아래로 스크롤돼요."
+          "localizedDescription": "통합 타임라인에서 B 계정 트윗이 빠지던 걸 줄였어요: A에 오래전 사본만 있던 트윗을 B가 팔로우하는 사람이 새로 재게시하면, 이제 B 타임라인처럼 그 재게시 시간에 보여요(누르면 A로 반응). B의 다음 페이지를 불러오는 중인데 '더 없음'으로 착각해 멈추던 것도 고쳤어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.182",
-      "versionDate": "2026-12-06T15:42:50Z",
-      "versionDescription": "통합 모드 알림에서 B 계정을 볼 때 위쪽이 비던 걸 고쳤어요: B 알림 화면이 A 화면과 똑같이 배치돼서 빈 칸 없이 바 아래로 스크롤돼요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.182/NeoFreeBird-Twitter-sideloaded_7.3.182_12.48.ipa",
-      "size": 273460933
+      "version": "7.3.183",
+      "versionDate": "2026-12-06T23:45:38Z",
+      "versionDescription": "통합 타임라인에서 B 계정 트윗이 빠지던 걸 줄였어요: A에 오래전 사본만 있던 트윗을 B가 팔로우하는 사람이 새로 재게시하면, 이제 B 타임라인처럼 그 재게시 시간에 보여요(누르면 A로 반응). B의 다음 페이지를 불러오는 중인데 '더 없음'으로 착각해 멈추던 것도 고쳤어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.183/NeoFreeBird-Twitter-sideloaded_7.3.183_12.48.ipa",
+      "size": 273462286
     }
   ]
 }

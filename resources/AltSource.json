@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.183",
+      "subtitle": "NeoFreeBird version 7.3.184",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.183",
-          "buildVersion": "183",
-          "date": "2026-12-06T23:45:38Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.183/NeoFreeBird-Twitter-sideloaded_7.3.183_12.48.ipa",
-          "size": 273462286,
+          "version": "7.3.184",
+          "buildVersion": "184",
+          "date": "2026-12-07T00:36:38Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.184/NeoFreeBird-Twitter-sideloaded_7.3.184_12.48.ipa",
+          "size": 273463093,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 타임라인에서 B 계정 트윗이 빠지던 걸 줄였어요: A에 오래전 사본만 있던 트윗을 B가 팔로우하는 사람이 새로 재게시하면, 이제 B 타임라인처럼 그 재게시 시간에 보여요(누르면 A로 반응). B의 다음 페이지를 불러오는 중인데 '더 없음'으로 착각해 멈추던 것도 고쳤어요."
+          "localizedDescription": "키워드 강조가 관련없는 트윗에 붙던 걸 고쳤어요: 재사용된 행의 예전 글자 대신, 그 행이 지금 보여 주는 트윗 본문으로 키워드를 찾아요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.183",
-      "versionDate": "2026-12-06T23:45:38Z",
-      "versionDescription": "통합 타임라인에서 B 계정 트윗이 빠지던 걸 줄였어요: A에 오래전 사본만 있던 트윗을 B가 팔로우하는 사람이 새로 재게시하면, 이제 B 타임라인처럼 그 재게시 시간에 보여요(누르면 A로 반응). B의 다음 페이지를 불러오는 중인데 '더 없음'으로 착각해 멈추던 것도 고쳤어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.183/NeoFreeBird-Twitter-sideloaded_7.3.183_12.48.ipa",
-      "size": 273462286
+      "version": "7.3.184",
+      "versionDate": "2026-12-07T00:36:38Z",
+      "versionDescription": "키워드 강조가 관련없는 트윗에 붙던 걸 고쳤어요: 재사용된 행의 예전 글자 대신, 그 행이 지금 보여 주는 트윗 본문으로 키워드를 찾아요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.184/NeoFreeBird-Twitter-sideloaded_7.3.184_12.48.ipa",
+      "size": 273463093
     }
   ]
 }

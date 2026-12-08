@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.188",
+      "subtitle": "NeoFreeBird version 7.3.189",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.188",
-          "buildVersion": "188",
-          "date": "2026-12-08T05:35:19Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.188/NeoFreeBird-Twitter-sideloaded_7.3.188_12.48.ipa",
-          "size": 273489679,
+          "version": "7.3.189",
+          "buildVersion": "189",
+          "date": "2026-12-08T05:51:41Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.189/NeoFreeBird-Twitter-sideloaded_7.3.189_12.48.ipa",
+          "size": 273491266,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 타임라인: B 트윗 오른쪽 띠를 6pt로 키웠고, 사라졌던 닉네임 B색을 다시 살렸어요. B가 재게시한 트윗은 재게시 줄도 B색이에요."
+          "localizedDescription": "통합 타임라인: B에서만 보이는 트윗의 프로필 사진 바깥에 B색 링(1pt 띄우고 2pt 두께)을 둘렀어요. 대화 연결선은 링 앞에서 멈춰요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.188",
-      "versionDate": "2026-12-08T05:35:19Z",
-      "versionDescription": "통합 타임라인: B 트윗 오른쪽 띠를 6pt로 키웠고, 사라졌던 닉네임 B색을 다시 살렸어요. B가 재게시한 트윗은 재게시 줄도 B색이에요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.188/NeoFreeBird-Twitter-sideloaded_7.3.188_12.48.ipa",
-      "size": 273489679
+      "version": "7.3.189",
+      "versionDate": "2026-12-08T05:51:41Z",
+      "versionDescription": "통합 타임라인: B에서만 보이는 트윗의 프로필 사진 바깥에 B색 링(1pt 띄우고 2pt 두께)을 둘렀어요. 대화 연결선은 링 앞에서 멈춰요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.189/NeoFreeBird-Twitter-sideloaded_7.3.189_12.48.ipa",
+      "size": 273491266
     }
   ]
 }

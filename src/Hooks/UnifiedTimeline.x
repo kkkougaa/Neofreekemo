@@ -4200,6 +4200,35 @@ static void PlaceAccountChip(UIView* authorView, id account) {
 
 
 
+static const NSInteger kRowStripTag = 0x4E465253;  // "NFRS"
+
+// 7.3.187: a 3 pt strip in B's colour down the right edge of B's row, on the
+// row itself (not the tweet), so it runs the row's whole height and follows
+// its size. Anything else hides it (rows are reused).
+static void PlaceRowStrip(UIView* authorView, BOOL show) {
+    UIView* cell = authorView.superview;
+    while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = cell.superview;
+    if (!cell) return;
+    UIView* strip = [cell viewWithTag:kRowStripTag];
+    if (!show) {
+        strip.hidden = YES;
+        return;
+    }
+    const CGFloat width = 3;
+    if (!strip) {
+        strip = [UIView new];
+        strip.tag = kRowStripTag;
+        strip.userInteractionEnabled = NO;
+        strip.isAccessibilityElement = NO;
+        strip.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleHeight;
+        [cell addSubview:strip];
+    }
+    strip.backgroundColor = BColor();
+    strip.frame = CGRectMake(CGRectGetWidth(cell.bounds) - width, 0, width, CGRectGetHeight(cell.bounds));
+    strip.hidden = NO;
+    [cell bringSubviewToFront:strip];
+}
+
 static void UpdateAccountBadge(UIView* authorView) {
     BOOL active = UnifiedActive();
     UIView* statusView = authorView.superview;
@@ -4219,10 +4248,15 @@ static void UpdateAccountBadge(UIView* authorView) {
     // picture before the name is gone, and one chip of B's at the end of the
     // name line says whose row it is. 7.3.186: the name keeps B's colour;
     // 7.3.187: the folded corner is back too (the user).
-    ApplyBMark(authorView, statusView, statusID, bOnly, YES);
+    // 7.3.187 (the user: the chip got cut, the corner is not pretty; a strip
+    // on the right is good): the name in B's colour and a strip in B's colour
+    // down the row's right edge. No chip, no corner.
+    ApplyBMark(authorView, statusView, statusID, NO, YES);
+    ApplyBMark(authorView, nil, statusID, bOnly, YES);
     [authorView viewWithTag:kBadgeTag].hidden = YES;
     objc_setAssociatedObject(authorView, kDecoratedKey, bOnly ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    PlaceAccountChip(authorView, bOnly ? gBAccount : nil);
+    PlaceAccountChip(authorView, nil);
+    PlaceRowStrip(authorView, bOnly);
 }
 
 void NFBUnifiedAddKnownFollows(NSString* accountID, NSSet<NSNumber*>* userIDs) {

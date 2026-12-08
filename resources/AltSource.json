@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.190",
+      "subtitle": "NeoFreeBird version 7.3.191",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.190",
-          "buildVersion": "190",
-          "date": "2026-12-08T06:07:15Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.190/NeoFreeBird-Twitter-sideloaded_7.3.190_12.48.ipa",
-          "size": 273491935,
+          "version": "7.3.191",
+          "buildVersion": "191",
+          "date": "2026-12-08T06:49:25Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.191/NeoFreeBird-Twitter-sideloaded_7.3.191_12.48.ipa",
+          "size": 273503719,
           "minOSVersion": "15.0",
-          "localizedDescription": "대화 연결선이 혼자 튀어나와 끊겨 보이던 걸 고쳤어요: 바로 위나 아래 트윗과 실제로 이어지지 않는 선은 숨기고, 다시 이어지면 되살려요."
+          "localizedDescription": "통합 모드: 새로고침하면 B를 잠깐 기다렸다가 A와 한 번에 보여줘요. B의 대화(스레드)를 쪼개지 않고 통째로 넣어요. 추천 탭에 B가 다시 섞여요. 알림 탭 위에 '알림'과 지금 보는 계정 아이디가 나와요. 통합 모드 설정이 미리보기 그림과 함께 한 카테고리로 모였어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.190",
-      "versionDate": "2026-12-08T06:07:15Z",
-      "versionDescription": "대화 연결선이 혼자 튀어나와 끊겨 보이던 걸 고쳤어요: 바로 위나 아래 트윗과 실제로 이어지지 않는 선은 숨기고, 다시 이어지면 되살려요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.190/NeoFreeBird-Twitter-sideloaded_7.3.190_12.48.ipa",
-      "size": 273491935
+      "version": "7.3.191",
+      "versionDate": "2026-12-08T06:49:25Z",
+      "versionDescription": "통합 모드: 새로고침하면 B를 잠깐 기다렸다가 A와 한 번에 보여줘요. B의 대화(스레드)를 쪼개지 않고 통째로 넣어요. 추천 탭에 B가 다시 섞여요. 알림 탭 위에 '알림'과 지금 보는 계정 아이디가 나와요. 통합 모드 설정이 미리보기 그림과 함께 한 카테고리로 모였어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.191/NeoFreeBird-Twitter-sideloaded_7.3.191_12.48.ipa",
+      "size": 273503719
     }
   ]
 }

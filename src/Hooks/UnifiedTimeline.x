@@ -4202,7 +4202,7 @@ static void PlaceAccountChip(UIView* authorView, id account) {
 
 static const NSInteger kRowStripTag = 0x4E465253;  // "NFRS"
 
-// 7.3.187: a 3 pt strip in B's colour down the right edge of B's row, on the
+// 7.3.187: a strip (6 pt since 7.3.188) in B's colour down the right edge of B's row, on the
 // row itself (not the tweet), so it runs the row's whole height and follows
 // its size. Anything else hides it (rows are reused).
 static void PlaceRowStrip(UIView* authorView, BOOL show) {
@@ -4214,7 +4214,7 @@ static void PlaceRowStrip(UIView* authorView, BOOL show) {
         strip.hidden = YES;
         return;
     }
-    const CGFloat width = 3;
+    const CGFloat width = 6;  // 7.3.188: the user asked for 6 (it was 3)
     if (!strip) {
         strip = [UIView new];
         strip.tag = kRowStripTag;

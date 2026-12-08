@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.186",
+      "subtitle": "NeoFreeBird version 7.3.187",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.186",
-          "buildVersion": "186",
-          "date": "2026-12-08T03:25:39Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.186/NeoFreeBird-Twitter-sideloaded_7.3.186_12.48.ipa",
-          "size": 273489054,
+          "version": "7.3.187",
+          "buildVersion": "187",
+          "date": "2026-12-08T04:51:55Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.187/NeoFreeBird-Twitter-sideloaded_7.3.187_12.48.ipa",
+          "size": 273489036,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 타임라인의 B 계정 칩을 테마색 배경에 흰 글씨로 바꿨어요. B 트윗 닉네임의 B 색도 다시 보여서 한눈에 구분돼요."
+          "localizedDescription": "통합 타임라인에서 B 트윗 구분 방식을 바꿨어요: 잘리던 계정 칩과 접힌 모서리를 빼고, 행 오른쪽 끝에 B색 띠를 깔아요. 닉네임의 B색은 그대로예요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.186",
-      "versionDate": "2026-12-08T03:25:39Z",
-      "versionDescription": "통합 타임라인의 B 계정 칩을 테마색 배경에 흰 글씨로 바꿨어요. B 트윗 닉네임의 B 색도 다시 보여서 한눈에 구분돼요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.186/NeoFreeBird-Twitter-sideloaded_7.3.186_12.48.ipa",
-      "size": 273489054
+      "version": "7.3.187",
+      "versionDate": "2026-12-08T04:51:55Z",
+      "versionDescription": "통합 타임라인에서 B 트윗 구분 방식을 바꿨어요: 잘리던 계정 칩과 접힌 모서리를 빼고, 행 오른쪽 끝에 B색 띠를 깔아요. 닉네임의 B색은 그대로예요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.187/NeoFreeBird-Twitter-sideloaded_7.3.187_12.48.ipa",
+      "size": 273489036
     }
   ]
 }

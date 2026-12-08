@@ -13,9 +13,11 @@
 //
 
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <UIKit/UIKit.h>
 
 UIView* NFBUnifiedPlaceAvatarRing(UIView* statusView, UIView* avatar);
+BOOL NFBUnifiedIsLoneModuleRow(id viewModel);
 
 static NSUInteger gTidyTrimmed;
 static NSUInteger gTidyRaised;
@@ -74,6 +76,7 @@ static void TrimLine(UIView* line, CGRect face, NSString* where) {
 }
 
 static void MatchNeighbours(UIView* cell);
+static void ClearLoneLines(UIView* cell);
 
 static void TidyConnectors(UIView* statusView) {
     static Class avatarClass;
@@ -132,6 +135,7 @@ static void TidyConnectors(UIView* statusView) {
             }
         }
     }
+    ClearLoneLines(cell);
     MatchNeighbours(cell);
 }
 
@@ -191,6 +195,48 @@ static void SetShown(NSArray<UIView*>* lines, BOOL shown) {
     }
 }
 
+// 7.3.193: a row showing a tweet the merge took out of B's conversation and
+// put in on its own (UnifiedTimeline.x). It is a tweet alone now: no lines.
+static BOOL IsLoneRow(UIView* cell) {
+    static Class statusViewClass;
+    if (!statusViewClass) statusViewClass = objc_getClass("T1StandardStatusView");
+    if (!statusViewClass) return NO;
+    NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:cell];
+    for (NSUInteger i = 0; i < queue.count && i < 64; i++) {
+        UIView* view = queue[i];
+        if ([view isKindOfClass:statusViewClass]) {
+            if (![view respondsToSelector:@selector(viewModel)]) return NO;
+            id model = ((id (*)(id, SEL))objc_msgSend)(view, @selector(viewModel));
+            return NFBUnifiedIsLoneModuleRow(model);
+        }
+        [queue addObjectsFromArray:view.subviews];
+    }
+    return NO;
+}
+
+static NSUInteger gLoneCleared;
+
+static void ClearLoneLines(UIView* cell) {
+    CGRect face = FaceOf(cell);
+    if (CGRectIsNull(face)) return;
+    NSMutableArray *up = [NSMutableArray array], *down = [NSMutableArray array];
+    CollectLines(cell, face, 0, up, down);
+    if (IsLoneRow(cell)) {
+        NSUInteger before = gDanglingHidden;
+        SetShown(up, NO);
+        SetShown(down, NO);
+        if (gDanglingHidden > before) {
+            gLoneCleared += gDanglingHidden - before;
+            NoteSample(@"B's conversation tweet shown alone: its lines taken off");
+        }
+    } else {
+        // A reused row: lines we took off another tweet come back; the
+        // neighbours below decide again.
+        SetShown(up, YES);
+        SetShown(down, YES);
+    }
+}
+
 static void MatchNeighbour(UIView* upper, UIView* lower) {
     CGRect upperFace = FaceOf(upper), lowerFace = FaceOf(lower);
     if (CGRectIsNull(upperFace) || CGRectIsNull(lowerFace)) return;  // not two tweets
@@ -198,7 +244,7 @@ static void MatchNeighbour(UIView* upper, UIView* lower) {
     NSMutableArray *lowerUp = [NSMutableArray array], *lowerDown = [NSMutableArray array];
     CollectLines(upper, upperFace, 0, upperUp, upperDown);
     CollectLines(lower, lowerFace, 0, lowerUp, lowerDown);
-    BOOL joined = upperDown.count > 0 && lowerUp.count > 0;
+    BOOL joined = upperDown.count > 0 && lowerUp.count > 0 && !IsLoneRow(upper) && !IsLoneRow(lower);
     if (!joined && (upperDown.count || lowerUp.count)) {
         NoteSample([NSString stringWithFormat:@"dangling: down %lu above, up %lu below -> hidden",
                                               (unsigned long)upperDown.count, (unsigned long)lowerUp.count]);
@@ -221,8 +267,8 @@ static void MatchNeighbours(UIView* cell) {
 }
 
 NSString* NFBConnectorTidyText(void) {
-    return [NSString stringWithFormat:@"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu\n%@",
-                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden,
+    return [NSString stringWithFormat:@"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu)\n%@",
+                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden, (unsigned long)gLoneCleared,
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }
 

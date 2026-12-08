@@ -831,6 +831,20 @@ enum {
 // models, module rows (for taking them out again) and, separately, the status
 // objects they hold. Weak, compared by address. Main thread only.
 static NSHashTable* gBLoadedItems;
+// 7.3.193 (the user's screenshot: two tweets of different conversations
+// joined by a line): B's module tweets put in one by one keep the lines of
+// their place in B's conversation. ConnectorTidy.x takes those lines off.
+static NSHashTable* gLoneModuleRows;
+static void NoteLoneModuleRow(id model, BOOL lone) {
+    if (!model) return;
+    if (!gLoneModuleRows)
+        gLoneModuleRows = [NSHashTable hashTableWithOptions:NSPointerFunctionsWeakMemory | NSPointerFunctionsObjectPointerPersonality];
+    if (lone) [gLoneModuleRows addObject:model];
+    else [gLoneModuleRows removeObject:model];
+}
+BOOL NFBUnifiedIsLoneModuleRow(id viewModel) {
+    return viewModel && [gLoneModuleRows containsObject:viewModel];
+}
 static NSHashTable* gBLoadedStatuses;
 // The classes of the controllers' last merges (RebuildMarks). Weak keys.
 static NSMapTable* gMarks;
@@ -1565,6 +1579,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             [bItems addObject:model];
             [bTaken addObject:@(statusID)];
             [aloneFromModules addObject:model];
+            NoteLoneModuleRow(model, YES);
             modAlone++;
         }
     };
@@ -1652,7 +1667,10 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             [sharedWithA unionSet:sharedIDs];
         }
         [bItems addObject:rows];
-        for (id child in children) [bTaken addObject:@(NumberGetter(child, @"statusID"))];
+        for (id child in children) {
+            [bTaken addObject:@(NumberGetter(child, @"statusID"))];
+            NoteLoneModuleRow(child, NO);
+        }
     }
     objc_setAssociatedObject(controller, kModuleCacheKey, newCache, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [bItems sortUsingComparator:^NSComparisonResult(id a, id b) {
@@ -2205,6 +2223,7 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
                     RecordEntry(record, model, kProvBOnly);
                     [record[@"bOnly"] addObject:@(statusID)];
                     [bRows addObject:model];
+                    NoteLoneModuleRow(model, YES);
                     bAlone++;
                 }
                 continue;

@@ -137,6 +137,11 @@ static NSString* const kUnifiedAlwaysAsk = @"kemo_unified_always_ask";
 
 static NSHashTable* gFollowingTimelines;  // A's Following-tab timelines, from X's factory
 static NSHashTable* gFollowingControllers;  // A's home controllers (Following and For You) with a merge
+// 7.3.185: when B was last asked for its Following and last answered.
+static CFAbsoluteTime gBAskedAt, gBAnsweredAt;
+static NSUInteger gBCompletions;
+// UnifiedHomeSign.x redraws the B status sign.
+extern void NFBUnifiedBLoadStateChanged(void);
 static BOOL gMakingB;
 static NSHashTable* gForYouTimelines;   // A's For You timelines, from X's factory
 static id gBForYouTimeline;
@@ -585,10 +590,6 @@ static void WatchBStream(BOOL forYou) {
     }
 }
 
-static CFAbsoluteTime gBAskedAt, gBAnsweredAt;
-static NSUInteger gBCompletions;
-// UnifiedHomeSign.x redraws the B status sign.
-extern void NFBUnifiedBLoadStateChanged(void);
 
 static void RefreshB(long long source, NSString* why) {
     id timeline = BTimeline();

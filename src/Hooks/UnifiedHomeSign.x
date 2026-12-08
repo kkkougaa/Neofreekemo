@@ -53,6 +53,11 @@ extern UIColor* NFBUnifiedBColor(void);
 
 extern void NFBUnifiedNotificationsAvatarLaidOut(UIView* container);
 extern BOOL NFBUnifiedHomeViewIsB(void);
+extern NSInteger NFBUnifiedBLoadState(void);
+extern void NFBUnifiedRetryB(void);
+static void HSPlaceModeTag(void);
+static void HSRemoveModeTag(void);
+static void HSUpdateBDot(void);
 
 // 7.3.164: the home Following tab's "B only" view (UnifiedTimeline.x). Mixed:
 // one capsule round both pictures, both in full colour. B only: the glass is
@@ -269,6 +274,12 @@ static BOOL HSContainerIsHome(UIView* container, BOOL* found) {
 
 // B's picture on home is part of X's avatar button as far as taps go.
 - (void)tapped:(__unused UIButton*)button {
+    // 7.3.185: with B's sign showing that B did not answer, a tap asks B again.
+    if (NFBUnifiedBLoadState() == 2) {
+        [[UIImpactFeedbackGenerator new] impactOccurred];
+        NFBUnifiedRetryB();
+        return;
+    }
     UIBarButtonItem* avatarItem = gPairAvatarItem;
     SEL tap = NSSelectorFromString(@"didTapAvatar");
     if (!avatarItem || ![avatarItem respondsToSelector:tap]) return;
@@ -285,6 +296,7 @@ static UIView* HSAvatarViewIn(UIView* view, NSInteger depth);
 
 // B's picture fades out, then its bar item goes.
 static void HSPairRemove(NSString* why) {
+    HSRemoveModeTag();  // 7.3.185
     UIBarButtonItem* ours = gPairItem;
     if (!ours) return;
     UIViewController* holder = gPairHolder;
@@ -561,6 +573,185 @@ static void HSPlaceCapsule(void) {
     }
     gPairCapsuleNote = [NSString stringWithFormat:@"%@ in %@ (%@)", NSStringFromCGRect(frame), NSStringFromClass([ancestor class]),
                                                   showsB ? @"B only: B lit, A dimmed" : @"mixed: both"];
+    HSPlaceModeTag();
+    HSUpdateBDot();
+}
+
+// MARK: - 7.3.185: what the Following tab shows, written on the tab
+//
+// The user: the long press on the home tab that goes between "mixed" and
+// "B only" left nothing to read on screen but the capsule. A small tag left
+// of the Following tab's title says it: "A+B" (mixed, plain) or "B만" (B only,
+// in B's colour). It sits on X's own dropdown button over that tab
+// (…MenuOverlayButton, which only the Following tab has), never takes a tap,
+// and goes when the mode is not active.
+
+static const NSInteger kModeTagTag = 0x4E464D54;  // "NFMT"
+static __weak UIView* gModeTagButton;
+static NSString* gModeTagNote = @"-";
+
+static UIView* HSFindClassSuffix(UIView* view, NSString* suffix, NSInteger depth) {
+    if (depth > 40 || !view) return nil;
+    if ([NSStringFromClass([view class]) hasSuffix:suffix] && view.window && !view.hidden) return view;
+    for (UIView* sub in view.subviews) {
+        UIView* found = HSFindClassSuffix(sub, suffix, depth + 1);
+        if (found) return found;
+    }
+    return nil;
+}
+
+// The tab's own title: a label of a …SegmentedTabCell under the button.
+static UILabel* HSTabTitleUnder(UIView* button) {
+    UIWindow* window = button.window;
+    CGRect area = [button convertRect:button.bounds toView:window];
+    __block UILabel* found = nil;
+    EnumerateSubviewsRecursively(window, ^(UIView* view) {
+        if (found || ![view isKindOfClass:[UILabel class]] || view.hidden || !((UILabel*)view).text.length) return;
+        BOOL inCell = NO;
+        for (UIView* up = view.superview; up && !inCell; up = up.superview) {
+            if ([NSStringFromClass([up class]) containsString:@"SegmentedTabCell"]) inCell = YES;
+        }
+        if (!inCell) return;
+        CGRect frame = [view convertRect:view.bounds toView:window];
+        if (CGRectContainsPoint(area, CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame)))) found = (UILabel*)view;
+    });
+    return found;
+}
+
+static void HSRemoveModeTag(void) {
+    [[gModeTagButton viewWithTag:kModeTagTag] removeFromSuperview];
+}
+
+static void HSPlaceModeTag(void) {
+    UIView* container = gPairContainer;
+    UIWindow* window = container.window;
+    UIView* button = gModeTagButton;
+    BOOL active = NFBUnifiedIsActive() && gPairItem && window;
+    if (!active) {
+        [[button viewWithTag:kModeTagTag] removeFromSuperview];
+        gModeTagNote = @"not active";
+        return;
+    }
+    if (!button || button.window != window) {
+        button = HSFindClassSuffix(window, @"MenuOverlayButton", 0);
+        gModeTagButton = button;
+    }
+    if (!button) {
+        gModeTagNote = @"Following tab's dropdown button not found";
+        return;
+    }
+    UILabel* title = HSTabTitleUnder(button);
+    if (!title) {
+        gModeTagNote = @"Following tab's title not found";
+        return;
+    }
+    UILabel* tag = (UILabel*)[button viewWithTag:kModeTagTag];
+    if (!tag) {
+        tag = [UILabel new];
+        tag.tag = kModeTagTag;
+        tag.userInteractionEnabled = NO;
+        tag.textAlignment = NSTextAlignmentCenter;
+        tag.clipsToBounds = YES;
+        tag.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+        [button addSubview:tag];
+    }
+    BOOL showsB = NFBUnifiedHomeViewIsB();
+    BOOL korean = [[NSLocale preferredLanguages].firstObject hasPrefix:@"ko"];
+    UIColor* bColor = NFBUnifiedBColor() ?: [UIColor systemOrangeColor];
+    tag.text = showsB ? (korean ? @"B만" : @"B only") : @"A+B";
+    tag.textColor = showsB ? UIColor.whiteColor : [UIColor secondaryLabelColor];
+    tag.backgroundColor = showsB ? bColor : [UIColor tertiarySystemFillColor];
+    tag.accessibilityLabel = showsB ? (korean ? @"B 계정만 보는 중" : @"Showing B only") : (korean ? @"A와 B를 섞어 보는 중" : @"Showing A and B");
+    CGSize size = [tag.text sizeWithAttributes:@{NSFontAttributeName : tag.font}];
+    CGFloat width = ceil(size.width) + 10, height = 15;
+    CGRect titleFrame = [title convertRect:title.bounds toView:button];
+    CGRect frame = CGRectMake(CGRectGetMinX(titleFrame) - 6 - width, round(CGRectGetMidY(titleFrame) - height / 2), width, height);
+    if (frame.origin.x < 2) frame.origin.x = 2;
+    tag.layer.cornerRadius = height / 2;
+    if (!CGRectEqualToRect(tag.frame, frame)) tag.frame = frame;
+    [button bringSubviewToFront:tag];
+    gModeTagNote = [NSString stringWithFormat:@"%@ at %@ left of \"%@\"", tag.text, NSStringFromCGRect(frame), title.text];
+}
+
+// MARK: - 7.3.185: B's state on B's picture
+//
+// B's Following is asked for whenever A refreshes. A small dot on B's
+// picture: grey and breathing while B has taken over 1.5 s to answer, red
+// with "!" once 15 s have gone by with no answer (a tap on B's picture then
+// asks B again). Nothing while B is fine.
+
+static const NSInteger kBDotTag = 3;
+static NSString* gBDotNote = @"-";
+
+static void HSUpdateBDot(void) {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HSUpdateBDot();
+        });
+        return;
+    }
+    UIView* side = gPairItem.customView;
+    UIView* picture = [side viewWithTag:2];
+    if (!side || !picture) return;
+    NSInteger state = NFBUnifiedBLoadState();
+    UILabel* dot = (UILabel*)[side viewWithTag:kBDotTag];
+    static CFAbsoluteTime loadingSince = 0;
+    if (state == 1 && loadingSince == 0) loadingSince = CFAbsoluteTimeGetCurrent();
+    if (state != 1) loadingSince = 0;
+    BOOL showLoading = state == 1 && CFAbsoluteTimeGetCurrent() - loadingSince >= 1.5;
+    if (state == 1) {
+        // Look again when it may have changed (1.5 s, 15 s).
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(showLoading ? 14 * NSEC_PER_SEC : 1.6 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+                           HSUpdateBDot();
+                       });
+    }
+    if (state == 0 || (state == 1 && !showLoading)) {
+        if (dot && !dot.hidden) {
+            [dot.layer removeAllAnimations];
+            dot.hidden = YES;
+        }
+        gBDotNote = state == 0 ? @"B fine" : @"B asked, waiting under 1.5 s";
+        return;
+    }
+    if (!dot) {
+        dot = [UILabel new];
+        dot.tag = kBDotTag;
+        dot.userInteractionEnabled = NO;
+        dot.textAlignment = NSTextAlignmentCenter;
+        dot.clipsToBounds = YES;
+        dot.layer.borderColor = UIColor.systemBackgroundColor.CGColor;
+        dot.layer.borderWidth = 1.5;
+        [side addSubview:dot];
+    }
+    BOOL failed = state == 2;
+    CGFloat d = failed ? 13 : 10;
+    CGRect p = picture.frame;
+    dot.frame = CGRectMake(CGRectGetMaxX(p) - d + 2, CGRectGetMaxY(p) - d + 2, d, d);
+    dot.layer.cornerRadius = d / 2;
+    dot.backgroundColor = failed ? [UIColor systemRedColor] : [UIColor systemGrayColor];
+    dot.text = failed ? @"!" : nil;
+    dot.font = [UIFont systemFontOfSize:9 weight:UIFontWeightHeavy];
+    dot.textColor = UIColor.whiteColor;
+    dot.hidden = NO;
+    [side bringSubviewToFront:dot];
+    [dot.layer removeAllAnimations];
+    if (!failed) {
+        CABasicAnimation* breathe = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        breathe.fromValue = @1.0;
+        breathe.toValue = @0.35;
+        breathe.duration = 0.8;
+        breathe.autoreverses = YES;
+        breathe.repeatCount = HUGE_VALF;
+        [dot.layer addAnimation:breathe forKey:@"breathe"];
+    }
+    side.accessibilityHint = failed ? @"B did not answer. Tap to ask again." : nil;
+    gBDotNote = failed ? @"B did not answer: red dot, a tap asks again" : @"B loading: grey dot";
+}
+
+// UnifiedTimeline.x: B was asked or answered.
+void NFBUnifiedBLoadStateChanged(void) {
+    HSUpdateBDot();
 }
 
 // After the bar has put the items where they go.
@@ -935,6 +1126,7 @@ static void HSContainerLaidOut(UIView* container) {
 
 NSString* NFBUnifiedHomeSignDebugText(void) {
     NSMutableString* out = [NSMutableString string];
+    [out appendFormat:@"mode tag: %@ | B dot: %@\n", gModeTagNote, gBDotNote];
     [out appendFormat:@"hooks: avatar button layoutSubviews=%@ avatar setAccount:=%@%c", gSignHookContainer ? @"hooked" : @"not found",
                       gSignHookAccount ? @"hooked" : @"not found", 10];
     if (![NSThread isMainThread]) {

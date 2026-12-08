@@ -24,6 +24,9 @@ extern NSString* NFBStringProbeText(void);
 extern NSString* NFBTimelineProbeText(void);
 extern NSString* NFBUnifiedProbeText(void);
 extern NSString* NFBUnifiedTimelineDebugText(void);
+extern NSString* NFBUnifiedHealthText(void);
+#import "Core/NFBStorage.h"
+extern NSString* NFBConnectorTidyText(void);
 extern NSString* NFBUnifiedNotificationsDebugText(void);
 extern NSString* NFBUnifiedProfileDebugText(void);
 extern NSString* NFBUnifiedGuardDebugText(void);
@@ -799,6 +802,11 @@ static void PerformDump(UIWindow* window) {
     NSMutableString* out = [NSMutableString
         stringWithFormat:@"%s\nwindow %@\n", NFB_VERSION_STRING, NSStringFromCGRect(window.frame)];
     NSUInteger mediaCount = 0;
+    // 7.3.185: the unified mode's health in a few lines, at the very top.
+    [out appendFormat:@"== UNIFIED HEALTH ==%c%@%c", 10, NFBUnifiedHealthText(), 10];
+    // 7.3.185: what the app container holds ("Other" in X's storage screen).
+    [out appendFormat:@"== STORAGE ==%c%@%c", 10, NFBStorageText(), 10];
+    [out appendFormat:@"== CONVERSATION LINES ==%c%@%c", 10, NFBConnectorTidyText(), 10];
     // First, so it survives a paste that gets cut short.
     DumpFonts(out);
     DumpBodyFonts(window, out);

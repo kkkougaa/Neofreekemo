@@ -9,11 +9,13 @@
 
 #import "Core/BHTBundle.h"
 #import "Core/BHTManager.h"
+#import "Core/NFBStorage.h"
 #import "Core/BHTSettings.h"
 #import "Settings/ModernSettingsViewController.h"
 
 @implementation BHTManager
 + (void)cleanCache {
+    NFBStorageCleanUp();
     NSArray<NSURL*>* DocumentFiles = [[NSFileManager defaultManager]
           contentsOfDirectoryAtURL:
               [NSURL

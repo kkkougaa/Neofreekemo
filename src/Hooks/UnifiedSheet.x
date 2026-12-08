@@ -175,16 +175,101 @@ NSString* NFBUnifiedSheetDebugText(void) {
     return out;
 }
 
+static void NFBShowNoticeWith(NSString* text, UIImage* picture, UIColor* ring);
+
 void NFBShowNotice(NSString* text) {
+    NFBShowNoticeWith(text, nil, nil);
+}
+
+// 7.3.185: a reaction sent (like, bookmark, repost and their undo) says
+// which account it went as, quietly (the user: reaction notices must not be
+// too much): a small pill with the account's picture in its colour ring, no
+// haptic of ours (X's button already taps), 1.3 s, and the same text again
+// within 2 s only keeps the pill up instead of showing it anew.
+static const NSInteger kReactionTag = 0x4E465250;  // "NFRP"
+void NFBShowAccountNotice(NSString* text, UIImage* picture, UIColor* ring) {
     if (text.length == 0) return;
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            NFBShowNotice(text);
+            NFBShowAccountNotice(text, picture, ring);
+        });
+        return;
+    }
+    UIWindow* window = NFBKeyWindow();
+    if (!window) return;
+    static NSUInteger generation;
+    NSUInteger mine = ++generation;
+    UIView* old = [window viewWithTag:kReactionTag];
+    BOOL same = [old.accessibilityLabel isEqualToString:text];
+    if (!same) {
+        [old removeFromSuperview];
+        old = nil;
+    }
+    UIView* pill = old;
+    if (!pill) {
+        UIVisualEffectView* glass = [[UIVisualEffectView alloc] initWithEffect:NFBGlass()];
+        glass.tag = kReactionTag;
+        glass.userInteractionEnabled = NO;
+        glass.clipsToBounds = YES;
+        glass.layer.cornerCurve = kCACornerCurveContinuous;
+        UILabel* label = [UILabel new];
+        label.text = text;
+        label.numberOfLines = 1;
+        label.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        label.font = NFBXFont(13, UIFontWeightMedium);
+        label.textColor = [UIColor secondaryLabelColor];
+        [glass.contentView addSubview:label];
+        const CGFloat height = 30, side = 18;
+        CGFloat lead = picture ? 6 + side + 6 : 12;
+        CGFloat maxWidth = MIN(CGRectGetWidth(window.bounds) - 64, 300);
+        CGFloat textWidth = MIN(ceil([label sizeThatFits:CGSizeMake(CGFLOAT_MAX, height)].width), maxWidth - lead - 12);
+        CGFloat width = lead + textWidth + 12;
+        label.frame = CGRectMake(lead, 0, textWidth, height);
+        if (picture) {
+            UIImageView* face = [[UIImageView alloc] initWithFrame:CGRectMake(6, (height - side) / 2, side, side)];
+            face.image = picture;
+            face.contentMode = UIViewContentModeScaleAspectFill;
+            face.clipsToBounds = YES;
+            face.layer.cornerRadius = side / 2;
+            face.layer.borderWidth = 1.5;
+            face.layer.borderColor = (ring ?: [UIColor systemOrangeColor]).CGColor;
+            [glass.contentView addSubview:face];
+        }
+        glass.layer.cornerRadius = height / 2;
+        CGFloat bottom = CGRectGetHeight(window.bounds) - window.safeAreaInsets.bottom - 49 - 12;
+        glass.frame = CGRectMake((CGRectGetWidth(window.bounds) - width) / 2, bottom - height, width, height);
+        glass.isAccessibilityElement = YES;
+        glass.accessibilityLabel = text;
+        [window addSubview:glass];
+        UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, text);
+        glass.alpha = 0;
+        [UIView animateWithDuration:0.18 animations:^{
+            glass.alpha = 1;
+        }];
+        pill = glass;
+    }
+    __weak UIView* weakPill = pill;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIView* shown = weakPill;
+        if (!shown.superview || mine != generation) return;
+        [UIView animateWithDuration:0.2 animations:^{
+            shown.alpha = 0;
+        } completion:^(BOOL finished) {
+            if (mine == generation) [shown removeFromSuperview];
+        }];
+    });
+}
+
+static void NFBShowNoticeWith(NSString* text, UIImage* picture, UIColor* ring) {
+    if (text.length == 0) return;
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NFBShowNoticeWith(text, picture, ring);
         });
         return;
     }
     // 7.3.151: X's own toast first; the capsule below only when that is not possible.
-    if (NFBShowXToast(text)) return;
+    if (!picture && NFBShowXToast(text)) return;
     UIWindow* window = NFBKeyWindow();
     if (!window) return;
     [[window viewWithTag:kNoticeTag] removeFromSuperview];
@@ -203,10 +288,22 @@ void NFBShowNotice(NSString* text) {
     [toast.contentView addSubview:label];
 
     CGFloat maxWidth = MIN(CGRectGetWidth(window.bounds) - 32, 420);
-    CGSize size = [label sizeThatFits:CGSizeMake(maxWidth - 40, CGFLOAT_MAX)];
-    CGFloat width = MIN(maxWidth, ceil(size.width) + 40);
+    const CGFloat side = 26;
+    CGFloat lead = picture ? 14 + side + 10 : 20;
+    CGSize size = [label sizeThatFits:CGSizeMake(maxWidth - lead - 20, CGFLOAT_MAX)];
+    CGFloat width = MIN(maxWidth, ceil(size.width) + lead + 20);
     CGFloat height = MAX(48, ceil(size.height) + 26);
-    label.frame = CGRectMake(20, (height - ceil(size.height)) / 2, width - 40, ceil(size.height));
+    label.frame = CGRectMake(lead, (height - ceil(size.height)) / 2, width - lead - 20, ceil(size.height));
+    if (picture) {
+        UIImageView* face = [[UIImageView alloc] initWithFrame:CGRectMake(14, (height - side) / 2, side, side)];
+        face.image = picture;
+        face.contentMode = UIViewContentModeScaleAspectFill;
+        face.clipsToBounds = YES;
+        face.layer.cornerRadius = side / 2;
+        face.layer.borderWidth = 2;
+        face.layer.borderColor = (ring ?: [UIColor systemOrangeColor]).CGColor;
+        [toast.contentView addSubview:face];
+    }
     toast.layer.cornerRadius = height / 2;
     // Above the tab bar, where X puts its own toasts.
     CGFloat bottom = CGRectGetHeight(window.bounds) - window.safeAreaInsets.bottom - 49 - 12;

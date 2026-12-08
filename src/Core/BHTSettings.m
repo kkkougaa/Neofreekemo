@@ -485,6 +485,36 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_unified_exp"
                     },
                     @{
+                        @"key": @"kemo_unified_part_foryou",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_notifications",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_profile",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_history",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_dm",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
                         @"type": @"compactButton",
                         @"key": @"kemo_unified_dock_order_button",
                         @"titleKey": @"KEMO_UNIFIED_DOCK_ORDER_TITLE",

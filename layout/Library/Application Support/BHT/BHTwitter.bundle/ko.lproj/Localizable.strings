@@ -607,6 +607,16 @@
 "KEMO_UNIFIED_B_CLEAR" = "선택 해제";
 "KEMO_UNIFIED_A_TITLE" = "A 계정";
 "KEMO_UNIFIED_A_NONE" = "지금 쓰는 계정";
+"KEMO_UNIFIED_PART_FORYOU_TITLE" = "추천 탭에 B 섞기";
+"KEMO_UNIFIED_PART_FORYOU_DETAIL" = "A의 추천 탭에 B의 추천 게시물도 섞어 보여 줍니다. 끄면 추천 탭은 A 것만 보입니다.";
+"KEMO_UNIFIED_PART_NOTIFICATIONS_TITLE" = "알림에서 B 보기";
+"KEMO_UNIFIED_PART_NOTIFICATIONS_DETAIL" = "알림 탭에서 B의 알림도 보고 A | B를 바꿀 수 있습니다. 끄면 A 알림만 보입니다.";
+"KEMO_UNIFIED_PART_PROFILE_TITLE" = "프로필에서 계정별 팔로우";
+"KEMO_UNIFIED_PART_PROFILE_DETAIL" = "프로필의 팔로우 버튼에서 A와 B의 팔로우 상태를 함께 보고 고릅니다. 끄면 지금 쓰는 계정(A)으로만 팔로우합니다.";
+"KEMO_UNIFIED_PART_HISTORY_TITLE" = "이전 내역에서 B 보기";
+"KEMO_UNIFIED_PART_HISTORY_DETAIL" = "이전 내역 탭에서 B의 내역도 볼 수 있습니다. 끄면 A 내역만 보입니다.";
+"KEMO_UNIFIED_PART_DM_TITLE" = "메시지 계정 묻기";
+"KEMO_UNIFIED_PART_DM_DETAIL" = "프로필에서 메시지를 보낼 때 어느 계정으로 보낼지 묻습니다. 끄면 지금 쓰는 계정(A)으로 보냅니다.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "항상 계정 묻기";
 "HOME_TIMELINE_UNDO_REFRESH_LABEL" = "새로고침 되돌리기";
 "HOME_TIMELINE_REDO_REFRESH_LABEL" = "다시 새로고침";

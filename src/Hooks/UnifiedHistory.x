@@ -162,9 +162,12 @@ static id UHCurrentAccount(void) {
 
 // A and B, only while unified mode is active, A is the account in use and B is
 // the B of the settings; never the same account twice.
+extern BOOL NFBUnifiedPartOn(NSString* part);
+
 static BOOL UHPair(id* outA, id* outB) {
     @try {
         if (!NFBUnifiedIsActive()) return NO;
+        if (!NFBUnifiedPartOn(@"history")) return NO;  // 7.3.185: its own switch
         id a = nil;
         id b = nil;
         if (!NFBUnifiedDockPair(&a, &b) || !a || !b) return NO;

@@ -31,3 +31,6 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Isrc \
     -o "$TEST_DIR/TerminologyTests"
 
 "$TEST_DIR/TerminologyTests"
+
+# The unified timeline's merge arithmetic (plain C).
+./tests/run_merge_core_test.sh

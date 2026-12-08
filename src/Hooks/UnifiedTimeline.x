@@ -95,6 +95,9 @@
 //
 
 #import "HookHelpers.h"
+#import "Core/NFBMergeCore.h"
+
+BOOL NFBUnifiedPartOn(NSString* part);  // 7.3.185, below
 
 static NSString* const kUnifiedOn = @"kemo_unified_exp";
 static NSString* const kUnifiedB = @"kemo_unified_b_id";
@@ -170,6 +173,7 @@ static NSSet<NSNumber*>* gAOnlyIDs;
 static NSMutableArray<NSString*>* gUnifiedLog;
 static NSString* gLastMerge = @"(no merge yet)";
 static const void* kOriginalSectionsKey = &kOriginalSectionsKey;
+static const void* kShownSectionsKey = &kShownSectionsKey;  // 7.3.185: what the list was last given (merged)
 // 7.3.151: requests made as B in this run, for the dump.
 static NSUInteger gReqRefresh;
 static NSUInteger gReqMore;
@@ -572,10 +576,19 @@ static void WatchBStream(BOOL forYou) {
             UnifiedLog([NSString stringWithFormat:@"B %@ changed (seen by watching, %.1fs)", forYou ? @"For You" : @"stream",
                                                   delay.doubleValue]);
             if (forYou) gForYouAwaitingB = NO;
+            if (!forYou) {
+                gBAnsweredAt = CFAbsoluteTimeGetCurrent();  // 7.3.185
+                NFBUnifiedBLoadStateChanged();
+            }
             if (UnifiedActive()) ReapplyMerge(!forYou, forYou);
         });
     }
 }
+
+static CFAbsoluteTime gBAskedAt, gBAnsweredAt;
+static NSUInteger gBCompletions;
+// UnifiedHomeSign.x redraws the B status sign.
+extern void NFBUnifiedBLoadStateChanged(void);
 
 static void RefreshB(long long source, NSString* why) {
     id timeline = BTimeline();
@@ -587,7 +600,15 @@ static void RefreshB(long long source, NSString* why) {
     gLastASource = source;
     gReqRefresh++;
     UnifiedLog([NSString stringWithFormat:@"refresh B (%@, source %lld)", why, source]);
+    // 7.3.185: when B was asked and when it answered, for the B status sign
+    // on the home pair (NFBUnifiedBLoadState) and the health lines.
+    gBAskedAt = CFAbsoluteTimeGetCurrent();
     void (^completion)(void) = ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            gBAnsweredAt = CFAbsoluteTimeGetCurrent();
+            gBCompletions++;
+            NFBUnifiedBLoadStateChanged();
+        });
     };
     @try {
         ((void (*)(id, SEL, long long, id))objc_msgSend)(timeline, refresh, source, completion);
@@ -1271,6 +1292,10 @@ static NSMutableArray<NSString*>* gLeftOut;  // the last merge's B tweets left o
 // showed; each reason now keeps its own few.
 static NSCountedSet<NSString*>* gLeftOutWhy;
 static NSUInteger gMovedUp;  // the last merge's B reposts put in over A's older copy
+// 7.3.185 self-check of the last Following merge (see MergedSections).
+static NSUInteger gHealthMissed, gHealthInRange;
+static NSMutableArray<NSString*>* gHealthSamples;
+static CFAbsoluteTime gHealthAt;
 // 7.3.183: how much newer (snowflake units, 10 minutes) B's repost has to be
 // than A's copy before it goes in at its own place.
 static const long long kMoveUpGap = (long long)10 * 60 * 1000 << 22;
@@ -1381,39 +1406,21 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     // whoever A's rows happen to be by.
     NSSet<NSNumber*>* aBringers = AFollowSet(aItems);
     NSArray<NSArray*>* blocks = Blocks(aItems);
-    // Each block's place in time, never older than anything below it: one old
-    // key in the middle (an odd item) cannot pull B's tweets up early.
+    // Each block's place in time (NFBMergeCore.m, tested off the device):
+    // its own key, capped by the blocks just above it, never older than any
+    // place below it. 7.3.151: the bottom of A's range is the place of its
+    // bottom-most keyed block, not the smallest key anywhere.
     NSMutableArray<NSNumber*>* places = [NSMutableArray arrayWithCapacity:blocks.count];
-    for (NSUInteger i = 0; i < blocks.count; i++) [places addObject:@0];
-    // First the median of each block's neighbourhood (5 blocks), so a single
-    // odd key either way does not count; then never older than what is below.
-    NSMutableArray<NSNumber*>* keys = [NSMutableArray arrayWithCapacity:blocks.count];
-    for (NSArray* block in blocks) [keys addObject:@(BlockKey(block))];
-    long long below = 0;
-    for (NSInteger i = (NSInteger)blocks.count - 1; i >= 0; i--) {
-        long long key = keys[i].longLongValue;
-        if (key <= 0) continue;
-        NSMutableArray<NSNumber*>* window = [NSMutableArray array];
-        for (NSInteger j = MAX(0, i - 2); j <= MIN((NSInteger)blocks.count - 1, i + 2); j++) {
-            if (keys[j].longLongValue > 0) [window addObject:keys[j]];
-        }
-        [window sortUsingSelector:@selector(compare:)];
-        long long smooth = window.count ? window[window.count / 2].longLongValue : key;
-        below = MAX(below, smooth);
-        places[i] = @(below);
-    }
-    // 7.3.151: the bottom of A's range is the place of its bottom-most block
-    // with a tweet (the smoothed key above), not the smallest key anywhere. One
-    // old tweet in A (15 blocks were out of order on device) made the smallest
-    // key far older than A's real bottom: nothing of B's counted as "older than
-    // A", B loaded another page after every refresh, and what could not be
-    // placed piled up (leftOver 265).
     long long oldestA = LLONG_MAX;
-    for (NSInteger i = (NSInteger)blocks.count - 1; i >= 0; i--) {
-        if (keys[i].longLongValue > 0 && places[i].longLongValue > 0) {
-            oldestA = places[i].longLongValue;
-            break;
-        }
+    {
+        NSUInteger n = blocks.count;
+        long long* keyBuffer = calloc(MAX(n, (NSUInteger)1), sizeof(long long));
+        long long* placeBuffer = calloc(MAX(n, (NSUInteger)1), sizeof(long long));
+        for (NSUInteger i = 0; i < n; i++) keyBuffer[i] = BlockKey(blocks[i]);
+        oldestA = NFBMergePlaces(keyBuffer, n, placeBuffer);
+        for (NSUInteger i = 0; i < n; i++) [places addObject:@(placeBuffer[i])];
+        free(keyBuffer);
+        free(placeBuffer);
     }
     // What A's own module rows carry, as X hands them over.
     if (!gAModuleShapes) gAModuleShapes = [NSMutableSet set];
@@ -1671,6 +1678,62 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                              otherParts.count ? [otherParts componentsJoinedByString:@", "] : @"(none)", lastShape,
                                              gAModuleShapes.count ? [[gAModuleShapes allObjects] componentsJoinedByString:@" / "] : @"(none)",
                                              gModuleWhys.count ? [gModuleWhys componentsJoinedByString:@"; "] : @"(nothing)"];
+
+    // 7.3.185 self-check: every one of B's tweets inside A's range is on the
+    // list or has a reason not to be (A shows its own copy). What is neither
+    // is counted and named in the shake dump's first lines (NFBUnifiedHealthText).
+    {
+        NSMutableSet<NSNumber*>* placedIDs = [NSMutableSet set];
+        for (NSUInteger j = 0; j < next && j < bItems.count; j++) {
+            id unit = bItems[j];
+            for (id row in [unit isKindOfClass:[NSArray class]] ? (NSArray*)unit : @[ unit ]) {
+                id model = unwrapDataViewItem(row);
+                if (IsStatusItem(model)) [placedIDs addObject:@(NumberGetter(model, @"statusID"))];
+            }
+        }
+        NSMutableArray* candidates = [NSMutableArray array];
+        NSMutableSet<NSNumber*>* seenIDs = [NSMutableSet set];
+        void (^consider)(id) = ^(id model) {
+            if (!IsStatusItem(model) || BoolGetter(model, @"isPromoted")) return;
+            long long statusID = NumberGetter(model, @"statusID");
+            if (statusID <= 0 || [seenIDs containsObject:@(statusID)]) return;
+            [seenIDs addObject:@(statusID)];
+            [candidates addObject:model];
+        };
+        for (id object in bObjects) consider(object);
+        for (NSDictionary* info in [newCache allValues]) {
+            for (id model in StatusesOfModule(info)) consider(model);
+        }
+        NSUInteger n = candidates.count;
+        long long* bKeys = calloc(MAX(n, (NSUInteger)1), sizeof(long long));
+        unsigned char* onList = calloc(MAX(n, (NSUInteger)1), 1);
+        unsigned char* excused = calloc(MAX(n, (NSUInteger)1), 1);
+        for (NSUInteger j = 0; j < n; j++) {
+            id model = candidates[j];
+            long long statusID = NumberGetter(model, @"statusID");
+            long long acted = ActedID(model);
+            bKeys[j] = SortKey(model);
+            onList[j] = [placedIDs containsObject:@(statusID)];
+            excused[j] = [aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)]);
+        }
+        gHealthMissed = NFBMergeMissed(bKeys, onList, excused, n, oldestA);
+        gHealthInRange = 0;
+        gHealthSamples = [NSMutableArray array];
+        for (NSUInteger j = 0; j < n; j++) {
+            if (bKeys[j] <= 0 || bKeys[j] <= oldestA) continue;
+            gHealthInRange++;
+            if (onList[j] || excused[j] || gHealthSamples.count >= 5) continue;
+            id text = Getter(ActedStatusOf(candidates[j]), @"text");
+            NSString* snippet = [text isKindOfClass:[NSString class]] ? [(NSString*)text substringToIndex:MIN((NSUInteger)24, [(NSString*)text length])] : @"";
+            [gHealthSamples addObject:[NSString stringWithFormat:@"%lld \"%@\"", NumberGetter(candidates[j], @"statusID"),
+                                                                 [snippet stringByReplacingOccurrencesOfString:@"\n" withString:@" "]]];
+        }
+        free(bKeys);
+        free(onList);
+        free(excused);
+        gHealthAt = CFAbsoluteTimeGetCurrent();
+        if (gHealthMissed) UnifiedLog([NSString stringWithFormat:@"self-check: %lu of B's tweets in A's range are missing", (unsigned long)gHealthMissed]);
+    }
 
     // A's standalone statuses newer than B's oldest: B would have them if it
     // followed their source, so they count as A-only.
@@ -2162,7 +2225,7 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     objc_setAssociatedObject(controller, kRecordKey, NewRecord(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSArray* result = sections;
     if (forYou) {
-        if (BForYouTimeline()) {
+        if (NFBUnifiedPartOn(@"foryou") && BForYouTimeline()) {
             @try {
                 result = MergedForYou(controller, sections);
             } @catch (NSException* exception) {
@@ -2208,16 +2271,96 @@ static BOOL gReapplyQueued;
 static BOOL gReapplyFollowing;
 static BOOL gReapplyForYou;
 
+// 7.3.185: the list's table (TFNItemsDataViewController's _dataView).
+static UITableView* DataTable(id controller) {
+    Ivar ivar = class_getInstanceVariable([controller class], "_dataView");
+    id view = ivar ? object_getIvar(controller, ivar) : nil;
+    return [view isKindOfClass:[UITableView class]] ? view : nil;
+}
+
+static NSIndexPath* IndexPathOfItem(NSArray* sections, id item) {
+    for (NSUInteger section = 0; section < sections.count; section++) {
+        if (![sections[section] isKindOfClass:[NSArray class]]) continue;
+        NSUInteger row = [(NSArray*)sections[section] indexOfObjectIdenticalTo:item];
+        if (row != NSNotFound) return [NSIndexPath indexPathForRow:(NSInteger)row inSection:(NSInteger)section];
+    }
+    return nil;
+}
+
+static BOOL TableMatches(UITableView* table, NSArray* sections, NSInteger section) {
+    return section >= 0 && (NSUInteger)section < sections.count && [sections[section] isKindOfClass:[NSArray class]] &&
+           section < table.numberOfSections && (NSInteger)[(NSArray*)sections[section] count] == [table numberOfRowsInSection:section];
+}
+
+static NSString* gAnchorNote = @"-";
+static NSUInteger gAnchorKept, gAnchorDeferred;
+
 // One controller's last sections from X, merged again.
+// 7.3.185 (the user: the list jumps): B's rows that come in a moment after
+// A's (B answers ~1.5 s later) are put in without moving what is being read.
+// While the list is being dragged or is still gliding, the merge waits for it
+// to stop. Unless the list is at its very top (where new tweets should show),
+// the row at the top of the screen is found again in the new list and the
+// list is put back so that row stays where it was on screen. Only when the
+// table's rows match the sections handed over one for one; otherwise X's own
+// restore is all there is.
 static void ReapplyController(id controller) {
     NSArray* original = objc_getAssociatedObject(controller, kOriginalSectionsKey);
     SEL set = @selector(setSections:restoreScrollPosition:);
     if (!original || ![controller respondsToSelector:set]) return;
+    UITableView* table = DataTable(controller);
+    if (table && (table.isTracking || table.isDragging || table.isDecelerating)) {
+        gAnchorDeferred++;
+        __weak id weakController = controller;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            id strong = weakController;
+            if (strong && UnifiedActive()) ReapplyController(strong);
+        });
+        return;
+    }
+    id anchorItem = nil;
+    CGFloat anchorOnScreen = 0;
+    if (table) {
+        CGFloat top = table.contentOffset.y + table.adjustedContentInset.top;
+        BOOL atTop = top <= 1;
+        NSArray* shown = objc_getAssociatedObject(controller, kShownSectionsKey);
+        if (!atTop && shown) {
+            for (NSIndexPath* path in [table.indexPathsForVisibleRows sortedArrayUsingSelector:@selector(compare:)]) {
+                CGRect rect = [table rectForRowAtIndexPath:path];
+                if (CGRectGetMaxY(rect) <= top + 1) continue;
+                if (!TableMatches(table, shown, path.section)) break;
+                anchorItem = ((NSArray*)shown[path.section])[path.row];
+                anchorOnScreen = rect.origin.y - table.contentOffset.y;
+                break;
+            }
+        }
+    }
     @try {
         ((void (*)(id, SEL, id, BOOL))objc_msgSend)(controller, set, original, YES);
     } @catch (NSException* exception) {
         UnifiedLog([NSString stringWithFormat:@"re-merge threw %@", exception.name]);
+        return;
     }
+    if (!anchorItem) {
+        gAnchorNote = table ? @"at the top or no matching row: X's own restore" : @"no table";
+        return;
+    }
+    [table layoutIfNeeded];
+    NSArray* now = objc_getAssociatedObject(controller, kShownSectionsKey);
+    NSIndexPath* path = IndexPathOfItem(now, anchorItem);
+    if (!path || !TableMatches(table, now, path.section)) {
+        gAnchorNote = @"the top row is gone from the new list";
+        return;
+    }
+    CGRect rect = [table rectForRowAtIndexPath:path];
+    CGFloat wanted = rect.origin.y - anchorOnScreen;
+    CGFloat minY = -table.adjustedContentInset.top;
+    CGFloat maxY = MAX(minY, table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height);
+    wanted = MIN(MAX(wanted, minY), maxY);
+    CGFloat moved = wanted - table.contentOffset.y;
+    if (fabs(moved) > 0.5) [table setContentOffset:CGPointMake(table.contentOffset.x, wanted) animated:NO];
+    gAnchorKept++;
+    gAnchorNote = [NSString stringWithFormat:@"kept the top row in place (moved %.0f pt back)", moved];
 }
 
 // When B's stream changes, give the tab it belongs to its last sections from X
@@ -2255,6 +2398,15 @@ extern void NFBShowNotice(NSString* text);
 // 7.3.150: X-style toast (UnifiedSheet.x).
 static void ShowNotice(NSString* text) {
     NFBShowNotice(text);
+}
+
+// 7.3.185: a reaction sent: a small quiet pill naming the account (B's with
+// its picture), never X's full toast or a haptic of ours (UnifiedSheet.x).
+extern void NFBShowAccountNotice(NSString* text, UIImage* picture, UIColor* ring);
+UIImage* NFBUnifiedAccountPicture(id account, CGFloat side);
+static UIColor* BColor(void);
+static void ShowSentNotice(BOOL asB, NSString* text) {
+    NFBShowAccountNotice(text, asB ? NFBUnifiedAccountPicture(gBAccount, 36) : nil, asB ? BColor() : nil);
 }
 
 // 7.3.151: something was stopped: the same toast with a warning haptic
@@ -2626,12 +2778,12 @@ static void LikeAs(BOOL asB, id viewModel, BOOL screenIsTheirs) {
         if (!CallStatusMethod(account, asB, @"unfavoriteStatusWithStatusID:responseBlock:", statusID)) return;
         [Done(asB, 0) removeObject:@(statusID)];
         [Undone(asB, 0) addObject:@(statusID)];
-        ShowNotice([NSString stringWithFormat:@"%@로 마음에 들어요 취소를 보냈어요", SideName(asB)]);
+        ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · 마음에 들어요 취소", SideName(asB)]);
     } else {
         if (!CallStatusMethod(account, asB, @"favoriteStatusWithStatusID:responseBlock:", statusID)) return;
         [Done(asB, 0) addObject:@(statusID)];
         [Undone(asB, 0) removeObject:@(statusID)];
-        ShowNotice([NSString stringWithFormat:@"♥ %@로 마음에 들어요를 보냈어요", SideName(asB)]);
+        ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · ♥ 마음에 들어요", SideName(asB)]);
     }
     BadgeMemoClear();
     UnifiedLog(asB ? [NSString stringWithFormat:@"%@ as B", liked ? @"unlike" : @"like"]
@@ -2689,13 +2841,13 @@ static void BookmarkAs(BOOL asB, id viewModel, UIView* sourceView, BOOL screenIs
             ((void (*)(id, SEL, id, id, id))objc_msgSend)(manager, remove, sendStatus, nil, completion);
             [Done(asB, 2) removeObject:@(statusID)];
             [Undone(asB, 2) addObject:@(statusID)];
-            ShowNotice([NSString stringWithFormat:@"%@로 북마크 해제를 보냈어요", who]);
+            ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · 북마크 해제", who]);
         } else {
             SEL add = NSSelectorFromString(@"addStatusToBookmarks:sourceView:withScribeContext:completion:");
             ((void (*)(id, SEL, id, id, id, id))objc_msgSend)(manager, add, sendStatus, sourceView, nil, completion);
             [Done(asB, 2) addObject:@(statusID)];
             [Undone(asB, 2) removeObject:@(statusID)];
-            ShowNotice([NSString stringWithFormat:@"🔖 %@로 북마크를 보냈어요", who]);
+            ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · 북마크", who]);
         }
         BadgeMemoClear();
         UnifiedLog([NSString stringWithFormat:@"%@ as %@%@ (state from: %@)", marked ? @"unbookmark" : @"bookmark", letter,
@@ -2860,7 +3012,7 @@ static void RepostAs(BOOL asB, id viewModel, BOOL screenIsTheirs) {
             [Done(asB, 1) removeObject:@(statusID)];
             LookupNoteRepost(asB, statusID, NO);
             BadgeMemoClear();
-            ShowNotice([NSString stringWithFormat:@"%@로 재게시 취소를 보냈어요", who]);
+            ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · 재게시 취소", who]);
             UnifiedLog([NSString stringWithFormat:@"unrepost as %@%@ (state from: %@)", letter, suffix, stateFrom]);
         } else {
             BadgeMemoClear();
@@ -2872,7 +3024,7 @@ static void RepostAs(BOOL asB, id viewModel, BOOL screenIsTheirs) {
     [Done(asB, 1) addObject:@(statusID)];
     LookupNoteRepost(asB, statusID, YES);
     BadgeMemoClear();
-    ShowNotice([NSString stringWithFormat:@"🔁 %@로 재게시를 보냈어요", who]);
+    ShowSentNotice(asB, [NSString stringWithFormat:@"%@ · 재게시", who]);
     UnifiedLog([NSString stringWithFormat:@"repost as %@%@ (state from: %@)", letter, suffix, stateFrom]);
 }
 
@@ -3920,6 +4072,124 @@ static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusI
 
 static const void* kDecoratedKey = &kDecoratedKey;  // a view this file has put something on
 
+static const NSInteger kChipTag = 0x4E464348;  // "NFCH"
+
+// 7.3.185: the account chip. A capsule in B's colour (a faint fill, a thin
+// edge) with B's picture and B's @name, at the end of the name line after the
+// time, clear of the menu and follow buttons on the right. Where the line has
+// no room for the name, the chip is the picture alone; where it has no room
+// even for that, X's @username gives up the width. It never moves the name.
+@interface NFBAccountChip : UIView
+@property (nonatomic, strong) UIImageView* picture;
+@property (nonatomic, strong) UILabel* label;
+@end
+
+@implementation NFBAccountChip
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.tag = kChipTag;
+        self.userInteractionEnabled = NO;
+        self.isAccessibilityElement = YES;
+        _picture = [UIImageView new];
+        _picture.contentMode = UIViewContentModeScaleAspectFill;
+        _picture.clipsToBounds = YES;
+        [self addSubview:_picture];
+        _label = [UILabel new];
+        _label.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self addSubview:_label];
+    }
+    return self;
+}
+@end
+
+static const CGFloat kChipHeight = 16;
+static const CGFloat kChipPicture = 12;
+
+static void PlaceAccountChip(UIView* authorView, id account) {
+    NFBAccountChip* chip = (NFBAccountChip*)[authorView viewWithTag:kChipTag];
+    if (!account) {
+        chip.hidden = YES;
+        return;
+    }
+    UIView* name = nil;
+    UIView* username = nil;
+    for (UIView* view in authorView.subviews) {
+        if ([view.accessibilityIdentifier isEqualToString:@"StatusFullname"]) name = view;
+        if ([view.accessibilityIdentifier isEqualToString:@"StatusUsername"]) username = view;
+    }
+    if (!name || name.hidden || name.frame.size.width <= 0) {
+        chip.hidden = YES;
+        return;
+    }
+    if (!chip) {
+        chip = [[NFBAccountChip alloc] initWithFrame:CGRectZero];
+        [authorView addSubview:chip];
+    }
+    CGFloat width = authorView.bounds.size.width;
+    CGFloat limit = width - 42;  // the menu (and follow) buttons on the right
+    // Where the line's own pieces end.
+    CGFloat lineEnd = 0;
+    for (UIView* view in authorView.subviews) {
+        if (view == chip || view.hidden || view.alpha < 0.01 || view.frame.size.width <= 0) continue;
+        if (view.frame.origin.x >= width - 44) continue;
+        lineEnd = MAX(lineEnd, CGRectGetMaxX(view.frame));
+    }
+    const CGFloat gap = 6;
+    const CGFloat iconOnly = kChipHeight;
+    if (lineEnd + gap + iconOnly > limit && username && username.frame.size.width > 30) {
+        // No room even for the picture: X's @username gives up the width, and
+        // what follows it (the dot, the time) moves left with it.
+        CGFloat need = MIN(lineEnd + gap + iconOnly - limit, username.frame.size.width - 30);
+        CGFloat usernameEnd = CGRectGetMaxX(username.frame);
+        for (UIView* view in authorView.subviews) {
+            if (view == chip || view.hidden || view.frame.origin.x >= width - 44) continue;
+            CGRect frame = view.frame;
+            if (view == username) {
+                frame.size.width -= need;
+            } else if (frame.origin.x >= usernameEnd - 0.5) {
+                frame.origin.x -= need;
+            } else {
+                continue;
+            }
+            view.frame = frame;
+        }
+        lineEnd -= need;
+    }
+    UIColor* color = BColor();
+    NSString* handle = [[NSUserDefaults standardUserDefaults] stringForKey:kUnifiedBName] ?: @"B";
+    if (handle.length && ![handle hasPrefix:@"@"]) handle = [@"@" stringByAppendingString:handle];
+    UIFont* font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold];
+    CGFloat textWidth = ceil([handle sizeWithAttributes:@{NSFontAttributeName : font}].width);
+    CGFloat room = limit - (lineEnd + gap);
+    CGFloat full = 2 + kChipPicture + 4 + textWidth + 6;
+    BOOL withText = room >= 2 + kChipPicture + 4 + 24 + 6;  // at least a few letters of the @name
+    CGFloat chipWidth = withText ? MIN(full, room) : iconOnly;
+    if (room < iconOnly) {
+        chip.hidden = YES;
+        return;
+    }
+    chip.backgroundColor = [color colorWithAlphaComponent:0.14];
+    chip.layer.borderColor = [color colorWithAlphaComponent:0.55].CGColor;
+    chip.layer.borderWidth = 0.75;
+    chip.layer.cornerRadius = kChipHeight / 2;
+    chip.picture.image = AccountAvatar(account, @"B", color);
+    chip.picture.layer.cornerRadius = kChipPicture / 2;
+    chip.label.hidden = !withText;
+    chip.label.font = font;
+    chip.label.textColor = color;
+    chip.label.text = handle;
+    chip.accessibilityLabel = [NSString stringWithFormat:@"B %@", handle];
+    CGFloat lineMid = CGRectGetMidY(name.frame);
+    chip.frame = CGRectMake(lineEnd + gap, round(lineMid - kChipHeight / 2), chipWidth, kChipHeight);
+    CGFloat inset = (kChipHeight - kChipPicture) / 2;
+    chip.picture.frame = CGRectMake(withText ? 2 : inset, inset, kChipPicture, kChipPicture);
+    chip.label.frame = CGRectMake(2 + kChipPicture + 4, 0, MAX(0, chipWidth - (2 + kChipPicture + 4) - 6), kChipHeight);
+    chip.hidden = NO;
+    [authorView bringSubviewToFront:chip];
+}
+
+
+
 static void UpdateAccountBadge(UIView* authorView) {
     BOOL active = UnifiedActive();
     UIView* statusView = authorView.superview;
@@ -3933,64 +4203,15 @@ static void UpdateAccountBadge(UIView* authorView) {
     BOOL bOnly = statusID > 0 && ProvOf(viewModel) == kProvBOnly;
     BOOL decorated = objc_getAssociatedObject(authorView, kDecoratedKey) != nil;
     if (!bOnly && !decorated) return;  // nothing of ours here, nothing to take off
-    UIImageView* badge = [authorView viewWithTag:kBadgeTag];
-    ApplyBMark(authorView, statusView, statusID, bOnly);
+    // 7.3.185 (the user: one chip with the account's picture instead of the
+    // name colour, the folded corner and the picture before the name): X's
+    // name colour, repost line and corner are always given back, the old
+    // picture before the name is gone, and one chip of B's at the end of the
+    // name line says whose row it is.
+    ApplyBMark(authorView, statusView, statusID, NO);
+    [authorView viewWithTag:kBadgeTag].hidden = YES;
     objc_setAssociatedObject(authorView, kDecoratedKey, bOnly ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id account = bOnly ? gBAccount : nil;
-    NSString* letter = bOnly ? @"B" : nil;
-    UIColor* color = bOnly ? [UIColor colorWithRed:1 green:0.48 blue:0 alpha:1] : nil;
-    if (!letter) {
-        badge.hidden = YES;
-        return;
-    }
-    // 7.3.136: before the display name. The name line moves right to make room;
-    // when it would then run into the menu button, the name gives up the width.
-    UIView* name = nil;
-    for (UIView* view in authorView.subviews) {
-        if ([view.accessibilityIdentifier isEqualToString:@"StatusFullname"]) name = view;
-    }
-    if (!name || name.hidden || name.frame.size.width <= 0) {
-        badge.hidden = YES;
-        return;
-    }
-    if (!badge) {
-        badge = [UIImageView new];
-        badge.tag = kBadgeTag;
-        badge.contentMode = UIViewContentModeScaleAspectFill;
-        badge.clipsToBounds = YES;
-        badge.layer.cornerRadius = 7;
-        badge.userInteractionEnabled = NO;
-        [authorView addSubview:badge];
-    }
-    const CGFloat shift = 18;
-    CGFloat width = authorView.bounds.size.width;
-    CGFloat nameX = name.frame.origin.x;
-    CGFloat nameEnd = CGRectGetMaxX(name.frame);
-    // The line's own pieces start left of the right-hand buttons (menu, follow).
-    NSMutableArray<UIView*>* line = [NSMutableArray array];
-    CGFloat lineEnd = 0;
-    for (UIView* view in authorView.subviews) {
-        if (view == badge || view.hidden || view.frame.size.width <= 0) continue;
-        if (view.frame.origin.x >= width - 40) continue;
-        [line addObject:view];
-        lineEnd = MAX(lineEnd, CGRectGetMaxX(view.frame));
-    }
-    CGFloat limit = width - 24;
-    CGFloat overflow = MAX(0, lineEnd + shift - limit);
-    overflow = MIN(overflow, MAX(0, name.frame.size.width - 30));
-    for (UIView* view in line) {
-        CGRect frame = view.frame;
-        frame.origin.x += shift;
-        if (view == name) {
-            frame.size.width -= overflow;
-        } else if (view.frame.origin.x >= nameEnd - 0.5) {
-            frame.origin.x -= overflow;
-        }
-        view.frame = frame;
-    }
-    badge.image = AccountAvatar(account, letter, color);
-    badge.hidden = NO;
-    badge.frame = CGRectMake(nameX, CGRectGetMidY(name.frame) - 7, 14, 14);
+    PlaceAccountChip(authorView, bOnly ? gBAccount : nil);
 }
 
 void NFBUnifiedAddKnownFollows(NSString* accountID, NSSet<NSNumber*>* userIDs) {
@@ -4012,6 +4233,66 @@ NSSet<NSNumber*>* NFBUnifiedKnownFollows(NSString* accountID) {
 }
 
 extern NSString* NFBUnifiedFollowSyncDebugText(void);
+
+// 7.3.185: each part of the mode has its own switch (kemo_unified_part_*,
+// on unless turned off), so one that misbehaves can be turned off alone.
+// Off, that part is X's own: it acts as the account in use (A), never as B.
+static NSArray<NSString*>* UnifiedParts(void) {
+    return @[ @"foryou", @"notifications", @"profile", @"history", @"dm" ];
+}
+
+BOOL NFBUnifiedPartOn(NSString* part) {
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:[@"kemo_unified_part_" stringByAppendingString:part]];
+    return value ? [value boolValue] : YES;
+}
+
+static NSString* NFBUnifiedFeatureSwitchText(void) {
+    NSMutableArray* parts = [NSMutableArray array];
+    for (NSString* part in UnifiedParts()) [parts addObject:[NSString stringWithFormat:@"%@=%d", part, NFBUnifiedPartOn(part)]];
+    return [@"parts: " stringByAppendingString:[parts componentsJoinedByString:@" "]];
+}
+
+// 7.3.185: B's Following as the home pair shows it. 0: fine (or the mode is
+// off), 1: asked and still waiting (under 15 s), 2: asked 15 s ago or more
+// and nothing came back.
+NSInteger NFBUnifiedBLoadState(void) {
+    if (!UnifiedActive() || gBAskedAt <= 0 || gBAnsweredAt >= gBAskedAt) return 0;
+    return CFAbsoluteTimeGetCurrent() - gBAskedAt < 15 ? 1 : 2;
+}
+
+// A tap on the B sign: B's Following asked again now.
+void NFBUnifiedRetryB(void) {
+    if (!UnifiedActive()) return;
+    gBLastRefresh = 0;
+    RefreshB(gLastASource ?: 101, @"retry from the home pair");
+    NFBUnifiedBLoadStateChanged();
+}
+
+NSString* NFBUnifiedHealthText(void) {
+    NSMutableString* out = [NSMutableString string];
+    if (!gEverActive) {
+        [out appendString:@"mode not active in this run\n"];
+        return out;
+    }
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    NSArray* states = @[ @"ok", @"loading", @"no answer" ];
+    [out appendFormat:@"active=%d home view=%@ | B: %@ (asked %@, answered %@, completions %lu)\n", UnifiedActive(),
+                      HomeView() == 2 ? @"B only" : @"mixed", states[MIN((NSUInteger)NFBUnifiedBLoadState(), (NSUInteger)2)],
+                      gBAskedAt > 0 ? [NSString stringWithFormat:@"%.0fs ago", now - gBAskedAt] : @"never",
+                      gBAnsweredAt > 0 ? [NSString stringWithFormat:@"%.0fs ago", now - gBAnsweredAt] : @"never",
+                      (unsigned long)gBCompletions];
+    if (gHealthAt > 0) {
+        [out appendFormat:@"self-check (%.0fs ago): B tweets in A's range %lu, MISSING %lu%@\n", now - gHealthAt,
+                          (unsigned long)gHealthInRange, (unsigned long)gHealthMissed,
+                          gHealthSamples.count ? [@": " stringByAppendingString:[gHealthSamples componentsJoinedByString:@", "]] : @""];
+    } else {
+        [out appendString:@"self-check: no merge yet\n"];
+    }
+    [out appendFormat:@"re-merge: top row kept %lu, waited for a scroll %lu | %@\n", (unsigned long)gAnchorKept,
+                      (unsigned long)gAnchorDeferred, gAnchorNote];
+    [out appendFormat:@"%@\n", NFBUnifiedFeatureSwitchText()];
+    return out;
+}
 
 NSString* NFBUnifiedTimelineDebugText(void) {
     NSMutableString* out = [NSMutableString string];
@@ -4595,6 +4876,7 @@ static void FollowARefresh(id timeline, long long source) {
             UnifiedLog(@"A's For You refreshed while it is not the tab on screen; B's For You left alone");
             return;
         }
+        if (!NFBUnifiedPartOn(@"foryou")) return;  // 7.3.185: its own switch
         gBForYouMorePages = 0;
         ForYouNewRound(@"A's For You refreshed");
         RefreshBForYou(source);
@@ -4621,6 +4903,10 @@ static void FollowARefresh(id timeline, long long source) {
     void (^updated)(void) = ^{
         BOOL following = timeline == gBTimeline;
         if (!following && timeline != gBForYouTimeline) return;
+        if (following) {
+            gBAnsweredAt = CFAbsoluteTimeGetCurrent();  // 7.3.185
+            NFBUnifiedBLoadStateChanged();
+        }
         // B's copies changed; what was worked out from them is stale.
         gBStreamGen++;
         BadgeMemoClear();
@@ -4764,7 +5050,9 @@ static void NoteSectionSetter(id controller, NSString* how) {
 
 - (void)setSections:(NSArray*)sections restoreScrollPosition:(BOOL)restoreScrollPosition {
     NoteSectionSetter(self, @"setSections");
-    %orig(SectionsForController(self, sections), restoreScrollPosition);
+    NSArray* shown = SectionsForController(self, sections);
+    objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig(shown, restoreScrollPosition);
 }
 
 - (void)updateSections:(NSArray*)sections
@@ -4772,7 +5060,9 @@ static void NoteSectionSetter(id controller, NSString* how) {
               withRowAnimation:(long long)animation
                     completion:(id)completion {
     NoteSectionSetter(self, @"updateSections");
-    %orig(SectionsForController(self, sections), identifiers, animation, completion);
+    NSArray* shown = SectionsForController(self, sections);
+    objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig(shown, identifiers, animation, completion);
 }
 
 // 7.3.151: a home list whose B stream changed while it was not in a window
@@ -5887,7 +6177,13 @@ static void ShowBOnScreen(UIViewController* controller) {
     NSMutableArray* items = [item.leftBarButtonItems mutableCopy] ?: [NSMutableArray array];
     [items insertObject:avatar atIndex:0];
     item.leftBarButtonItems = items;
-    ShowNotice([NSString stringWithFormat:@"%@ 계정으로 보고 있어요. 여기서 하는 반응은 %@로 가요", BName(), BName()]);
+    // 7.3.185: the picture in the bar says it on every screen; the toast only
+    // once in a while, so it does not pop up on each screen opened as B.
+    static CFAbsoluteTime toldAt;
+    if (CFAbsoluteTimeGetCurrent() - toldAt > 600) {
+        toldAt = CFAbsoluteTimeGetCurrent();
+        ShowNotice([NSString stringWithFormat:@"%@ 계정으로 보고 있어요. 여기서 하는 반응은 %@로 가요", BName(), BName()]);
+    }
 }
 
 %hook T1ConversationContainerViewController

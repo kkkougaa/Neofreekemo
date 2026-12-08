@@ -184,9 +184,12 @@ static id UNAccountForID(NSString* userID) {
 
 // The same rules as UnifiedTimeline.x: feature on, unified mode picked (unset
 // = on), B set and not in use, and the account in use is A when A is set.
+extern BOOL NFBUnifiedPartOn(NSString* part);
+
 static BOOL UNActive(void) {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     if (![[defaults objectForKey:@"kemo_unified_exp"] boolValue]) return NO;
+    if (!NFBUnifiedPartOn(@"notifications")) return NO;  // 7.3.185: its own switch
     id mode = [defaults objectForKey:@"kemo_unified_mode"];
     if (mode && ![mode boolValue]) return NO;
     NSString* bID = [defaults stringForKey:@"kemo_unified_b_id"];

@@ -170,8 +170,11 @@ static NSString* DMAName(void) {
 
 // Same rule as UnifiedTimeline.x: on, mode selected (unset = on), B set and
 // not in use, and the account in use is A (or no A picked).
+extern BOOL NFBUnifiedPartOn(NSString* part);
+
 static BOOL DMActive(void) {
     if (![BHTSettings boolForKey:@"kemo_unified_exp"]) return NO;
+    if (!NFBUnifiedPartOn(@"dm")) return NO;  // 7.3.185: its own switch
     id mode = [[NSUserDefaults standardUserDefaults] objectForKey:@"kemo_unified_mode"];
     if (mode && ![mode boolValue]) return NO;
     NSString* bID = DMBID();

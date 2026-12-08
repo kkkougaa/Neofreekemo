@@ -607,6 +607,16 @@
 "KEMO_UNIFIED_B_CLEAR" = "Clear";
 "KEMO_UNIFIED_A_TITLE" = "Account A";
 "KEMO_UNIFIED_A_NONE" = "Account in use";
+"KEMO_UNIFIED_PART_FORYOU_TITLE" = "Mix B into For You";
+"KEMO_UNIFIED_PART_FORYOU_DETAIL" = "Also shows B's For You posts in A's For You tab. Off: For You shows only A's.";
+"KEMO_UNIFIED_PART_NOTIFICATIONS_TITLE" = "B in notifications";
+"KEMO_UNIFIED_PART_NOTIFICATIONS_DETAIL" = "Shows B's notifications too, with an A | B switch. Off: only A's notifications.";
+"KEMO_UNIFIED_PART_PROFILE_TITLE" = "Per-account follow on profiles";
+"KEMO_UNIFIED_PART_PROFILE_DETAIL" = "The follow button shows and changes A's and B's follow state. Off: follows only as the account in use (A).";
+"KEMO_UNIFIED_PART_HISTORY_TITLE" = "B in history";
+"KEMO_UNIFIED_PART_HISTORY_DETAIL" = "The history tab can show B's history too. Off: only A's.";
+"KEMO_UNIFIED_PART_DM_TITLE" = "Ask which account for messages";
+"KEMO_UNIFIED_PART_DM_DETAIL" = "Asks which account to message from on a profile. Off: messages from the account in use (A).";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "Always ask which account";
 "KEMO_UNIFIED_ALWAYS_ASK_DETAIL" = "Also asks on posts only A sees when you like, repost, reply or bookmark. Posts only B sees always go as B.";
 "KEMO_PRIVACY_MASK_TITLE" = "Hide personal info";

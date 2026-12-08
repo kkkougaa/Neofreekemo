@@ -1,0 +1,114 @@
+// Tests for src/Core/NFBMergeCore.m (plain C).
+// Run: tests/run_merge_core_test.sh
+
+#include "Core/NFBMergeCore.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static int failures;
+
+#define CHECK(cond, ...)                                                                                               \
+    do {                                                                                                               \
+        if (!(cond)) {                                                                                                 \
+            failures++;                                                                                                \
+            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);                                                     \
+            fprintf(stderr, __VA_ARGS__);                                                                              \
+            fprintf(stderr, "\n");                                                                                     \
+        }                                                                                                              \
+    } while (0)
+
+static void TestOrderedPlaces(void) {
+    long long keys[] = {100, 90, 80, 70, 60};
+    long long places[5];
+    long long bottom = NFBMergePlaces(keys, 5, places);
+    // An ordered list: every place is the block's own key.
+    CHECK(bottom == 60, "bottom %lld", bottom);
+    for (int i = 0; i < 5; i++) {
+        CHECK(places[i] == keys[i], "place%d %lld", i, places[i]);
+    }
+}
+
+static void TestOddOldKeyDoesNotDropBottom(void) {
+    // One very old repost-ish key in the middle must not drag A's bottom.
+    long long keys[] = {100, 95, 1, 85, 80, 75, 70};
+    long long places[7];
+    long long bottom = NFBMergePlaces(keys, 7, places);
+    CHECK(bottom >= 70, "bottom %lld", bottom);
+    CHECK(places[2] >= 80, "odd block place %lld", places[2]);
+}
+
+static void TestOddNewKeyAtBottomIsSmoothed(void) {
+    long long keys[] = {100, 90, 80, 70, 60, 50, 999};
+    long long places[7];
+    long long bottom = NFBMergePlaces(keys, 7, places);
+    CHECK(bottom < 999, "bottom %lld", bottom);
+    for (int i = 0; i < 6; i++) {
+        CHECK(places[i] >= places[i + 1], "places not monotonic at %d: %lld < %lld", i, places[i], places[i + 1]);
+    }
+}
+
+static void TestOddNewKeyInMiddle(void) {
+    long long keys[] = {100, 90, 999, 80};
+    long long places[4];
+    NFBMergePlaces(keys, 4, places);
+    CHECK(places[2] <= 100, "odd new key capped: %lld", places[2]);
+    CHECK(places[3] == 80, "below it untouched: %lld", places[3]);
+}
+
+static void TestUnkeyedBlocks(void) {
+    long long keys[] = {0, 100, 0, 80, 0};
+    long long places[5];
+    long long bottom = NFBMergePlaces(keys, 5, places);
+    CHECK(places[0] == 0 && places[2] == 0 && places[4] == 0, "unkeyed places set");
+    CHECK(bottom == places[3], "bottom %lld", bottom);
+    long long none[] = {0, 0};
+    long long nonePlaces[2];
+    CHECK(NFBMergePlaces(none, 2, nonePlaces) == LLONG_MAX, "no key bottom");
+    CHECK(NFBMergePlaces(NULL, 0, NULL) == LLONG_MAX, "empty bottom");
+}
+
+static void TestPlan(void) {
+    long long keys[] = {100, 90, 80, 70, 60};
+    long long places[5];
+    NFBMergePlaces(keys, 5, places);
+    long long b[] = {120, 95, 85, 85, 65, 10};
+    size_t before[6];
+    size_t placed = NFBMergePlan(keys, places, 5, b, 6, before);
+    CHECK(before[0] == 0, "newest goes on top: %zu", before[0]);
+    // 95 is older than A's newest (100): below it, not above.
+    CHECK(before[1] == 1, "95 before block 1: %zu", before[1]);
+    CHECK(before[2] == 2 && before[3] == 2, "85s before block 2: %zu %zu", before[2], before[3]);
+    CHECK(before[4] == 4, "65 before block 4: %zu", before[4]);
+    CHECK(before[5] == 5, "older than every place: not placed (%zu)", before[5]);
+    CHECK(placed == 5, "placed %zu", placed);
+    for (int j = 0; j < 5; j++) {
+        CHECK(before[j] <= before[j + 1], "plan out of order at %d", j);
+    }
+}
+
+static void TestMissed(void) {
+    long long b[] = {100, 90, 80, 70, 10};
+    unsigned char on[] = {1, 0, 0, 1, 0};
+    unsigned char ex[] = {0, 1, 0, 0, 0};
+    // 80 is in range, neither placed nor excused; 10 is below the bottom.
+    CHECK(NFBMergeMissed(b, on, ex, 5, 50) == 1, "missed");
+    CHECK(NFBMergeMissed(b, on, ex, 5, 85) == 0, "missed with higher bottom");
+}
+
+int main(void) {
+    TestOrderedPlaces();
+    TestOddOldKeyDoesNotDropBottom();
+    TestOddNewKeyAtBottomIsSmoothed();
+    TestOddNewKeyInMiddle();
+    TestUnkeyedBlocks();
+    TestPlan();
+    TestMissed();
+    if (failures) {
+        fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    printf("merge core: all tests passed\n");
+    return 0;
+}

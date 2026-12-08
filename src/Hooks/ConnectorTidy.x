@@ -22,7 +22,7 @@ static NSUInteger gTidyRaised;
 static NSMutableArray<NSString*>* gTidySamples;
 
 static UIView* FindAvatar(UIView* root, Class avatarClass, NSUInteger depth) {
-    if (depth > 6) return nil;
+    if (depth > 9) return nil;
     for (UIView* child in root.subviews) {
         if ([child isKindOfClass:avatarClass] && !child.hidden && child.alpha > 0.01) return child;
         UIView* found = FindAvatar(child, avatarClass, depth + 1);
@@ -72,6 +72,8 @@ static void TrimLine(UIView* line, CGRect face, NSString* where) {
                                           NSStringFromCGRect(faceHere)]);
     line.frame = frame;
 }
+
+static void MatchNeighbours(UIView* cell);
 
 static void TidyConnectors(UIView* statusView) {
     static Class avatarClass;
@@ -130,11 +132,97 @@ static void TidyConnectors(UIView* statusView) {
             }
         }
     }
+    MatchNeighbours(cell);
+}
+
+// 7.3.190 (the user's screenshot: a short line sticking out above a tweet
+// whose tweet before it is not on the list). A tweet's line up is only kept
+// when the row right above it is a tweet with a line down, and the other way
+// round; a line we hid comes back as soon as its neighbour has one again.
+// Rows that are not tweets (a "show replies" row) are never judged.
+static const void* kHidByUsKey = &kHidByUsKey;
+static NSUInteger gDanglingHidden;
+
+// A line X means to show: shown, or hidden only by us.
+static BOOL Intended(UIView* view) {
+    return !view.hidden || objc_getAssociatedObject(view, kHidByUsKey) != nil;
+}
+
+static void CollectLines(UIView* root, CGRect face, NSUInteger depth, NSMutableArray* up, NSMutableArray* down) {
+    if (depth > 9) return;
+    for (UIView* child in root.subviews) {
+        CGRect frame = child.frame;
+        BOOL thin = CGRectGetWidth(frame) > 0 && CGRectGetWidth(frame) <= 3 && CGRectGetHeight(frame) > 4;
+        if (thin && Intended(child) && child.alpha > 0.01) {
+            CGRect rect = [root convertRect:frame toView:nil];
+            CGFloat mid = CGRectGetMidX(rect);
+            if (mid >= CGRectGetMinX(face) - 2 && mid <= CGRectGetMaxX(face) + 2) {
+                if (CGRectGetMaxY(rect) <= CGRectGetMidY(face)) [up addObject:child];
+                else if (CGRectGetMinY(rect) >= CGRectGetMidY(face)) [down addObject:child];
+                continue;  // a line, or a rounded view holding one: not looked into
+            }
+        }
+        if (!child.hidden) CollectLines(child, face, depth + 1, up, down);
+    }
+}
+
+// The row's avatar (or B's ring round it) in window space; empty if none.
+static CGRect FaceOf(UIView* cell) {
+    static Class avatarClass;
+    if (!avatarClass) avatarClass = objc_getClass("T1TappableStatusFleetLineItemView");
+    UIView* avatar = avatarClass ? FindAvatar(cell, avatarClass, 0) : nil;
+    if (!avatar || !avatar.superview) return CGRectNull;
+    return [avatar.superview convertRect:avatar.frame toView:nil];
+}
+
+static void SetShown(NSArray<UIView*>* lines, BOOL shown) {
+    for (UIView* line in lines) {
+        BOOL ours = objc_getAssociatedObject(line, kHidByUsKey) != nil;
+        if (shown) {
+            if (ours) {
+                line.hidden = NO;
+                objc_setAssociatedObject(line, kHidByUsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        } else if (!line.hidden) {
+            line.hidden = YES;
+            objc_setAssociatedObject(line, kHidByUsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            gDanglingHidden++;
+        }
+    }
+}
+
+static void MatchNeighbour(UIView* upper, UIView* lower) {
+    CGRect upperFace = FaceOf(upper), lowerFace = FaceOf(lower);
+    if (CGRectIsNull(upperFace) || CGRectIsNull(lowerFace)) return;  // not two tweets
+    NSMutableArray *upperUp = [NSMutableArray array], *upperDown = [NSMutableArray array];
+    NSMutableArray *lowerUp = [NSMutableArray array], *lowerDown = [NSMutableArray array];
+    CollectLines(upper, upperFace, 0, upperUp, upperDown);
+    CollectLines(lower, lowerFace, 0, lowerUp, lowerDown);
+    BOOL joined = upperDown.count > 0 && lowerUp.count > 0;
+    if (!joined && (upperDown.count || lowerUp.count)) {
+        NoteSample([NSString stringWithFormat:@"dangling: down %lu above, up %lu below -> hidden",
+                                              (unsigned long)upperDown.count, (unsigned long)lowerUp.count]);
+    }
+    SetShown(upperDown, joined);
+    SetShown(lowerUp, joined);
+}
+
+static void MatchNeighbours(UIView* cell) {
+    UIView* table = cell.superview;
+    while (table && ![table isKindOfClass:[UITableView class]]) table = table.superview;
+    if (!table) return;
+    CGRect mine = [cell.superview convertRect:cell.frame toView:table];
+    for (UITableViewCell* other in ((UITableView*)table).visibleCells) {
+        if (other == cell || other.hidden) continue;
+        CGRect theirs = [other.superview convertRect:other.frame toView:table];
+        if (fabs(CGRectGetMaxY(theirs) - CGRectGetMinY(mine)) < 1.5) MatchNeighbour(other, cell);
+        else if (fabs(CGRectGetMinY(theirs) - CGRectGetMaxY(mine)) < 1.5) MatchNeighbour(cell, other);
+    }
 }
 
 NSString* NFBConnectorTidyText(void) {
-    return [NSString stringWithFormat:@"lines cut at an avatar: %lu | moved below the avatar: %lu\n%@",
-                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised,
+    return [NSString stringWithFormat:@"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu\n%@",
+                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden,
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }
 

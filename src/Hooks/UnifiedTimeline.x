@@ -4020,8 +4020,11 @@ static void ColorRepostLine(UIView* statusView, UIColor* color) {
 // folded corner) but not on the repost line: the chip says whose row it is, the name colour keeps it
 // easy to tell apart (the user: "구분이 잘 안 돼서").
 static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusID, BOOL bOnly, BOOL nameOnly) {
-    BOOL nameB = bOnly && [gBNameIDs containsObject:@(statusID)];
-    BOOL lineB = bOnly && !nameOnly && [gBRepostLineIDs containsObject:@(statusID)];
+    // 7.3.188 (the user: the name colour went away): with `nameOnly` every
+    // row of B's alone gets the name in B's colour, a repost of B's too, and a
+    // repost of B's keeps its "reposted" line in B's colour.
+    BOOL nameB = bOnly && (nameOnly || [gBNameIDs containsObject:@(statusID)]);
+    BOOL lineB = bOnly && [gBRepostLineIDs containsObject:@(statusID)];
     if (statusView) ColorRepostLine(statusView, lineB ? BColor() : nil);
     UIColor* color = nameB ? BColor() : nil;
     for (UIView* view in authorView.subviews) {
@@ -4043,7 +4046,7 @@ static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusI
     }
     if (!statusView) return;
     UIView* corner = [statusView viewWithTag:kCornerTag];
-    if (!bOnly) {
+    if (!bOnly || nameOnly) {
         corner.hidden = YES;
         return;
     }
@@ -4251,8 +4254,7 @@ static void UpdateAccountBadge(UIView* authorView) {
     // 7.3.187 (the user: the chip got cut, the corner is not pretty; a strip
     // on the right is good): the name in B's colour and a strip in B's colour
     // down the row's right edge. No chip, no corner.
-    ApplyBMark(authorView, statusView, statusID, NO, YES);
-    ApplyBMark(authorView, nil, statusID, bOnly, YES);
+    ApplyBMark(authorView, statusView, statusID, bOnly, YES);
     [authorView viewWithTag:kBadgeTag].hidden = YES;
     objc_setAssociatedObject(authorView, kDecoratedKey, bOnly ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PlaceAccountChip(authorView, nil);

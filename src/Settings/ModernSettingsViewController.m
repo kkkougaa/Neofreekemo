@@ -15,6 +15,7 @@
 #import "Settings/Pages/DebugSettingsViewController.h"
 #import "Settings/Pages/ExperimentalSettingsViewController.h"
 #import "Settings/Pages/KemoSettingsViewController.h"
+#import "Settings/Pages/KemoUnifiedSettingsViewController.h"
 #import "Settings/Pages/PresetsSettingsViewController.h"
 #import "Settings/Pages/ProfilesSettingsViewController.h"
 #import "Settings/Pages/TimelinesSettingsViewController.h"
@@ -178,6 +179,12 @@
             @"subtitle": @"",
             @"icon": @"nfb_app_icon",
             @"action": @"showKemoSettings"
+        },
+        @{
+            @"title": [[BHTBundle sharedBundle] localizedStringForKey:@"KEMO_UNIFIED_PAGE_TITLE"],
+            @"subtitle": [[BHTBundle sharedBundle] localizedStringForKey:@"KEMO_UNIFIED_PAGE_SUBTITLE"],
+            @"icon": @"nfb_unified_icon",
+            @"action": @"showUnifiedSettings"
         },
         @{
             @"title": [[BHTBundle sharedBundle] localizedStringForKey:@"MODERN_SETTINGS_LAYOUT_TITLE"],
@@ -764,6 +771,11 @@
 - (void)showProfilesSettings {
     ProfilesSettingsViewController* vc =
         [[ProfilesSettingsViewController alloc] initWithAccount:self.account];
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
+- (void)showUnifiedSettings {
+    KemoUnifiedSettingsViewController* vc = [[KemoUnifiedSettingsViewController alloc] initWithAccount:self.account];
     [self.navigationController pushViewController:vc animated:YES];
 }
 

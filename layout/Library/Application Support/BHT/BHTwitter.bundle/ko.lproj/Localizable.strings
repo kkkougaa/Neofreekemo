@@ -638,3 +638,6 @@
 "KEMO_UNIFIED_ACCOUNT_NAME" = "통합 계정";
 "KEMO_UNIFIED_ON" = "켬";
 "KEMO_UNIFIED_OFF" = "끔";
+
+"KEMO_UNIFIED_PAGE_TITLE" = "A/B 통합 모드";
+"KEMO_UNIFIED_PAGE_SUBTITLE" = "두 계정의 타임라인·알림을 하나로 보기";

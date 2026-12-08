@@ -5,6 +5,7 @@
 //  Created by nyaathea
 //
 
+#import "Settings/Pages/KemoUnifiedSettingsViewController.h"
 #import "Settings/ModernSettingsCells.h"
 #import "Core/BHTManager.h"
 #import "Headers/TWHeaders.h"
@@ -151,6 +152,11 @@ static UIImage* NFBPrimaryAppIcon(void) {
                                            fillColor:glyphColor];
         self.iconImageView.layer.cornerRadius = appIcon ? 6 : 0;
         self.iconImageView.layer.masksToBounds = appIcon != nil;
+    } else if ([iconName isEqualToString:@"nfb_unified_icon"]) {
+        // 7.3.191: the A/B unified page, two account circles (drawn here).
+        self.iconImageView.layer.cornerRadius = 0;
+        self.iconImageView.layer.masksToBounds = NO;
+        self.iconImageView.image = NFBUnifiedSettingsIcon(ListRowGlyphSize, glyphColor);
     } else {
         self.iconImageView.layer.cornerRadius = 0;
         self.iconImageView.layer.masksToBounds = NO;

@@ -441,87 +441,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"type": @"toggle"
                     },
                     @{
-                        @"key": @"kemo_unified_exp",
-                        @"default": @NO,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"kemo_unified_a_button",
-                        @"titleKey": @"KEMO_UNIFIED_A_TITLE",
-                        @"action": @"pickUnifiedAccountA:",
-                        @"prefKeyForSubtitle": @"kemo_unified_a_name",
-                        @"subtitleDefaultKey": @"KEMO_UNIFIED_A_NONE",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"kemo_unified_b_button",
-                        @"titleKey": @"KEMO_UNIFIED_B_TITLE",
-                        @"action": @"pickUnifiedAccountB:",
-                        @"prefKeyForSubtitle": @"kemo_unified_b_name",
-                        @"subtitleDefaultKey": @"KEMO_UNIFIED_B_NONE",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"kemo_unified_b_color_button",
-                        @"titleKey": @"KEMO_UNIFIED_B_COLOR_TITLE",
-                        @"action": @"pickUnifiedBColor:",
-                        @"prefKeyForSubtitle": @"kemo_unified_b_color_name",
-                        @"subtitleDefaultKey": @"KEMO_UNIFIED_COLOR_ORANGE",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_always_ask",
-                        @"default": @NO,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_compose_account_guard",
-                        @"default": @NO,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_part_foryou",
-                        @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_part_notifications",
-                        @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_part_profile",
-                        @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_part_history",
-                        @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"key": @"kemo_unified_part_dm",
-                        @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"kemo_unified_dock_order_button",
-                        @"titleKey": @"KEMO_UNIFIED_DOCK_ORDER_TITLE",
-                        @"action": @"openUnifiedDockOrder:",
-                        @"parentKey": @"kemo_unified_exp"
-                    },
-                    @{
                         @"key": @"kemo_draft_autosave",
                         @"default": @YES,
                         @"type": @"toggle"
@@ -657,6 +576,94 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"key": @"kemo_recent_list",
                         @"titleKey": @"KEMO_RECENT_LIST_TITLE",
                         @"action": @"openRecentTweets:"
+                    }
+                ]
+            },
+            // 7.3.191 (the user: every unified setting in one category, with a picture).
+            @"kemo_unified": @{
+                @"titleKey": @"KEMO_UNIFIED_PAGE_TITLE",
+                @"subtitleKey": @"KEMO_UNIFIED_PAGE_SUBTITLE",
+                @"settings": @[
+                    @{
+                        @"key": @"kemo_unified_exp",
+                        @"default": @NO,
+                        @"type": @"toggle"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_unified_a_button",
+                        @"titleKey": @"KEMO_UNIFIED_A_TITLE",
+                        @"action": @"pickUnifiedAccountA:",
+                        @"prefKeyForSubtitle": @"kemo_unified_a_name",
+                        @"subtitleDefaultKey": @"KEMO_UNIFIED_A_NONE",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_unified_b_button",
+                        @"titleKey": @"KEMO_UNIFIED_B_TITLE",
+                        @"action": @"pickUnifiedAccountB:",
+                        @"prefKeyForSubtitle": @"kemo_unified_b_name",
+                        @"subtitleDefaultKey": @"KEMO_UNIFIED_B_NONE",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_unified_b_color_button",
+                        @"titleKey": @"KEMO_UNIFIED_B_COLOR_TITLE",
+                        @"action": @"pickUnifiedBColor:",
+                        @"prefKeyForSubtitle": @"kemo_unified_b_color_name",
+                        @"subtitleDefaultKey": @"KEMO_UNIFIED_COLOR_ORANGE",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_always_ask",
+                        @"default": @NO,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_compose_account_guard",
+                        @"default": @NO,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_foryou",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_notifications",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_profile",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_history",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"key": @"kemo_unified_part_dm",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
+                        @"type": @"compactButton",
+                        @"key": @"kemo_unified_dock_order_button",
+                        @"titleKey": @"KEMO_UNIFIED_DOCK_ORDER_TITLE",
+                        @"action": @"openUnifiedDockOrder:",
+                        @"parentKey": @"kemo_unified_exp"
                     }
                 ]
             },

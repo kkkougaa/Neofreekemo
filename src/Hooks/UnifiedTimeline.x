@@ -142,6 +142,7 @@ static CFAbsoluteTime gBAskedAt, gBAnsweredAt;
 static NSUInteger gBCompletions;
 // UnifiedHomeSign.x redraws the B status sign.
 extern void NFBUnifiedBLoadStateChanged(void);
+void NFBUnifiedBAnsweredForHold(void);  // 7.3.191
 static BOOL gMakingB;
 static NSHashTable* gForYouTimelines;   // A's For You timelines, from X's factory
 static id gBForYouTimeline;
@@ -178,6 +179,7 @@ static NSSet<NSNumber*>* gAOnlyIDs;
 static NSMutableArray<NSString*>* gUnifiedLog;
 static NSString* gLastMerge = @"(no merge yet)";
 static const void* kOriginalSectionsKey = &kOriginalSectionsKey;
+static const void* kHeldKey = &kHeldKey;  // 7.3.191: A's list waiting for B (see ShouldHold)
 static const void* kShownSectionsKey = &kShownSectionsKey;  // 7.3.185: what the list was last given (merged)
 // 7.3.151: requests made as B in this run, for the dump.
 static NSUInteger gReqRefresh;
@@ -584,6 +586,7 @@ static void WatchBStream(BOOL forYou) {
             if (!forYou) {
                 gBAnsweredAt = CFAbsoluteTimeGetCurrent();  // 7.3.185
                 NFBUnifiedBLoadStateChanged();
+            NFBUnifiedBAnsweredForHold();
             }
             if (UnifiedActive()) ReapplyMerge(!forYou, forYou);
         });
@@ -609,6 +612,7 @@ static void RefreshB(long long source, NSString* why) {
             gBAnsweredAt = CFAbsoluteTimeGetCurrent();
             gBCompletions++;
             NFBUnifiedBLoadStateChanged();
+            NFBUnifiedBAnsweredForHold();
         });
     };
     @try {
@@ -1530,7 +1534,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     // controller's own transformer. A module A has any tweet of is left out
     // whole (A's copy shows); so is anything that is not a plain conversation
     // or whose rows are not shaped like A's own module rows.
-    NSUInteger modSeen = 0, modInserted = 0, modDupes = 0, modBad = 0, modOther = 0, modRange = 0;
+    NSUInteger modSeen = 0, modInserted = 0, modDupes = 0, modBad = 0, modOther = 0, modRange = 0, modWithA = 0;
+    NSMutableSet<NSNumber*>* sharedWithA = [NSMutableSet set];  // 7.3.191: thread tweets whose A row was left off
     NSMutableDictionary<NSString*, NSNumber*>* otherClasses = [NSMutableDictionary dictionary];
     NSString* lastShape = @"-";
     id transformer = ModuleTransformer(controller);
@@ -1597,6 +1602,16 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         }
         NSMutableArray* children = [NSMutableArray array];
         BOOL duplicate = NO;
+        // 7.3.191 (the user: put B's threads in whole, by X's rules): a tweet of
+        // the thread that A shows only as a plain standalone row of its own
+        // does not split the thread any more. X shows a tweet once, and in a
+        // conversation with its context, so the whole thread goes in and A's
+        // lone row of that tweet is left off (the tweet stays A's: a tap on it
+        // reacts as A). A thread sharing a tweet A shows in a conversation of
+        // its own, or as a repost, still gives way to A's (its other tweets go
+        // in one by one, as before).
+        NSMutableArray* takeFromA = [NSMutableArray array];
+        NSMutableSet<NSNumber*>* sharedIDs = [NSMutableSet set];
         for (id row in rows) {
             id model = unwrapDataViewItem(row);
             if (!IsStatusItem(model)) continue;
@@ -1604,7 +1619,15 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             long long statusID = NumberGetter(model, @"statusID");
             long long acted = ActedID(model);
             if ([aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)])) {
-                duplicate = YES;
+                id aRow = acted > 0 ? aActedRow[@(acted)] : nil;
+                BOOL lonePlainRow = aRow && aRow != [NSNull null] && ![aRowsMoved containsObject:aRow] &&
+                                    acted == statusID && NumberGetter(aRow, @"statusID") == acted;
+                if (lonePlainRow) {
+                    [takeFromA addObject:aRow];
+                    [sharedIDs addObject:@(statusID)];
+                } else {
+                    duplicate = YES;
+                }
                 [both addObject:@(statusID)];
                 if (acted > 0) [bothActed addObject:@(acted)];
             } else if ([bTaken containsObject:@(statusID)]) {
@@ -1619,8 +1642,14 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         long long key = BlockKey(rows);
         if (key <= 0 || key <= oldestA) {  // 7.3.170: newer than A goes in at the top too
             modRange++;
-            alone(info, @"module out of range");
+            if (takeFromA.count == 0) alone(info, @"module out of range");
+            else NoteModuleWhy(@"thread sharing A's lone tweet, out of range: A's row stays");
             continue;
+        }
+        for (id aRow in takeFromA) [aRowsMoved addObject:aRow];
+        if (takeFromA.count) {
+            modWithA++;
+            [sharedWithA unionSet:sharedIDs];
         }
         [bItems addObject:rows];
         for (id child in children) [bTaken addObject:@(NumberGetter(child, @"statusID"))];
@@ -1651,7 +1680,16 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                     for (id row in (NSArray*)unit) {
                         NoteBRow(row);
                         id model = unwrapDataViewItem(row);
-                        if (IsStatusItem(model) && ClassifyB(model, NO, aBringers, record) == kProvBBoth) followedByA++;
+                        if (!IsStatusItem(model)) continue;
+                        long long rowID = NumberGetter(model, @"statusID");
+                        if ([sharedWithA containsObject:@(rowID)]) {
+                            // 7.3.191: A's own tweet, shown in B's thread: A's.
+                            RecordEntry(record, model, kProvBBoth);
+                            [record[@"both"] addObject:@(rowID)];
+                            followedByA++;
+                        } else if (ClassifyB(model, NO, aBringers, record) == kProvBBoth) {
+                            followedByA++;
+                        }
                     }
                 } else if ([movedUp containsObject:unit]) {
                     // 7.3.183: A has this tweet too (its older copy is left
@@ -1760,7 +1798,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             @"both=%lu olderThanA=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
                                             @"B modules seen=%lu inserted=%lu duplicate=%lu untransformable=%lu "
                                             @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu) | "
-                                            @"moved up over A's older copy=%lu",
+                                            @"moved up over A's older copy=%lu | threads taking A's lone tweet=%lu",
                                             (unsigned long)aItems.count, (unsigned long)blocks.count,
                                             (unsigned long)best, (unsigned long)raw, (unsigned long)wrappedCount,
                                             (unsigned long)next, (unsigned long)followedByA, (unsigned long)newer,
@@ -1769,7 +1807,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             (unsigned long)outOfOrder, (unsigned long)modSeen, (unsigned long)modInserted,
                                             (unsigned long)modDupes, (unsigned long)modBad, (unsigned long)modOther,
                                             (unsigned long)modRange, (unsigned long)modAlone, (unsigned long)modAloneSkipped,
-                                            (unsigned long)gMovedUp];
+                                            (unsigned long)gMovedUp, (unsigned long)modWithA];
     NSMutableArray* result = [sections mutableCopy];
     result[target] = merged;
     return result;
@@ -2306,6 +2344,7 @@ static NSUInteger gAnchorKept, gAnchorDeferred;
 // table's rows match the sections handed over one for one; otherwise X's own
 // restore is all there is.
 static void ReapplyController(id controller) {
+    if (objc_getAssociatedObject(controller, kHeldKey)) return;  // 7.3.191: the held list goes in instead
     NSArray* original = objc_getAssociatedObject(controller, kOriginalSectionsKey);
     SEL set = @selector(setSections:restoreScrollPosition:);
     if (!original || ![controller respondsToSelector:set]) return;
@@ -4355,6 +4394,7 @@ void NFBUnifiedRetryB(void) {
     NFBUnifiedBLoadStateChanged();
 }
 
+NSString* NFBUnifiedHoldText(void);
 NSString* NFBUnifiedHealthText(void) {
     NSMutableString* out = [NSMutableString string];
     if (!gEverActive) {
@@ -4377,6 +4417,7 @@ NSString* NFBUnifiedHealthText(void) {
     }
     [out appendFormat:@"re-merge: top row kept %lu, waited for a scroll %lu | %@\n", (unsigned long)gAnchorKept,
                       (unsigned long)gAnchorDeferred, gAnchorNote];
+    [out appendFormat:@"%@\n", NFBUnifiedHoldText()];
     [out appendFormat:@"%@\n", NFBUnifiedFeatureSwitchText()];
     return out;
 }
@@ -4993,6 +5034,7 @@ static void FollowARefresh(id timeline, long long source) {
         if (following) {
             gBAnsweredAt = CFAbsoluteTimeGetCurrent();  // 7.3.185
             NFBUnifiedBLoadStateChanged();
+            NFBUnifiedBAnsweredForHold();
         }
         // B's copies changed; what was worked out from them is stale.
         gBStreamGen++;
@@ -5132,11 +5174,102 @@ static void NoteSectionSetter(id controller, NSString* how) {
     [gSectionSetters addObject:[NSString stringWithFormat:@"%@ %@", NSStringFromClass([controller class]), how]];
 }
 
+// 7.3.191 (the user: why does B come later and push in? load them at once):
+// A's refreshed Following list is held back while B's refresh, asked at the
+// same moment, is still on its way, and shown merged once B answers (or after
+// kHoldLimit at most, then B's rows come in as before). Only new lists from
+// X are held, never our own re-merge of the list it already has.
+static const CFAbsoluteTime kHoldLimit = 3.5;
+static NSHashTable* gHeldControllers;
+static NSUInteger gHeldCount, gHeldTimedOut;
+static NSString* gHeldNote = @"-";
+static BOOL gReleasingHeld;
+
+static BOOL BRefreshPending(void) {
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    return gBAskedAt > 0 && gBAnsweredAt < gBAskedAt && now - gBAskedAt < kHoldLimit;
+}
+
+static BOOL ShouldHold(id controller, NSArray* sections) {
+    if (gReleasingHeld || !sections || !UnifiedActive() || HomeView() == 2) return NO;
+    if (!IsFollowingController(controller) || IsForYouController(controller)) return NO;
+    if (sections == objc_getAssociatedObject(controller, kOriginalSectionsKey)) return NO;  // our re-merge
+    // A list that already shows something waits; the very first one does not.
+    if (!objc_getAssociatedObject(controller, kShownSectionsKey)) return NO;
+    return BRefreshPending();
+}
+
+static void ReleaseHeld(NSString* why) {
+    if (!gHeldControllers.count) return;
+    NSArray* controllers = [gHeldControllers allObjects];
+    [gHeldControllers removeAllObjects];
+    for (id controller in controllers) {
+        NSArray* held = objc_getAssociatedObject(controller, kHeldKey);
+        objc_setAssociatedObject(controller, kHeldKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (held.count < 2) continue;
+        gReleasingHeld = YES;
+        @try {
+            if ([held[0] isEqual:@"set"]) {
+                ((void (*)(id, SEL, id, BOOL))objc_msgSend)(controller, @selector(setSections:restoreScrollPosition:), held[1],
+                                                           [held[2] boolValue]);
+            } else {
+                SEL update = NSSelectorFromString(@"updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:");
+                id identifiers = held[2] == [NSNull null] ? nil : held[2];
+                id completion = held.count > 4 && held[4] != [NSNull null] ? held[4] : nil;
+                ((void (*)(id, SEL, id, id, long long, id))objc_msgSend)(controller, update, held[1], identifiers,
+                                                                        [held[3] longLongValue], completion);
+            }
+        } @catch (NSException* exception) {
+            UnifiedLog([NSString stringWithFormat:@"held list threw %@", exception.name]);
+        }
+        gReleasingHeld = NO;
+    }
+    NSDateFormatter* formatter = [NSDateFormatter new];
+    formatter.dateFormat = @"HH:mm:ss";
+    gHeldNote = [NSString stringWithFormat:@"%@ released (%@)", [formatter stringFromDate:[NSDate date]], why];
+}
+
+static void Hold(id controller, NSArray* held) {
+    if (!gHeldControllers) gHeldControllers = [NSHashTable weakObjectsHashTable];
+    NSArray* before = objc_getAssociatedObject(controller, kHeldKey);
+    // A held update carries X's completion: it is never dropped. A second list
+    // while one waits lets the first go in now (its completion runs as X's).
+    if (before && [before[0] isEqual:@"update"]) ReleaseHeld(@"a second list came");
+    BOOL first = objc_getAssociatedObject(controller, kHeldKey) == nil;
+    objc_setAssociatedObject(controller, kHeldKey, held, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [gHeldControllers addObject:controller];
+    gHeldCount++;
+    if (!first) return;
+    CFAbsoluteTime left = kHoldLimit - (CFAbsoluteTimeGetCurrent() - gBAskedAt);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0.2, left) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!gHeldControllers.count) return;
+        gHeldTimedOut++;
+        ReleaseHeld(@"B took too long");
+    });
+}
+
+// B answered: its stream is applied a moment after the completion.
+void NFBUnifiedBAnsweredForHold(void) {
+    if (!gHeldControllers.count) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ReleaseHeld(@"B answered");
+    });
+}
+
+NSString* NFBUnifiedHoldText(void) {
+    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@", (unsigned long)gHeldCount,
+                                      (unsigned long)gHeldTimedOut, gHeldNote];
+}
+
 %hook TFNItemsDataViewController
 
 
 - (void)setSections:(NSArray*)sections restoreScrollPosition:(BOOL)restoreScrollPosition {
     NoteSectionSetter(self, @"setSections");
+    if (ShouldHold(self, sections)) {
+        Hold(self, @[ @"set", sections, @(restoreScrollPosition) ]);
+        return;
+    }
     NSArray* shown = SectionsForController(self, sections);
     objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     %orig(shown, restoreScrollPosition);
@@ -5147,6 +5280,10 @@ static void NoteSectionSetter(id controller, NSString* how) {
               withRowAnimation:(long long)animation
                     completion:(id)completion {
     NoteSectionSetter(self, @"updateSections");
+    if (ShouldHold(self, sections)) {
+        Hold(self, @[ @"update", sections, identifiers ?: [NSNull null], @(animation), completion ? [completion copy] : [NSNull null] ]);
+        return;
+    }
     NSArray* shown = SectionsForController(self, sections);
     objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     %orig(shown, identifiers, animation, completion);

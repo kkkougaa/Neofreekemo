@@ -636,3 +636,6 @@
 "KEMO_UNIFIED_ACCOUNT_NAME" = "Unified account";
 "KEMO_UNIFIED_ON" = "On";
 "KEMO_UNIFIED_OFF" = "Off";
+
+"KEMO_UNIFIED_PAGE_TITLE" = "A/B unified mode";
+"KEMO_UNIFIED_PAGE_SUBTITLE" = "Two accounts' timelines and notifications as one";

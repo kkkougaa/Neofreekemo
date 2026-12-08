@@ -55,6 +55,7 @@
 
 extern void NFBShowNotice(NSString* text);
 extern UIColor* NFBUnifiedBColor(void);
+extern UIFont* NFBXFont(CGFloat size, UIFontWeight weight);
 extern void NFBUnifiedGuardNote(NSSet<NSNumber*>* ids, id bAccount);
 extern NSInteger NFBTabNotificationCount(UIWindow* window);  // HeaderBubble.x: the tab bar's notifications number, -1 unknown
 
@@ -1464,7 +1465,9 @@ static BOOL UNInstallAvatarSwitch(UIViewController* parent) {
     return YES;
 }
 
+static void UNRefreshNotifTitle(void);
 static void UNRefreshFilter(void) {
+    UNRefreshNotifTitle();
     UIView* view = gFilterView;
     if ([view isKindOfClass:[NFBNotifFilterView class]]) [(NFBNotifFilterView*)view refresh];
     UNApplyAvatarState();
@@ -1737,6 +1740,107 @@ void NFBUnifiedNotificationsAvatarLaidOut(UIView* container) {
     UNTendAvatarContainer(container);
 }
 
+// 7.3.191 (the user: the top of the notifications tab has no title, it looks
+// empty): while the A/B pair sits at the avatar button, the bar's title place
+// says "알림" with the @name of the account whose list is shown below it (B's
+// in B's colour). What X had there is kept and put back.
+static const NSInteger kNotifTitleTag = kFilterTag + 7;
+static const void* kUNSavedTitleForNameKey = &kUNSavedTitleForNameKey;
+static __weak UIViewController* gTitleParent;
+static NSString* gTitleNote = @"not installed";
+
+@interface NFBNotifTitleView : UIView
+@property (nonatomic, strong) UILabel* titleLabel;
+@property (nonatomic, strong) UILabel* nameLabel;
+- (void)refresh;
+@end
+
+@implementation NFBNotifTitleView
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:CGRectMake(0, 0, 180, 36)])) {
+        self.tag = kNotifTitleTag;
+        self.userInteractionEnabled = NO;
+        _titleLabel = [UILabel new];
+        _titleLabel.text = @"알림";
+        _titleLabel.font = NFBXFont(17, UIFontWeightBold);
+        _titleLabel.textColor = [UIColor labelColor];
+        _titleLabel.textAlignment = NSTextAlignmentCenter;
+        [self addSubview:_titleLabel];
+        _nameLabel = [UILabel new];
+        _nameLabel.font = NFBXFont(12, UIFontWeightMedium);
+        _nameLabel.textAlignment = NSTextAlignmentCenter;
+        _nameLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        [self addSubview:_nameLabel];
+        self.isAccessibilityElement = YES;
+        self.accessibilityTraits = UIAccessibilityTraitHeader;
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = CGRectGetWidth(self.bounds);
+    BOOL two = self.nameLabel.text.length > 0;
+    self.titleLabel.frame = CGRectMake(0, two ? 0 : 7, width, 21);
+    self.nameLabel.frame = CGRectMake(0, 20, width, 15);
+    self.nameLabel.hidden = !two;
+}
+- (CGSize)intrinsicContentSize {
+    return CGSizeMake(180, 36);
+}
+- (void)refresh {
+    BOOL showingB = UNFilterIsB();
+    id account = showingB ? UNBAccount() : UNCurrentAccount();
+    NSString* handle = UNHandle(account);
+    if (handle.length && ![handle hasPrefix:@"@"]) handle = [@"@" stringByAppendingString:handle];
+    self.nameLabel.text = handle ?: @"";
+    self.nameLabel.textColor = showingB ? NFBUnifiedBColor() : [UIColor secondaryLabelColor];
+    self.accessibilityLabel = [NSString stringWithFormat:@"알림 %@", handle ?: @""];
+    [self setNeedsLayout];
+}
+@end
+
+static void UNRemoveNotifTitle(void) {
+    UIViewController* parent = gTitleParent;
+    gTitleParent = nil;
+    if (!parent) return;
+    UINavigationItem* item = parent.navigationItem;
+    id saved = objc_getAssociatedObject(parent, kUNSavedTitleForNameKey);
+    if (item.titleView && item.titleView.tag == kNotifTitleTag) {
+        item.titleView = [saved isKindOfClass:[UIView class]] ? (UIView*)saved : nil;
+    }
+    objc_setAssociatedObject(parent, kUNSavedTitleForNameKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    gTitleNote = @"removed";
+}
+
+static void UNRefreshNotifTitle(void) {
+    UIViewController* parent = gTitleParent;
+    UIView* view = parent.navigationItem.titleView;
+    if ([view isKindOfClass:[NFBNotifTitleView class]]) [(NFBNotifTitleView*)view refresh];
+}
+
+static void UNInstallNotifTitle(UIViewController* parent) {
+    if (!parent) return;
+    UINavigationItem* item = parent.navigationItem;
+    if (item.titleView && item.titleView.tag == kNotifTitleTag) {
+        gTitleParent = parent;
+        UNRefreshNotifTitle();
+        return;
+    }
+    if (item.titleView && item.titleView.tag == kFilterTag) return;  // the switch is there
+    if (gTitleParent && gTitleParent != parent) UNRemoveNotifTitle();
+    objc_setAssociatedObject(parent, kUNSavedTitleForNameKey, item.titleView ?: [NSNull null], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NFBNotifTitleView* title = [[NFBNotifTitleView alloc] initWithFrame:CGRectZero];
+    item.titleView = title;
+    gTitleParent = parent;
+    [title refresh];
+    gTitleNote = @"title view set";
+    __weak NFBNotifTitleView* weakTitle = title;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        NFBNotifTitleView* shown = weakTitle;
+        gTitleNote = shown.window ? @"title view shown" : @"title view set, not in a window after 1s";
+    });
+}
+
 // Where the switch goes: at the notifications tab's avatar button; if that
 // button cannot be told (or our item is not in a window after 1s), the title
 // place; if the bar shows no title view either, the top of the list.
@@ -1758,6 +1862,7 @@ static void UNInstallSwitch(UIViewController* parent) {
         return;
     }
     if (gFilterView || gFilterParent) UNRemoveFilter(parent);
+    UNInstallNotifTitle(parent);  // 7.3.191
     if (![gFilterPlace hasPrefix:@"avatar bar"]) UNLog(@"switch placed at the avatar button (second bar item)");
     gFilterPlace = @"avatar bar (second bar item)";
     UNUpdateBadgesSoon();
@@ -1776,6 +1881,7 @@ static void UNInstallSwitch(UIViewController* parent) {
 
 // Everything of the switch off every bar, X's own back as it was.
 static void UNRemoveSwitch(UIViewController* parent) {
+    UNRemoveNotifTitle();
     UNRemoveAvatarSwitch();
     UNRemoveFilter(parent);
 }
@@ -2027,6 +2133,7 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
                       (unsigned long)gBNotifStatusIDs.count, (unsigned long)gOpenedAsB, gReactionsWired,
                       (unsigned long)gReactionsBlocked];
     [out appendFormat:@"B layout: %@\n", UNLiveGeometry()];
+    [out appendFormat:@"title: %@\n", gTitleNote];
     [out appendFormat:@"-- B (on screen) --\n%@\n", UNSectionsText(gBLiveSections, gBLiveListClass, gBLiveUpdates, @"(not shown)")];
     [out appendFormat:@"-- B (off screen) --\n%@\n-- A (on screen) --\n%@\n",
                       UNSectionsText(gBNotifSections, gBNotifListClass, gBNotifArrivals, @"(not read yet)"),

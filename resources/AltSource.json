@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.184",
+      "subtitle": "NeoFreeBird version 7.3.185",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.184",
-          "buildVersion": "184",
-          "date": "2026-12-07T00:36:38Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.184/NeoFreeBird-Twitter-sideloaded_7.3.184_12.48.ipa",
-          "size": 273463093,
+          "version": "7.3.185",
+          "buildVersion": "185",
+          "date": "2026-12-08T03:05:09Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.185/NeoFreeBird-Twitter-sideloaded_7.3.185_12.48.ipa",
+          "size": 273487795,
           "minOSVersion": "15.0",
-          "localizedDescription": "키워드 강조가 관련없는 트윗에 붙던 걸 고쳤어요: 재사용된 행의 예전 글자 대신, 그 행이 지금 보여 주는 트윗 본문으로 키워드를 찾아요."
+          "localizedDescription": "통합 타임라인 다듬기: 놓친 B 트윗 자가 점검, 기능별 끄기 스위치, 다시 합칠 때 목록이 덜 튀게, 홈 팔로잉 탭 옆 모드 표시(A+B / B만), B 트윗에 계정 사진 칩, B 불러오기 실패 표시. 반응 알림은 작고 조용한 알약으로 바꿨어요. 대화 연결선이 프로필 사진 위로 지나가지 않게 했어요. 앱이 남긴 오래된 임시 파일을 실행할 때 정리하고, 흔들기 덤프에 저장 공간 내역이 나와요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.184",
-      "versionDate": "2026-12-07T00:36:38Z",
-      "versionDescription": "키워드 강조가 관련없는 트윗에 붙던 걸 고쳤어요: 재사용된 행의 예전 글자 대신, 그 행이 지금 보여 주는 트윗 본문으로 키워드를 찾아요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.184/NeoFreeBird-Twitter-sideloaded_7.3.184_12.48.ipa",
-      "size": 273463093
+      "version": "7.3.185",
+      "versionDate": "2026-12-08T03:05:09Z",
+      "versionDescription": "통합 타임라인 다듬기: 놓친 B 트윗 자가 점검, 기능별 끄기 스위치, 다시 합칠 때 목록이 덜 튀게, 홈 팔로잉 탭 옆 모드 표시(A+B / B만), B 트윗에 계정 사진 칩, B 불러오기 실패 표시. 반응 알림은 작고 조용한 알약으로 바꿨어요. 대화 연결선이 프로필 사진 위로 지나가지 않게 했어요. 앱이 남긴 오래된 임시 파일을 실행할 때 정리하고, 흔들기 덤프에 저장 공간 내역이 나와요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.185/NeoFreeBird-Twitter-sideloaded_7.3.185_12.48.ipa",
+      "size": 273487795
     }
   ]
 }

@@ -4075,8 +4075,8 @@ static const void* kDecoratedKey = &kDecoratedKey;  // a view this file has put 
 
 static const NSInteger kChipTag = 0x4E464348;  // "NFCH"
 
-// 7.3.185: the account chip. A capsule in B's colour (a faint fill, a thin
-// edge) with B's picture and B's @name, at the end of the name line after the
+// 7.3.185: the account chip. A capsule in the app's theme colour (7.3.186:
+// solid, the name in white) with B's picture and B's @name, at the end of the name line after the
 // time, clear of the menu and follow buttons on the right. Where the line has
 // no room for the name, the chip is the picture alone; where it has no room
 // even for that, X's @username gives up the width. It never moves the name.
@@ -4103,6 +4103,8 @@ static const NSInteger kChipTag = 0x4E464348;  // "NFCH"
 }
 @end
 
+// HookHelpers.m: the app's theme colour (the tweak's pick, else X's).
+UIColor* CurrentAccentColor(void);
 static const CGFloat kChipHeight = 16;
 static const CGFloat kChipPicture = 12;
 
@@ -4169,15 +4171,19 @@ static void PlaceAccountChip(UIView* authorView, id account) {
         chip.hidden = YES;
         return;
     }
-    chip.backgroundColor = [color colorWithAlphaComponent:0.14];
-    chip.layer.borderColor = [color colorWithAlphaComponent:0.55].CGColor;
-    chip.layer.borderWidth = 0.75;
+    // The user (2026-12-08): the chip filled with the app's theme colour, the
+    // account name in white.
+    UIColor* theme = CurrentAccentColor() ?: [UIColor systemBlueColor];
+    chip.backgroundColor = theme;
+    chip.layer.borderWidth = 0;
     chip.layer.cornerRadius = kChipHeight / 2;
     chip.picture.image = AccountAvatar(account, @"B", color);
     chip.picture.layer.cornerRadius = kChipPicture / 2;
+    chip.picture.layer.borderWidth = 0.75;
+    chip.picture.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.9].CGColor;
     chip.label.hidden = !withText;
     chip.label.font = font;
-    chip.label.textColor = color;
+    chip.label.textColor = [UIColor whiteColor];
     chip.label.text = handle;
     chip.accessibilityLabel = [NSString stringWithFormat:@"B %@", handle];
     CGFloat lineMid = CGRectGetMidY(name.frame);

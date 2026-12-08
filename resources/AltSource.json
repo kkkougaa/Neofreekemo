@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "A modified Twitter app, with branding reverts, BHTwitter and other QoL modifications.",
+  "subtitle": "NeoFreeBird version 7.3.192",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.191",
-          "buildVersion": "191",
-          "date": "2026-12-08T06:49:25Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.191/NeoFreeBird-Twitter-sideloaded_7.3.191_12.48.ipa",
-          "size": 273503719,
+          "version": "7.3.192",
+          "buildVersion": "192",
+          "date": "2026-12-08T06:59:31Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.192/NeoFreeBird-Twitter-sideloaded_7.3.192_12.48.ipa",
+          "size": 273507520,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드: 새로고침하면 B를 잠깐 기다렸다가 A와 한 번에 보여줘요. B의 대화(스레드)를 쪼개지 않고 통째로 넣어요. 추천 탭에 B가 다시 섞여요. 알림 탭 위에 '알림'과 지금 보는 계정 아이디가 나와요. 통합 모드 설정이 미리보기 그림과 함께 한 카테고리로 모였어요."
+          "localizedDescription": "7.3.192: 저장공간 덤프에 큰 폴더 속 큰 파일과 날짜 표시, 폴더 경로 표시 수정, 대화 선 투명도 표시"
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.191",
-      "versionDate": "2026-12-08T06:49:25Z",
-      "versionDescription": "통합 모드: 새로고침하면 B를 잠깐 기다렸다가 A와 한 번에 보여줘요. B의 대화(스레드)를 쪼개지 않고 통째로 넣어요. 추천 탭에 B가 다시 섞여요. 알림 탭 위에 '알림'과 지금 보는 계정 아이디가 나와요. 통합 모드 설정이 미리보기 그림과 함께 한 카테고리로 모였어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.191/NeoFreeBird-Twitter-sideloaded_7.3.191_12.48.ipa",
-      "size": 273503719
+      "version": "7.3.192",
+      "versionDate": "2026-12-08T06:59:31Z",
+      "versionDescription": "7.3.192: 저장공간 덤프에 큰 폴더 속 큰 파일과 날짜 표시, 폴더 경로 표시 수정, 대화 선 투명도 표시",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.192/NeoFreeBird-Twitter-sideloaded_7.3.192_12.48.ipa",
+      "size": 273507520
     }
   ]
 }

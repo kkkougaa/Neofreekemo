@@ -4203,6 +4203,46 @@ static void PlaceAccountChip(UIView* authorView, id account) {
 
 
 
+static const NSInteger kAvatarRingTag = 0x4E46524E;  // "NFRN"
+
+// 7.3.189 (the user, after ideas from other apps: a ring like Instagram's
+// close friends): B's rows get a 2 pt ring in B's colour round the profile
+// picture, outside it with a 1 pt gap. Called by ConnectorTidy.x after the
+// tweet is laid out (the picture's place is final then); the conversation
+// lines are cut at the ring, not at the picture.
+UIView* NFBUnifiedPlaceAvatarRing(UIView* statusView, UIView* avatar) {
+    UIView* ring = [statusView viewWithTag:kAvatarRingTag];
+    BOOL bOnly = NO;
+    if (avatar && avatar.superview && UnifiedActive()) {
+        id viewModel = Getter(statusView, @"viewModel");
+        long long statusID = viewModel ? ViewModelStatusID(viewModel) : 0;
+        bOnly = statusID > 0 && ProvOf(viewModel) == kProvBOnly;
+    }
+    if (!bOnly) {
+        ring.hidden = YES;
+        return nil;
+    }
+    const CGFloat gap = 1, width = 2;
+    if (!ring || ring.superview != avatar.superview) {
+        [ring removeFromSuperview];
+        ring = [UIView new];
+        ring.tag = kAvatarRingTag;
+        ring.userInteractionEnabled = NO;
+        ring.isAccessibilityElement = NO;
+        ring.backgroundColor = UIColor.clearColor;
+        [avatar.superview addSubview:ring];
+    }
+    CGRect face = avatar.frame;
+    CGRect frame = CGRectInset(face, -(gap + width), -(gap + width));
+    ring.frame = frame;
+    ring.layer.cornerRadius = CGRectGetWidth(frame) / 2;
+    ring.layer.borderWidth = width;
+    ring.layer.borderColor = BColor().CGColor;
+    ring.hidden = NO;
+    [avatar.superview insertSubview:ring aboveSubview:avatar];
+    return ring;
+}
+
 static const NSInteger kRowStripTag = 0x4E465253;  // "NFRS"
 
 // 7.3.187: a strip (6 pt since 7.3.188) in B's colour down the right edge of B's row, on the

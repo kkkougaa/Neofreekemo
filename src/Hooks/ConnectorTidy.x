@@ -15,6 +15,8 @@
 #import <objc/runtime.h>
 #import <UIKit/UIKit.h>
 
+UIView* NFBUnifiedPlaceAvatarRing(UIView* statusView, UIView* avatar);
+
 static NSUInteger gTidyTrimmed;
 static NSUInteger gTidyRaised;
 static NSMutableArray<NSString*>* gTidySamples;
@@ -76,8 +78,11 @@ static void TidyConnectors(UIView* statusView) {
     if (!avatarClass) avatarClass = objc_getClass("T1TappableStatusFleetLineItemView");
     if (!avatarClass || !statusView.window) return;
     UIView* avatar = FindAvatar(statusView, avatarClass, 0);
+    // 7.3.189: B's ring round the picture (UnifiedTimeline.x); lines stop at it.
+    UIView* ring = NFBUnifiedPlaceAvatarRing(statusView, avatar);
     if (!avatar) return;
-    CGRect face = [avatar.superview convertRect:avatar.frame toView:nil];
+    UIView* faceView = ring ?: avatar;
+    CGRect face = [faceView.superview convertRect:faceView.frame toView:nil];
     if (CGRectIsEmpty(face)) return;
 
     // The tweet's own lines (T1StandardStatusConversationConnectorsView and

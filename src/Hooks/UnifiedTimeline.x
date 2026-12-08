@@ -4016,8 +4016,8 @@ static void ColorRepostLine(UIView* statusView, UIColor* color) {
 }
 
 // 7.3.151: bOnly comes from the row's own object (ProvOf), not from its ID.
-// 7.3.186: `nameOnly` keeps B's colour on the name alone (no repost-line
-// colour, no corner): the chip says whose row it is, the name colour keeps it
+// 7.3.186: `nameOnly` keeps B's colour on the name (and, 7.3.187, the
+// folded corner) but not on the repost line: the chip says whose row it is, the name colour keeps it
 // easy to tell apart (the user: "구분이 잘 안 돼서").
 static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusID, BOOL bOnly, BOOL nameOnly) {
     BOOL nameB = bOnly && [gBNameIDs containsObject:@(statusID)];
@@ -4043,7 +4043,7 @@ static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusI
     }
     if (!statusView) return;
     UIView* corner = [statusView viewWithTag:kCornerTag];
-    if (!bOnly || nameOnly) {
+    if (!bOnly) {
         corner.hidden = YES;
         return;
     }
@@ -4217,7 +4217,8 @@ static void UpdateAccountBadge(UIView* authorView) {
     // name colour, the folded corner and the picture before the name): X's
     // name colour, repost line and corner are always given back, the old
     // picture before the name is gone, and one chip of B's at the end of the
-    // name line says whose row it is. 7.3.186: the name keeps B's colour.
+    // name line says whose row it is. 7.3.186: the name keeps B's colour;
+    // 7.3.187: the folded corner is back too (the user).
     ApplyBMark(authorView, statusView, statusID, bOnly, YES);
     [authorView viewWithTag:kBadgeTag].hidden = YES;
     objc_setAssociatedObject(authorView, kDecoratedKey, bOnly ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

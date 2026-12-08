@@ -441,9 +441,10 @@ static void DumpPainted(UIView* view, UIView* cell, int depth, NSMutableString* 
     [[view.backgroundColor resolvedColorWithTraitCollection:view.traitCollection] getRed:&r green:&g blue:&b alpha:&a];
     if (view != cell && (a > 0.3 || view.layer.cornerRadius > 0) && !view.hidden) {
         CGRect frame = [view convertRect:view.bounds toView:cell];
-        [out appendFormat:@"     %*s%@ %@ bg=%@ r=%.0f%@%c", depth, "", NSStringFromClass(view.class),
+        [out appendFormat:@"     %*s%@ %@ bg=%@ r=%.0f%@%@%c", depth, "", NSStringFromClass(view.class),
                           NSStringFromCGRect(frame), ColorText(view.backgroundColor, view.traitCollection),
-                          view.layer.cornerRadius, view.clipsToBounds ? @" clip" : @"", 10];
+                          view.layer.cornerRadius, view.clipsToBounds ? @" clip" : @"",
+                          view.alpha < 0.99 ? [NSString stringWithFormat:@" a=%.2f", view.alpha] : @"", 10];
         (*lines)++;
     }
     for (UIView* sub in view.subviews) {

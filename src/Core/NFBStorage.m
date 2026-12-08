@@ -106,6 +106,52 @@ void NFBStorageCleanUp(void) {
                    });
 }
 
+// A path inside the container, without the container's own part ("/private"
+// comes in front of it when the system resolves the link).
+static NSString* Relative(NSURL* url, NSURL* home) {
+    NSString* path = url.URLByStandardizingPath.path;
+    if ([path hasPrefix:@"/private/"]) path = [path substringFromIndex:8];
+    NSString* base = home.URLByStandardizingPath.path;
+    if ([base hasPrefix:@"/private/"]) base = [base substringFromIndex:8];
+    base = [base stringByAppendingString:@"/"];
+    return [path hasPrefix:base] ? [path substringFromIndex:base.length] : path.lastPathComponent;
+}
+
+// The biggest files under `folder`: size, days since last change, and path.
+static NSString* BiggestFiles(NSURL* folder, NSURL* home, NSUInteger count) {
+    NSArray* keys = @[ NSURLTotalFileAllocatedSizeKey, NSURLFileAllocatedSizeKey, NSURLIsRegularFileKey,
+                       NSURLContentModificationDateKey ];
+    NSMutableArray<NSDictionary*>* found = [NSMutableArray array];
+    NSNumber* isDirectory = nil;
+    [folder getResourceValue:&isDirectory forKey:NSURLIsDirectoryKey error:nil];
+    id<NSFastEnumeration> items = isDirectory.boolValue
+                         ? (id)[[NSFileManager defaultManager] enumeratorAtURL:folder
+                                                    includingPropertiesForKeys:keys
+                                                                       options:0
+                                                                  errorHandler:nil]
+                         : @[ folder ];
+    NSUInteger seen = 0;
+    for (NSURL* item in items) {
+        if (++seen > 50000) break;
+        NSDictionary* values = [item resourceValuesForKeys:keys error:nil];
+        if (![values[NSURLIsRegularFileKey] boolValue]) continue;
+        NSNumber* size = values[NSURLTotalFileAllocatedSizeKey] ?: values[NSURLFileAllocatedSizeKey];
+        [found addObject:@{@"url" : item, @"size" : size ?: @0, @"date" : values[NSURLContentModificationDateKey] ?: [NSDate date]}];
+    }
+    [found sortUsingComparator:^NSComparisonResult(NSDictionary* a, NSDictionary* b) {
+        return [b[@"size"] compare:a[@"size"]];
+    }];
+    NSMutableString* out = [NSMutableString string];
+    NSUInteger shown = 0;
+    for (NSDictionary* file in found) {
+        if (++shown > count) break;
+        double days = -[file[@"date"] timeIntervalSinceNow] / 86400.0;
+        [out appendFormat:@"   %@  %.0fd  %@\n", Megabytes([file[@"size"] unsignedLongLongValue]), days,
+                          Relative(file[@"url"], home)];
+    }
+    return out.length ? out : @"   (no files)\n";
+}
+
 NSString* NFBStorageText(void) {
     NSMutableString* out = [NSMutableString string];
     [out appendFormat:@"last clean-up: %@\n", gLastCleanUp];
@@ -129,9 +175,7 @@ NSString* NFBStorageText(void) {
         NSUInteger files = 0;
         unsigned long long size = SizeOf(place, &files);
         total += size;
-        NSString* name = [place.path stringByReplacingOccurrencesOfString:[home.path stringByAppendingString:@"/"]
-                                                               withString:@""];
-        [rows addObject:@{@"name" : name, @"size" : @(size), @"files" : @(files)}];
+        [rows addObject:@{@"name" : Relative(place, home), @"size" : @(size), @"files" : @(files), @"url" : place}];
     }
     [rows sortUsingComparator:^NSComparisonResult(NSDictionary* a, NSDictionary* b) {
         return [b[@"size"] compare:a[@"size"]];
@@ -141,6 +185,13 @@ NSString* NFBStorageText(void) {
     for (NSDictionary* row in rows) {
         if (++shown > 25) break;
         [out appendFormat:@"%@  %@ (%@ files)\n", Megabytes([row[@"size"] unsignedLongLongValue]), row[@"name"], row[@"files"]];
+    }
+    // 7.3.192: what is inside the biggest folders (X's own ones are most of
+    // "Other"), with each file's age, to tell a cache from what is kept.
+    shown = 0;
+    for (NSDictionary* row in rows) {
+        if (++shown > 5) break;
+        [out appendFormat:@"-- in %@:\n%@", row[@"name"], BiggestFiles(row[@"url"], home, 8)];
     }
     return out;
 }

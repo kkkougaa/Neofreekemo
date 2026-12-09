@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.199",
+  "subtitle": "NeoFreeBird version 7.3.200",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.199",
+      "subtitle": "NeoFreeBird version 7.3.200",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.199",
-          "buildVersion": "199",
-          "date": "2026-12-09T06:58:51Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.199/NeoFreeBird-Twitter-sideloaded_7.3.199_12.48.ipa",
-          "size": 273532375,
+          "version": "7.3.200",
+          "buildVersion": "200",
+          "date": "2026-12-09T07:57:29Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.200/NeoFreeBird-Twitter-sideloaded_7.3.200_12.48.ipa",
+          "size": 273542457,
           "minOSVersion": "15.0",
-          "localizedDescription": "보너스 기능 \"반반 보기\": 켜면 알림 탭이 좌우로 나뉘어 왼쪽엔 A, 오른쪽엔 B 알림이 같이 보여요. A/B 통합 모드 설정에서 켤 수 있어요."
+          "localizedDescription": "반반 보기가 홈 팔로잉에도 생겼어요. 켜면 왼쪽엔 A 팔로잉, 오른쪽엔 B 팔로잉이 같이 보여요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.199",
-      "versionDate": "2026-12-09T06:58:51Z",
-      "versionDescription": "보너스 기능 \"반반 보기\": 켜면 알림 탭이 좌우로 나뉘어 왼쪽엔 A, 오른쪽엔 B 알림이 같이 보여요. A/B 통합 모드 설정에서 켤 수 있어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.199/NeoFreeBird-Twitter-sideloaded_7.3.199_12.48.ipa",
-      "size": 273532375
+      "version": "7.3.200",
+      "versionDate": "2026-12-09T07:57:29Z",
+      "versionDescription": "반반 보기가 홈 팔로잉에도 생겼어요. 켜면 왼쪽엔 A 팔로잉, 오른쪽엔 B 팔로잉이 같이 보여요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.200/NeoFreeBird-Twitter-sideloaded_7.3.200_12.48.ipa",
+      "size": 273542457
     }
   ]
 }

@@ -34,7 +34,7 @@
           "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
           "size": 273541725,
           "minOSVersion": "15.0",
-          "localizedDescription": "홈 팔로잉 반반 보기에서 칸이 비어 있던 문제를 고쳤어요."
+          "localizedDescription": "홈 팔로잉 반반 보기가 안 뜨던 문제를 손봤어요(확인 중)."
         }
       ],
       "appPermissions": {
@@ -70,7 +70,7 @@
       },
       "version": "7.3.201",
       "versionDate": "2026-12-09T08:15:11Z",
-      "versionDescription": "홈 팔로잉 반반 보기에서 칸이 비어 있던 문제를 고쳤어요.",
+      "versionDescription": "홈 팔로잉 반반 보기가 안 뜨던 문제를 손봤어요(확인 중).",
       "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
       "size": 273541725
     }

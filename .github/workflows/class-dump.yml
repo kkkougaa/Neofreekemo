@@ -1,0 +1,54 @@
+name: X Class Dump
+
+# Reads X's Objective-C classes from a decrypted IPA (docs/objc_class_dump.py)
+# and prints the lines matching a pattern, so hooks are written from X's real
+# names (CLAUDE.md: never guessed).
+on:
+  workflow_dispatch:
+    inputs:
+      decrypted_ipa_url:
+        description: "Direct URL of a decrypted X IPA"
+        required: true
+      pattern:
+        description: "grep -E pattern (class names, methods)"
+        required: true
+      context:
+        description: "Print whole classes whose name matches this grep -E pattern (empty: none)"
+        default: ""
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unzip
+        env:
+          IPA_URL: ${{ inputs.decrypted_ipa_url }}
+        run: |
+          curl -sSL -o x.ipa "$IPA_URL"
+          unzip -q x.ipa -d x
+      - name: Dump
+        run: |
+          mkdir out
+          for fw in x/Payload/*.app/Frameworks/*.framework; do
+            name=$(basename "$fw" .framework)
+            [ -f "$fw/$name" ] || continue
+            python3 docs/objc_class_dump.py "$fw/$name" "out/$name.txt" || true
+          done
+          app=$(ls -d x/Payload/*.app); bin="$app/$(basename "$app" .app)"
+          [ -f "$bin" ] && python3 docs/objc_class_dump.py "$bin" out/app.txt || true
+          ls -la out
+      - name: Matches
+        env:
+          PATTERN: ${{ inputs.pattern }}
+          CONTEXT: ${{ inputs.context }}
+        run: |
+          for f in out/*.txt; do
+            echo "=== $f"
+            awk -v p="$PATTERN" '/^@class /{cls=$0} $0 ~ p {if (cls!=last) {print cls; last=cls}; if ($0!=cls) print}' "$f" | head -400
+          done
+          if [ -n "$CONTEXT" ]; then
+            for f in out/*.txt; do
+              awk -v p="$CONTEXT" '/^@class /{show = ($2 ~ p)} show' "$f" | head -600
+            done
+          fi

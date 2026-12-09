@@ -618,7 +618,7 @@
 "KEMO_UNIFIED_PART_DM_TITLE" = "Ask which account for messages";
 "KEMO_UNIFIED_PART_DM_DETAIL" = "Asks which account to message from on a profile. Off: messages from the account in use (A).";
 "KEMO_UNIFIED_SPLIT_TITLE" = "Side by side (bonus)";
-"KEMO_UNIFIED_SPLIT_DETAIL" = "Splits the notifications tab into halves: A on the left, B on the right, in smaller text. What you do in a half goes out as that half's account.";
+"KEMO_UNIFIED_SPLIT_DETAIL" = "Splits the notifications tab and the home Following tab into halves: A on the left, B on the right, in smaller text. What you do in a half goes out as that half's account.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "Always ask which account";
 "KEMO_UNIFIED_ALWAYS_ASK_DETAIL" = "Also asks on posts only A sees when you like, repost, reply or bookmark. Posts only B sees always go as B.";
 "KEMO_PRIVACY_MASK_TITLE" = "Hide personal info";

@@ -674,6 +674,33 @@ static void RefreshBForYou(long long source) {
     }
 }
 
+// 7.3.200: 반반 보기 on the home Following tab (the user, after the
+// notifications halves: "타임라인도 똑같이"). The two halves are Following
+// lists of X's own (THFHomeTimelineItemsViewController) made by us, one for A
+// and one for B; they are never merged into, and only B's half is B's.
+static const void* kSplitPaneKey = &kSplitPaneKey;
+static UIView* gHomeSplitHost;
+static __weak UIView* gHomeAPane;
+static __weak UIView* gHomeBPane;
+static NSInteger gHomeSplitSide;  // the half touched last: 0 none, 1 A, 2 B
+static CFAbsoluteTime gHomeSplitAt;
+static NSString* gHomeSplitNote = @"off";
+
+static BOOL IsSplitPane(id controller) {
+    return controller && objc_getAssociatedObject(controller, kSplitPaneKey) != nil;
+}
+
+// A view in A's half: what is done there is A's, through X's own path.
+static BOOL HomeSplitInA(UIView* view) {
+    UIView* pane = gHomeAPane;
+    return gHomeSplitHost && pane && view && [view isDescendantOfView:pane];
+}
+
+// The last touch was in A's half: nothing it opens is taken for B's.
+static BOOL HomeSplitTouchedA(void) {
+    return gHomeSplitHost && gHomeSplitSide == 1 && CFAbsoluteTimeGetCurrent() - gHomeSplitAt < 60;
+}
+
 static id ControllerTimeline(id controller) {
     if (![NSStringFromClass([controller class]) isEqualToString:@"THFHomeTimelineItemsViewController"]) return nil;
     Ivar ivar = class_getInstanceVariable([controller class], "_timeline");
@@ -681,11 +708,13 @@ static id ControllerTimeline(id controller) {
 }
 
 static BOOL IsForYouController(id controller) {
+    if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
     id timeline = ControllerTimeline(controller);
     return timeline && [gForYouTimelines containsObject:timeline] && ![gFollowingTimelines containsObject:timeline];
 }
 
 static BOOL IsFollowingController(id controller) {
+    if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
     if (![NSStringFromClass([controller class]) isEqualToString:@"THFHomeTimelineItemsViewController"]) return NO;
     id timeline = nil;
     Ivar ivar = class_getInstanceVariable([controller class], "_timeline");
@@ -3275,6 +3304,8 @@ static BOOL HandleInlineAction(id actionsView, id button, void (^orig)(void)) {
     if ([buttonClass containsString:@"Share"] || [buttonClass containsString:@"Analytics"]) return NO;
     id viewModel = Getter(actionsView, @"viewModel");
     UIView* actions = [actionsView isKindOfClass:[UIView class]] ? (UIView*)actionsView : nil;
+    // 7.3.200: A's half of 반반 보기 is A's own list made for A: X's own path.
+    if (HomeSplitInA(actions)) return NO;
     // Before the "is the mode active" question: a screen opened as B that is
     // still up, or a row of B's still on a list, never runs X's own path.
     BOOL inB = actions && IsInBScreen(actions);
@@ -5366,8 +5397,10 @@ void NFBUnifiedBAnsweredForHold(void) {
 }
 
 NSString* NFBUnifiedHoldText(void) {
-    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu",
-                                      (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred];
+    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu\n"
+                                      @"home split (반반 보기): %@",
+                                      (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred,
+                                      gHomeSplitNote];
 }
 
 %hook TFNItemsDataViewController
@@ -5873,6 +5906,10 @@ static int TargetsOwner(UIViewController* composer, NSArray<NSNumber*>* targets,
         owner = [choice isEqualToString:@"B"] ? 1 : 0;
         why = [NSString stringWithFormat:@"the tap that opened it asked for %@", choice];
         break;
+    }
+    if (owner < 0 && HomeSplitTouchedA()) {
+        owner = 0;  // 7.3.200: the composer came from A's half
+        why = @"opened from A's half of 반반 보기";
     }
     if (owner >= 0 && consume) {
         for (NSNumber* target in targets) {
@@ -6395,6 +6432,7 @@ static BOOL gOpenRefused;
 
 static id AccountForOpening(id account, long long statusID, id viewModel, NSString* where) {
     if (!gEverActive || !UnifiedActive()) return account;
+    if (HomeSplitTouchedA()) return account;  // 7.3.200: opened from A's half
     NSString* accountID = AccountUserID(account);
     if (accountID && ![accountID isEqualToString:AccountUserID(CurrentAccount())]) return account;
     long long modelID = ViewModelStatusID(viewModel);
@@ -6786,6 +6824,288 @@ static void HomeTabTouches(UIEvent* event) {
     }
 }
 
+// MARK: - 7.3.200: 반반 보기 on the home Following tab
+//
+// Over A's Following page (in its holder, so it moves with the page when
+// the user swipes to For You) a cover holds two halves: on the left a
+// Following list of X's own made for A on A's Following timeline, on the
+// right one made for B on B's (the one the merge reads). Each is laid out at
+// 1/0.62 of its half and drawn at 0.62. The left one is never merged into
+// (IsSplitPane), reactions there are X's own (A's); the right one is a B
+// screen (gBScreens), so reactions, replies and tweets from it go as B the
+// way they do from any screen opened as B.
+static const CGFloat kHomeSplitScale = 0.62;
+static const NSInteger kHomeSplitWrapTag = 0x4E464857;     // "NFHW"
+static const NSInteger kHomeSplitDividerTag = 0x4E464844;  // "NFHD"
+static const NSInteger kHomeSplitLineTag = 0x4E46484C;     // "NFHL"
+static __weak UIViewController* gHomeSplitOwner;
+static UIViewController* gHomeSplitA;
+static UIViewController* gHomeSplitB;
+static NSString* gHomeSplitAID;
+static NSString* gHomeSplitBID;
+static CFAbsoluteTime gHomeSplitFailedAt;
+
+static BOOL HomeSplitWanted(void) {
+    return [[[NSUserDefaults standardUserDefaults] objectForKey:@"kemo_unified_split"] boolValue] && UnifiedActive();
+}
+
+static void HomeSplitRemove(NSString* why);
+
+@interface NFBHomeSplitHost : UIView
+@end
+
+@implementation NFBHomeSplitHost
+
+- (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
+    if (self != gHomeSplitHost || !HomeSplitWanted()) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (gHomeSplitHost && !HomeSplitWanted()) HomeSplitRemove(@"no longer wanted");
+        });
+        return nil;
+    }
+    UIView* hit = [super hitTest:point withEvent:event];
+    if (hit) {
+        UIView* aPane = gHomeAPane;
+        UIView* bPane = gHomeBPane;
+        NSInteger side = 0;
+        if (bPane && CGRectContainsPoint(bPane.frame, point)) side = 2;
+        else if (aPane && CGRectContainsPoint(aPane.frame, point)) side = 1;
+        if (side) {
+            gHomeSplitSide = side;
+            gHomeSplitAt = CFAbsoluteTimeGetCurrent();
+        }
+    }
+    return hit;
+}
+
+@end
+
+// A Following list of X's own for `account` on `timeline`; nil unless it
+// holds that account.
+static UIViewController* MakeHomePane(id account, id timeline) {
+    Class listClass = objc_getClass("THFHomeTimelineItemsViewController");
+    SEL make = NSSelectorFromString(@"initWithAccount:timeline:");
+    if (!listClass || !account || !timeline || ![listClass instancesRespondToSelector:make]) return nil;
+    UIViewController* controller = nil;
+    @try {
+        controller = ((id (*)(id, SEL, id, id))objc_msgSend)([listClass alloc], make, account, timeline);
+    } @catch (NSException* exception) {
+        UnifiedLog([NSString stringWithFormat:@"split: making a half threw %@", exception.name]);
+        return nil;
+    }
+    if (![controller isKindOfClass:[UIViewController class]]) return nil;
+    objc_setAssociatedObject(controller, kSplitPaneKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id held = Getter(controller, @"account") ?: objectIvar(controller, "account") ?: objectIvar(controller, "_account");
+    NSString* heldID = AccountUserID(held);
+    if (heldID && ![heldID isEqualToString:AccountUserID(account)]) {
+        UnifiedLog(@"split: a half holds another account; not shown");
+        return nil;
+    }
+    return controller;
+}
+
+static void HomeSplitFit(UIView* pane, UIViewController* list, CGRect frame) {
+    if (!pane || !list.isViewLoaded) return;
+    if (!CGRectEqualToRect(pane.frame, frame)) pane.frame = frame;
+    UIView* wrap = nil;
+    for (UIView* sub in pane.subviews) {
+        if (sub.tag == kHomeSplitWrapTag) wrap = sub;
+    }
+    if (!wrap) return;
+    CGSize logical = CGSizeMake(floor(CGRectGetWidth(frame) / kHomeSplitScale), floor(CGRectGetHeight(frame) / kHomeSplitScale));
+    CGPoint middle = CGPointMake(CGRectGetWidth(frame) / 2, CGRectGetHeight(frame) / 2);
+    if (!CGSizeEqualToSize(wrap.bounds.size, logical) || wrap.transform.a != kHomeSplitScale) {
+        wrap.transform = CGAffineTransformIdentity;
+        wrap.bounds = CGRectMake(0, 0, logical.width, logical.height);
+        wrap.center = middle;
+        wrap.transform = CGAffineTransformMakeScale(kHomeSplitScale, kHomeSplitScale);
+    } else if (!CGPointEqualToPoint(wrap.center, middle)) {
+        wrap.center = middle;
+    }
+    UIView* view = list.view;
+    CGRect viewFrame = CGRectMake(0, 0, logical.width, logical.height);
+    if (view.superview == wrap && !CGRectEqualToRect(view.frame, viewFrame)) view.frame = viewFrame;
+}
+
+static void HomeSplitLayout(void) {
+    UIViewController* owner = gHomeSplitOwner;
+    UIView* host = gHomeSplitHost;
+    UIView* page = owner.viewIfLoaded;
+    UIView* holder = page.superview;
+    if (!owner || !host || !page || !holder) return;
+    if (host.superview != holder) {
+        [host removeFromSuperview];
+        [holder insertSubview:host aboveSubview:page];
+    } else {
+        NSUInteger hostIndex = [holder.subviews indexOfObjectIdenticalTo:host];
+        NSUInteger pageIndex = [holder.subviews indexOfObjectIdenticalTo:page];
+        if (hostIndex < pageIndex) [holder insertSubview:host aboveSubview:page];
+    }
+    if (!CGRectEqualToRect(host.frame, page.frame)) host.frame = page.frame;
+    CGFloat width = CGRectGetWidth(host.bounds), height = CGRectGetHeight(host.bounds);
+    CGFloat top = page.safeAreaInsets.top, bottom = height - page.safeAreaInsets.bottom;
+    if (bottom - top < 200 || width < 200) {
+        gHomeSplitNote = [NSString stringWithFormat:@"too small (%.0f wide, %.0f..%.0f)", width, top, bottom];
+        return;
+    }
+    CGFloat half = floor((width - 1) / 2);
+    CGRect aFrame = CGRectMake(0, top, half, bottom - top);
+    CGRect bFrame = CGRectMake(width - half, top, half, bottom - top);
+    HomeSplitFit(gHomeAPane, gHomeSplitA, aFrame);
+    HomeSplitFit(gHomeBPane, gHomeSplitB, bFrame);
+    for (UIView* sub in host.subviews) {
+        CGRect want = CGRectNull;
+        if (sub.tag == kHomeSplitDividerTag) want = CGRectMake(half, top, width - 2 * half, bottom - top);
+        if (sub.tag == kHomeSplitLineTag) want = CGRectMake(CGRectGetMinX(bFrame), top, half, 2);
+        if (!CGRectIsNull(want) && !CGRectEqualToRect(sub.frame, want)) sub.frame = want;
+        if (sub.tag == kHomeSplitLineTag && host.subviews.lastObject != sub) [host bringSubviewToFront:sub];
+    }
+    gHomeSplitNote = [NSString stringWithFormat:@"on: halves %.0f wide from y %.0f to %.0f, drawn at %.2f, last touch %@", half, top,
+                                                bottom, kHomeSplitScale,
+                                                gHomeSplitSide == 2 ? @"B's half" : gHomeSplitSide == 1 ? @"A's half" : @"-"];
+}
+
+static void HomeSplitRemove(NSString* why) {
+    UIViewController* owner = gHomeSplitOwner;
+    for (UIViewController* list in @[ gHomeSplitA ?: [NSNull null], gHomeSplitB ?: [NSNull null] ]) {
+        if (![list isKindOfClass:[UIViewController class]]) continue;
+        @try {
+            [list willMoveToParentViewController:nil];
+            [list.viewIfLoaded removeFromSuperview];
+            [list removeFromParentViewController];
+        } @catch (__unused NSException* exception) {
+        }
+    }
+    if (gHomeSplitB) [gBScreens removeObject:gHomeSplitB];
+    [gHomeSplitHost removeFromSuperview];
+    gHomeSplitHost = nil;
+    gHomeSplitA = nil;
+    gHomeSplitB = nil;
+    gHomeSplitAID = nil;
+    gHomeSplitBID = nil;
+    gHomeSplitOwner = nil;
+    gHomeSplitSide = 0;
+    gHomeSplitNote = [NSString stringWithFormat:@"taken off (%@)", why];
+    UnifiedLog([NSString stringWithFormat:@"split: home halves taken off (%@)%@", why, owner ? @"" : @", page gone"]);
+}
+
+static void HomeSplitShow(UIViewController* owner) {
+    if (gHomeSplitFailedAt > 0 && CFAbsoluteTimeGetCurrent() - gHomeSplitFailedAt < 30) return;
+    UIView* page = owner.viewIfLoaded;
+    UIView* holder = page.superview;
+    if (!page.window || !holder) return;
+    id a = CurrentAccount();
+    id b = VerifiedB();
+    id aTimeline = ControllerTimeline(owner);
+    id bTimeline = BTimeline();
+    UIViewController* left = (a && aTimeline) ? MakeHomePane(a, aTimeline) : nil;
+    UIViewController* right = (b && bTimeline) ? MakeHomePane(b, bTimeline) : nil;
+    if (!left || !right) {
+        BOOL first = gHomeSplitFailedAt <= 0;
+        gHomeSplitFailedAt = CFAbsoluteTimeGetCurrent();
+        gHomeSplitNote = [NSString stringWithFormat:@"not made (A %d timeline %d list %d, B %d timeline %d list %d)", a != nil,
+                                                    aTimeline != nil, left != nil, b != nil, bTimeline != nil, right != nil];
+        UnifiedLog([NSString stringWithFormat:@"split: %@", gHomeSplitNote]);
+        if (first) ShowNotice(@"홈 반반 보기를 열지 못했어요");
+        return;
+    }
+    // B's half is a screen of B's: reactions, replies and tweets from it go as B.
+    if (!gBScreens) gBScreens = [NSHashTable weakObjectsHashTable];
+    [gBScreens addObject:right];
+    objc_setAssociatedObject(right, kBScreenOwnerKey, AccountUserID(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NFBHomeSplitHost* host = [[NFBHomeSplitHost alloc] initWithFrame:page.frame];
+    UIColor* background = page.backgroundColor ?: [UIColor systemBackgroundColor];
+    host.backgroundColor = background;
+    host.clipsToBounds = YES;
+    gHomeSplitHost = host;
+    gHomeSplitOwner = owner;
+    gHomeSplitA = left;
+    gHomeSplitB = right;
+    gHomeSplitAID = AccountUserID(a);
+    gHomeSplitBID = AccountUserID(b);
+    gHomeSplitSide = 0;
+    @try {
+        [holder insertSubview:host aboveSubview:page];
+        NSArray<UIViewController*>* lists = @[ left, right ];
+        for (NSUInteger i = 0; i < 2; i++) {
+            UIView* pane = [[UIView alloc] initWithFrame:CGRectZero];
+            pane.clipsToBounds = YES;
+            pane.backgroundColor = background;
+            UIView* wrap = [[UIView alloc] initWithFrame:CGRectZero];
+            wrap.tag = kHomeSplitWrapTag;
+            wrap.backgroundColor = background;
+            [pane addSubview:wrap];
+            [host addSubview:pane];
+            [owner addChildViewController:lists[i]];
+            lists[i].view.autoresizingMask = UIViewAutoresizingNone;
+            [wrap addSubview:lists[i].view];
+            if (i == 0) gHomeAPane = pane;
+            else gHomeBPane = pane;
+        }
+        UIView* divider = [[UIView alloc] initWithFrame:CGRectZero];
+        divider.tag = kHomeSplitDividerTag;
+        divider.backgroundColor = [UIColor separatorColor];
+        divider.userInteractionEnabled = NO;
+        [host addSubview:divider];
+        UIView* line = [[UIView alloc] initWithFrame:CGRectZero];
+        line.tag = kHomeSplitLineTag;
+        line.backgroundColor = NFBUnifiedBColor() ?: [UIColor systemOrangeColor];
+        line.userInteractionEnabled = NO;
+        [host addSubview:line];
+        HomeSplitLayout();
+        [left didMoveToParentViewController:owner];
+        [right didMoveToParentViewController:owner];
+    } @catch (NSException* exception) {
+        HomeSplitRemove([NSString stringWithFormat:@"showing threw %@", exception.name]);
+        gHomeSplitFailedAt = CFAbsoluteTimeGetCurrent();
+        return;
+    }
+    gHomeSplitFailedAt = 0;
+    UnifiedLog(@"split: home halves shown (A left, B right)");
+}
+
+// Brings the halves in line with the setting, the pair and the page.
+static void HomeSplitSync(UIViewController* controller) {
+    if (controller && IsSplitPane(controller)) return;
+    if (gHomeSplitHost) {
+        NSString* trouble = nil;
+        if (!HomeSplitWanted()) trouble = @"switched off or mode not active";
+        else if (!gHomeSplitOwner) trouble = @"the page is gone";
+        else if (![gHomeSplitBID isEqualToString:AccountUserID(VerifiedB())]) trouble = @"B changed";
+        else if (![gHomeSplitAID isEqualToString:AccountUserID(CurrentAccount())]) trouble = @"A changed";
+        if (trouble) {
+            HomeSplitRemove(trouble);
+        } else {
+            if (controller == gHomeSplitOwner) HomeSplitLayout();
+            return;
+        }
+    }
+    if (!controller || !controller.viewIfLoaded.window || !HomeSplitWanted() || !IsFollowingController(controller)) return;
+    HomeSplitShow(controller);
+}
+
+%hook THFHomeTimelineItemsViewController
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (!gEverActive) return;
+    @try {
+        HomeSplitSync((UIViewController*)self);
+    } @catch (__unused NSException* exception) {
+    }
+}
+
+- (void)viewDidLayoutSubviews {
+    %orig;
+    if (!gEverActive || (!gHomeSplitHost && ![[[NSUserDefaults standardUserDefaults] objectForKey:@"kemo_unified_split"] boolValue])) return;
+    @try {
+        HomeSplitSync((UIViewController*)self);
+    } @catch (__unused NSException* exception) {
+    }
+}
+
+%end
+
 %hook UIWindow
 
 - (void)sendEvent:(UIEvent*)event {
@@ -6827,6 +7147,7 @@ static void HomeTabTouches(UIEvent* event) {
                                                               gDefaultsLookQueued = NO;
                                                           }
                                                           gActiveCacheValid = NO;
+                                                          if (gHomeSplitHost) HomeSplitSync(nil);
                                                           // Going off is looked for at once; coming on is seen by the
                                                           // next hook that asks (nothing runs here for a mode never used).
                                                           if (gWasActive) (void)UnifiedActive();

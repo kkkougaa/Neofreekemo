@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.201",
+  "subtitle": "NeoFreeBird version 7.3.202",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.201",
+      "subtitle": "NeoFreeBird version 7.3.202",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.201",
-          "buildVersion": "201",
-          "date": "2026-12-09T08:15:11Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
-          "size": 273541725,
+          "version": "7.3.202",
+          "buildVersion": "202",
+          "date": "2026-12-09T09:56:40Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.202/NeoFreeBird-Twitter-sideloaded_7.3.202_12.48.ipa",
+          "size": 273541711,
           "minOSVersion": "15.0",
-          "localizedDescription": "홈 팔로잉 반반 보기가 안 뜨던 문제를 손봤어요(확인 중)."
+          "localizedDescription": "홈 팔로잉 반반 보기가 열리다가 바로 닫히던 문제를 고쳤어요(확인 중)."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.201",
-      "versionDate": "2026-12-09T08:15:11Z",
-      "versionDescription": "홈 팔로잉 반반 보기가 안 뜨던 문제를 손봤어요(확인 중).",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
-      "size": 273541725
+      "version": "7.3.202",
+      "versionDate": "2026-12-09T09:56:40Z",
+      "versionDescription": "홈 팔로잉 반반 보기가 열리다가 바로 닫히던 문제를 고쳤어요(확인 중).",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.202/NeoFreeBird-Twitter-sideloaded_7.3.202_12.48.ipa",
+      "size": 273541711
     }
   ]
 }

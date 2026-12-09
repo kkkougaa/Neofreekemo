@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.197",
+  "subtitle": "NeoFreeBird version 7.3.198",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.197",
+      "subtitle": "NeoFreeBird version 7.3.198",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.197",
-          "buildVersion": "197",
-          "date": "2026-12-09T03:05:55Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.197/NeoFreeBird-Twitter-sideloaded_7.3.197_12.48.ipa",
-          "size": 273525946,
+          "version": "7.3.198",
+          "buildVersion": "198",
+          "date": "2026-12-09T03:26:25Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.198/NeoFreeBird-Twitter-sideloaded_7.3.198_12.48.ipa",
+          "size": 273527342,
           "minOSVersion": "15.0",
-          "localizedDescription": "B 계정 알림 화면 위쪽 빈칸에 모두/멘션 탭이 나와요. A 계정 탭이 사라지던 문제도 고쳤어요."
+          "localizedDescription": "흔들기 덤프가 다시 복사돼요. B 알림 화면 위쪽 탭을 X 탭 그대로 쓰고, A로 돌아왔을 때 탭이 사라지던 문제를 고쳤어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.197",
-      "versionDate": "2026-12-09T03:05:55Z",
-      "versionDescription": "B 계정 알림 화면 위쪽 빈칸에 모두/멘션 탭이 나와요. A 계정 탭이 사라지던 문제도 고쳤어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.197/NeoFreeBird-Twitter-sideloaded_7.3.197_12.48.ipa",
-      "size": 273525946
+      "version": "7.3.198",
+      "versionDate": "2026-12-09T03:26:25Z",
+      "versionDescription": "흔들기 덤프가 다시 복사돼요. B 알림 화면 위쪽 탭을 X 탭 그대로 쓰고, A로 돌아왔을 때 탭이 사라지던 문제를 고쳤어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.198/NeoFreeBird-Twitter-sideloaded_7.3.198_12.48.ipa",
+      "size": 273527342
     }
   ]
 }

@@ -685,6 +685,7 @@ static __weak UIView* gHomeBPane;
 static NSInteger gHomeSplitSide;  // the half touched last: 0 none, 1 A, 2 B
 static CFAbsoluteTime gHomeSplitAt;
 static NSString* gHomeSplitNote = @"off";
+static NSString* gHomeSplitSkip = @"never asked";
 
 static BOOL IsSplitPane(id controller) {
     return controller && objc_getAssociatedObject(controller, kSplitPaneKey) != nil;
@@ -5400,7 +5401,7 @@ NSString* NFBUnifiedHoldText(void) {
     return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu\n"
                                       @"home split (반반 보기): %@",
                                       (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred,
-                                      gHomeSplitNote];
+                                      [NSString stringWithFormat:@"%@ | last look: %@", gHomeSplitNote, gHomeSplitSkip]];
 }
 
 %hook TFNItemsDataViewController
@@ -6904,6 +6905,38 @@ static UIViewController* MakeHomePane(id account, id timeline) {
     return controller;
 }
 
+// 7.3.201: X's home lists load and show only while the home screen tells
+// them they are the list in front (-setContentFocus:, 12.48 dump; X also
+// defers loading inactive timelines). The halves are told so themselves,
+// then asked to bring their sections up to date (-setNeedsUpdate:, -update:).
+static void HomeSplitWake(UIViewController* list) {
+    if (!list) return;
+    @try {
+        SEL focus = NSSelectorFromString(@"setContentFocus:");
+        if ([list respondsToSelector:focus]) ((void (*)(id, SEL, BOOL))objc_msgSend)(list, focus, YES);
+        SEL needs = NSSelectorFromString(@"setNeedsUpdate:");
+        if ([list respondsToSelector:needs]) ((void (*)(id, SEL, BOOL))objc_msgSend)(list, needs, YES);
+        SEL update = NSSelectorFromString(@"update:");
+        if ([list respondsToSelector:update]) ((void (*)(id, SEL, BOOL))objc_msgSend)(list, update, NO);
+    } @catch (NSException* exception) {
+        UnifiedLog([NSString stringWithFormat:@"split: waking a half threw %@", exception.name]);
+    }
+}
+
+// How many rows a half shows (for the dump): its collection view's items.
+static NSInteger HomeSplitRows(UIViewController* list) {
+    UIView* view = list.viewIfLoaded;
+    UICollectionView* collection = nil;
+    if ([view isKindOfClass:[UICollectionView class]]) collection = (UICollectionView*)view;
+    for (UIView* sub in view.subviews) {
+        if (!collection && [sub isKindOfClass:[UICollectionView class]]) collection = (UICollectionView*)sub;
+    }
+    if (!collection) return -1;
+    NSInteger rows = 0;
+    for (NSInteger section = 0; section < collection.numberOfSections; section++) rows += [collection numberOfItemsInSection:section];
+    return rows;
+}
+
 static void HomeSplitFit(UIView* pane, UIViewController* list, CGRect frame) {
     if (!pane || !list.isViewLoaded) return;
     if (!CGRectEqualToRect(pane.frame, frame)) pane.frame = frame;
@@ -6960,8 +6993,9 @@ static void HomeSplitLayout(void) {
         if (!CGRectIsNull(want) && !CGRectEqualToRect(sub.frame, want)) sub.frame = want;
         if (sub.tag == kHomeSplitLineTag && host.subviews.lastObject != sub) [host bringSubviewToFront:sub];
     }
-    gHomeSplitNote = [NSString stringWithFormat:@"on: halves %.0f wide from y %.0f to %.0f, drawn at %.2f, last touch %@", half, top,
-                                                bottom, kHomeSplitScale,
+    gHomeSplitNote = [NSString stringWithFormat:@"on: halves %.0f wide from y %.0f to %.0f, drawn at %.2f, rows A %ld B %ld, last touch %@",
+                                                half, top, bottom, kHomeSplitScale, (long)HomeSplitRows(gHomeSplitA),
+                                                (long)HomeSplitRows(gHomeSplitB),
                                                 gHomeSplitSide == 2 ? @"B's half" : gHomeSplitSide == 1 ? @"A's half" : @"-"];
 }
 
@@ -7055,6 +7089,8 @@ static void HomeSplitShow(UIViewController* owner) {
         HomeSplitLayout();
         [left didMoveToParentViewController:owner];
         [right didMoveToParentViewController:owner];
+        HomeSplitWake(left);
+        HomeSplitWake(right);
     } @catch (NSException* exception) {
         HomeSplitRemove([NSString stringWithFormat:@"showing threw %@", exception.name]);
         gHomeSplitFailedAt = CFAbsoluteTimeGetCurrent();
@@ -7062,6 +7098,15 @@ static void HomeSplitShow(UIViewController* owner) {
     }
     gHomeSplitFailedAt = 0;
     UnifiedLog(@"split: home halves shown (A left, B right)");
+    // Once more after they have loaded their views and streams.
+    for (NSNumber* delay in @[ @0.5, @2.0 ]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (gHomeSplitA != left || gHomeSplitB != right) return;
+            HomeSplitWake(left);
+            HomeSplitWake(right);
+            HomeSplitLayout();
+        });
+    }
 }
 
 // Brings the halves in line with the setting, the pair and the page.
@@ -7080,7 +7125,20 @@ static void HomeSplitSync(UIViewController* controller) {
             return;
         }
     }
-    if (!controller || !controller.viewIfLoaded.window || !HomeSplitWanted() || !IsFollowingController(controller)) return;
+    if (!controller) return;
+    if (!controller.viewIfLoaded.window) {
+        gHomeSplitSkip = @"a home list not in a window";
+        return;
+    }
+    if (!HomeSplitWanted()) {
+        gHomeSplitSkip = @"switch off or mode not active";
+        return;
+    }
+    if (!IsFollowingController(controller)) {
+        gHomeSplitSkip = [NSString stringWithFormat:@"a home list that is not Following (%@)", IsForYouController(controller) ? @"For You" : @"unknown timeline"];
+        return;
+    }
+    gHomeSplitSkip = @"shown";
     HomeSplitShow(controller);
 }
 

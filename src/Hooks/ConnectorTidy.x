@@ -266,8 +266,107 @@ static void MatchNeighbours(UIView* cell) {
     }
 }
 
+// 7.3.194 (the user: a tweet opened with "더보기" sometimes runs over the
+// next one). The row's height is X's cached size for the item; when the tweet
+// inside grows (a long post opened in place) and the size is not asked again,
+// the tweet's buttons end below the row's bottom. After a row is laid out, a
+// row whose buttons end below it asks X to size that row again
+// (-[TFNDataViewController updateCellSizesForItemsAtIndexPaths:], 12.48 dump).
+static const void* kFitPendingKey = &kFitPendingKey;
+static const void* kFitTriesKey = &kFitTriesKey;
+static NSUInteger gFitAsked, gFitGaveUp;
+static NSString* gFitLast = @"-";
+
+static UIView* ActionsRow(UIView* statusView) {
+    for (UIView* child in statusView.subviews) {
+        if (child.hidden || child.alpha < 0.01) continue;
+        if ([NSStringFromClass(child.class) hasPrefix:@"TTAStatusInlineActionsView"]) return child;
+    }
+    return nil;
+}
+
+static void CheckFit(UITableViewCell* cell) {
+    if (!cell.window || cell.hidden) return;
+    if (![cell respondsToSelector:@selector(statusView)]) return;
+    UIView* status = ((id (*)(id, SEL))objc_msgSend)(cell, @selector(statusView));
+    if (![status isKindOfClass:[UIView class]] || status.hidden) return;
+    UIView* actions = ActionsRow(status);
+    if (!actions || !actions.superview) return;
+    CGFloat bottom = CGRectGetMaxY([actions.superview convertRect:actions.frame toView:cell]);
+    CGFloat height = CGRectGetHeight(cell.bounds);
+    NSInteger tries = [objc_getAssociatedObject(cell, kFitTriesKey) integerValue];
+    if (bottom <= height + 1) {
+        if (tries) objc_setAssociatedObject(cell, kFitTriesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (tries >= 2) {  // X keeps the size: leave it, never loop
+        if (tries == 2) {
+            gFitGaveUp++;
+            objc_setAssociatedObject(cell, kFitTriesKey, @3, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return;
+    }
+    objc_setAssociatedObject(cell, kFitTriesKey, @(tries + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIView* table = cell.superview;
+    while (table && ![table isKindOfClass:[UITableView class]]) table = table.superview;
+    if (!table) return;
+    NSIndexPath* path = [(UITableView*)table indexPathForCell:cell];
+    if (!path) return;
+    static Class dataControllerClass;
+    if (!dataControllerClass) dataControllerClass = objc_getClass("TFNDataViewController");
+    id controller = nil;
+    for (UIResponder* r = table.nextResponder; r; r = r.nextResponder) {
+        if (dataControllerClass && [r isKindOfClass:dataControllerClass]) {
+            controller = r;
+            break;
+        }
+    }
+    SEL update = NSSelectorFromString(@"updateCellSizesForItemsAtIndexPaths:");
+    gFitAsked++;
+    gFitLast = [NSString stringWithFormat:@"%@ row %ld.%ld: buttons end at %.0f, row %.0f high -> %@",
+                                          [NSDateFormatter localizedStringFromDate:[NSDate date]
+                                                                         dateStyle:NSDateFormatterNoStyle
+                                                                         timeStyle:NSDateFormatterMediumStyle],
+                                          (long)path.section, (long)path.row, bottom, height,
+                                          [controller respondsToSelector:update] ? @"X sized it again" : @"table updated"];
+    if ([controller respondsToSelector:update]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(controller, update, @[ path ]);
+    } else {
+        [(UITableView*)table beginUpdates];
+        [(UITableView*)table endUpdates];
+    }
+}
+
+%hook T1StatusCell
+
+- (void)layoutSubviews {
+    %orig;
+    UITableViewCell* cell = (UITableViewCell*)self;
+    if (objc_getAssociatedObject(cell, kFitPendingKey)) return;
+    objc_setAssociatedObject(cell, kFitPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UITableViewCell* weakCell = cell;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UITableViewCell* strongCell = weakCell;
+        if (!strongCell) return;
+        objc_setAssociatedObject(strongCell, kFitPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        @try {
+            CheckFit(strongCell);
+        } @catch (NSException* exception) {
+        }
+    });
+}
+
+- (void)prepareForReuse {
+    %orig;
+    objc_setAssociatedObject(self, kFitTriesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+%end
+
 NSString* NFBConnectorTidyText(void) {
-    return [NSString stringWithFormat:@"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu)\n%@",
+    return [NSString stringWithFormat:@"row too short for its tweet (\"더보기\"): sized again %lu, X kept the size %lu | last: %@\n"
+                                      @"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu)\n%@",
+                                      (unsigned long)gFitAsked, (unsigned long)gFitGaveUp, gFitLast,
                                       (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden, (unsigned long)gLoneCleared,
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }

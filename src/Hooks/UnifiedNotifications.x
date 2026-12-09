@@ -575,11 +575,13 @@ static BOOL UNLiveValid(void) {
 }
 
 static void UNRefreshFilter(void);
+static void UNGiveBackAStrip(void);
 
 static void UNRemoveLive(NSString* why) {
     UIViewController* controller = gBLive;
     if (!controller) return;
     gBLive = nil;
+    UNGiveBackAStrip();
     @try {
         [controller willMoveToParentViewController:nil];
         [controller.view removeFromSuperview];
@@ -642,6 +644,93 @@ static UIView* UNLiveLine(void) {
     return nil;
 }
 
+// 7.3.196: B's own 모두 / 멘션 strip. X gives a notifications screen's tab
+// strip to the navigation bar through -[T1NotificationsViewController
+// tfn_navigationBarAccessoryView] (12.48 dump), and the bar only asks the
+// screen on top, which is A's: B's screen kept the room for its strip but
+// nothing filled it (the user: an empty band where A has 모두 / 멘션). B's own
+// strip view, still driven by B's own segmented controller, is put in that
+// room, where A's strip stands; A's is made invisible while it is there and
+// given back when B's screen goes.
+static __weak UIView* gAStripHidden;
+static __weak UIView* gBStripPlaced;
+static NSString* gStripNote = @"-";
+
+static UIView* UNAccessoryOf(UIViewController* controller) {
+    SEL accessory = NSSelectorFromString(@"tfn_navigationBarAccessoryView");
+    if (!controller || ![controller respondsToSelector:accessory]) return nil;
+    @try {
+        id view = ((id (*)(id, SEL))objc_msgSend)(controller, accessory);
+        return [view isKindOfClass:[UIView class]] ? view : nil;
+    } @catch (__unused NSException* exception) {
+        return nil;
+    }
+}
+
+static NSHashTable<UIView*>* gAStripParts;
+
+static void UNGiveBackAStrip(void) {
+    UIView* bStrip = gBStripPlaced;
+    gBStripPlaced = nil;
+    [bStrip removeFromSuperview];
+    for (UIView* part in gAStripParts) {
+        if (part.alpha == 0) part.alpha = 1;
+    }
+    gAStripParts = nil;
+    gAStripHidden = nil;
+}
+
+static void UNPlaceBStrip(UIViewController* parent, UIView* host) {
+    UIView* bStrip = UNAccessoryOf(gBLive);
+    if (!bStrip) {
+        gStripNote = @"B has no strip";
+        return;
+    }
+    UIView* aStrip = UNAccessoryOf(parent);
+    if (!aStrip || !aStrip.window || aStrip == bStrip || [aStrip isDescendantOfView:bStrip]) {
+        gStripNote = @"A's strip not on screen";
+        return;
+    }
+    if (bStrip.window && bStrip != gBStripPlaced) {
+        gStripNote = @"B's strip is shown by X";
+        return;
+    }
+    if (CGRectGetHeight(aStrip.bounds) < 10 || CGRectGetHeight(aStrip.bounds) > 160 || CGRectGetWidth(aStrip.bounds) < 100) {
+        gStripNote = [NSString stringWithFormat:@"A's strip odd %@", NSStringFromCGRect(aStrip.bounds)];
+        return;
+    }
+    // A's strip under B's cover (in A's screen): B's goes in the cover at the
+    // same place. In the bar: B's goes inside A's strip, over A's own parts
+    // (hidden meanwhile), so it comes and goes with A's strip as X moves the
+    // bar between screens, and taps reach it the way they reach A's.
+    BOOL aUnderHost = [aStrip isDescendantOfView:parent.view];
+    UIView* place = aUnderHost ? host : aStrip;
+    CGRect rect = aUnderHost ? [aStrip convertRect:aStrip.bounds toView:host] : aStrip.bounds;
+    if (bStrip.superview != place) {
+        [bStrip removeFromSuperview];
+        bStrip.translatesAutoresizingMaskIntoConstraints = YES;
+        [place addSubview:bStrip];
+        gBStripPlaced = bStrip;
+    }
+    if (!CGRectEqualToRect(bStrip.frame, rect)) bStrip.frame = rect;
+    if (bStrip.hidden) bStrip.hidden = NO;
+    if (bStrip.alpha != 1) bStrip.alpha = 1;
+    if (!aUnderHost) {
+        if (!gAStripParts) gAStripParts = [NSHashTable weakObjectsHashTable];
+        // alpha, not hidden: A's strip may be a stack view, which would
+        // fold up round hidden parts and take B's room with it.
+        for (UIView* part in aStrip.subviews) {
+            if (part == bStrip || part.hidden || part.alpha == 0) continue;
+            part.alpha = 0;
+            [gAStripParts addObject:part];
+        }
+        if (aStrip.subviews.lastObject != bStrip) [aStrip bringSubviewToFront:bStrip];
+        gAStripHidden = aStrip;
+    }
+    gStripNote = [NSString stringWithFormat:@"B's strip %@ in %@", NSStringFromCGRect(rect),
+                                            aUnderHost ? @"B's cover" : @"A's strip in the bar (A's parts out of sight)"];
+}
+
 static void UNLayoutLive(void) {
     UIViewController* parent = gBLiveParent;
     UIView* host = gBLiveHost;
@@ -652,6 +741,11 @@ static void UNLayoutLive(void) {
     if (screen && screen.superview == host && !CGRectEqualToRect(screen.frame, host.bounds)) screen.frame = host.bounds;
     UIView* line = UNLiveLine();
     CGRect lineFrame = CGRectMake(0, parent.view.safeAreaInsets.top, CGRectGetWidth(host.bounds), 2);
+    @try {
+        UNPlaceBStrip(parent, host);
+    } @catch (__unused NSException* exception) {
+        gStripNote = @"placing threw";
+    }
     if (line && !CGRectEqualToRect(line.frame, lineFrame)) line.frame = lineFrame;
     if (line && host.subviews.lastObject != line) [host bringSubviewToFront:line];
     UIView* filter = gFilterView;
@@ -2149,6 +2243,7 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
                       (unsigned long)gBNotifStatusIDs.count, (unsigned long)gOpenedAsB, gReactionsWired,
                       (unsigned long)gReactionsBlocked];
     [out appendFormat:@"B layout: %@\n", UNLiveGeometry()];
+    [out appendFormat:@"B strip (모두/멘션): %@\n", gStripNote];
     [out appendFormat:@"title: %@\n", gTitleNote];
     [out appendFormat:@"-- B (on screen) --\n%@\n", UNSectionsText(gBLiveSections, gBLiveListClass, gBLiveUpdates, @"(not shown)")];
     [out appendFormat:@"-- B (off screen) --\n%@\n-- A (on screen) --\n%@\n",

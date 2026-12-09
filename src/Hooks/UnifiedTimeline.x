@@ -95,6 +95,7 @@
 //
 
 #import "HookHelpers.h"
+#import "../Core/NFBHaptics.h"
 #import "Core/NFBMergeCore.h"
 
 BOOL NFBUnifiedPartOn(NSString* part);  // 7.3.185, below
@@ -2266,6 +2267,7 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
 static NSMutableArray<NSString*>* gMergeHistory;
 static BOOL gUnmerging;  // A's lists are being given back as X made them
 static const void* kReapplyOwedKey = &kReapplyOwedKey;
+static const void* kDeferredKey = &kDeferredKey;  // 7.3.195: B came late while the list was read
 
 static NSArray* SectionsForController(id controller, NSArray* sections) {
     if (!sections || gUnmerging || !UnifiedActive()) return sections;
@@ -2277,6 +2279,7 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     if (stripped) UnifiedLog([NSString stringWithFormat:@"%lu of B's rows were in the sections handed over; taken out", (unsigned long)stripped]);
     objc_setAssociatedObject(controller, kOriginalSectionsKey, sections, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!gFollowingControllers) gFollowingControllers = [NSHashTable weakObjectsHashTable];
     [gFollowingControllers addObject:controller];
     // This merge's marks replace the controller's last ones, whatever happens.
@@ -2426,6 +2429,17 @@ static void ReapplyController(id controller) {
 // again. 7.3.151: only that tab's controller, only while it is in a window
 // (one that is not gets it when it is next displayed), and never when the
 // mode is not active (an old snapshot rewound A's home list).
+static NSUInteger gReapplyDeferred;
+
+static BOOL ListHasB(id controller) {
+    NSDictionary* record = objc_getAssociatedObject(controller, kRecordKey);
+    for (NSArray* entry in record[@"entries"]) {
+        NSInteger cls = [entry[1] integerValue];
+        if (cls == kProvBOnly || cls == kProvBBoth || cls == kProvBPlain) return YES;
+    }
+    return NO;
+}
+
 static void ReapplyMerge(BOOL following, BOOL forYou) {
     gReapplyFollowing = gReapplyFollowing || following;
     gReapplyForYou = gReapplyForYou || forYou;
@@ -2443,6 +2457,16 @@ static void ReapplyMerge(BOOL following, BOOL forYou) {
             UIView* view = [controller isKindOfClass:[UIViewController class]] ? ((UIViewController*)controller).viewIfLoaded : nil;
             if (!view.window) {
                 objc_setAssociatedObject(controller, kReapplyOwedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                continue;
+            }
+            // 7.3.195 (the user: show them at once, never push in): a list on
+            // screen that already shows B's tweets is not changed under the
+            // reader. What B brought later goes in with X's next list for it
+            // (a refresh, more at the bottom) or when the list is shown again.
+            // A list with none of B's yet (just after launch) still gets them.
+            if (ListHasB(controller)) {
+                objc_setAssociatedObject(controller, kDeferredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                gReapplyDeferred++;
                 continue;
             }
             ReapplyController(controller);
@@ -3871,9 +3895,7 @@ static BOOL LongPressChooser(id actionsView, id button, NSString* how) {
     gLongPressButton = button;
     // 7.3.151: one tap of haptics as the sheet comes up (the long press began
     // on the main thread; once per sheet).
-    UIImpactFeedbackGenerator* haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
-    [haptic prepare];
-    [haptic impactOccurred];
+    NFBHapticCommit();
     return YES;
 }
 
@@ -4077,6 +4099,9 @@ static void ColorRepostLine(UIView* statusView, UIColor* color) {
 // 7.3.186: `nameOnly` keeps B's colour on the name (and, 7.3.187, the
 // folded corner) but not on the repost line: the chip says whose row it is, the name colour keeps it
 // easy to tell apart (the user: "구분이 잘 안 돼서").
+static UIView* CellOf(UIView* view);
+static BOOL FadingNow(UIView* cell);
+
 static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusID, BOOL bOnly, BOOL nameOnly) {
     // 7.3.188 (the user: the name colour went away): with `nameOnly` every
     // row of B's alone gets the name in B's colour, a repost of B's too, and a
@@ -4096,7 +4121,19 @@ static void ApplyBMark(UIView* authorView, UIView* statusView, long long statusI
                 objc_setAssociatedObject(name, kNameColorKey, name.textColor ?: [UIColor labelColor],
                                          OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-            if (![name.textColor isEqual:color]) name.textColor = color;
+            if (![name.textColor isEqual:color]) {
+                if (FadingNow(CellOf(name))) {
+                    [UIView transitionWithView:name
+                                      duration:0.25
+                                       options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction
+                                    animations:^{
+                                        name.textColor = color;
+                                    }
+                                    completion:nil];
+                } else {
+                    name.textColor = color;
+                }
+            }
         } else if (saved) {
             name.textColor = saved;
             objc_setAssociatedObject(name, kNameColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -4268,14 +4305,61 @@ static const NSInteger kAvatarRingTag = 0x4E46524E;  // "NFRN"
 // picture, outside it with a 1 pt gap. Called by ConnectorTidy.x after the
 // tweet is laid out (the picture's place is final then); the conversation
 // lines are cut at the ring, not at the picture.
+// 7.3.195 (the user: B's marks, shown at once where possible): a row comes
+// with its marks in the same frame. Only a tweet already on screen that turns
+// out to be B's (the merge learnt it a moment later) has them fade in, all
+// three together: the ring decides, the name and the strip follow it.
+static const void* kLastClassKey = &kLastClassKey;
+static const void* kFadeAtKey = &kFadeAtKey;
+
+static UIView* CellOf(UIView* view) {
+    while (view && ![view isKindOfClass:[UITableViewCell class]]) view = view.superview;
+    return view;
+}
+
+static void DecideFade(UIView* cell, long long statusID, BOOL bOnly) {
+    if (!cell) return;
+    NSArray* last = objc_getAssociatedObject(cell, kLastClassKey);
+    objc_setAssociatedObject(cell, kLastClassKey, @[ @(statusID), @(bOnly) ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL fade = bOnly && cell.window && last && [last[0] longLongValue] == statusID && ![last[1] boolValue] &&
+                !UIAccessibilityIsReduceMotionEnabled();
+    if (fade) objc_setAssociatedObject(cell, kFadeAtKey, @(CFAbsoluteTimeGetCurrent()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    else if (!bOnly || [last[0] longLongValue] != statusID)
+        objc_setAssociatedObject(cell, kFadeAtKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL FadingNow(UIView* cell) {
+    NSNumber* at = cell ? objc_getAssociatedObject(cell, kFadeAtKey) : nil;
+    return at && CFAbsoluteTimeGetCurrent() - at.doubleValue < 0.2;
+}
+
+static void FadeIn(UIView* view, BOOL grow) {
+    view.alpha = 0;
+    if (grow) view.transform = CGAffineTransformMakeScale(0.88, 0.88);
+    [UIView animateWithDuration:0.32
+                          delay:0
+         usingSpringWithDamping:0.8
+          initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
+                     animations:^{
+                         view.alpha = 1;
+                         view.transform = CGAffineTransformIdentity;
+                     }
+                     completion:nil];
+}
+
 UIView* NFBUnifiedPlaceAvatarRing(UIView* statusView, UIView* avatar) {
     UIView* ring = [statusView viewWithTag:kAvatarRingTag];
     BOOL bOnly = NO;
+    long long ringStatusID = 0;
     if (avatar && avatar.superview && UnifiedActive()) {
         id viewModel = Getter(statusView, @"viewModel");
         long long statusID = viewModel ? ViewModelStatusID(viewModel) : 0;
         bOnly = statusID > 0 && ProvOf(viewModel) == kProvBOnly;
+        ringStatusID = statusID;
     }
+    UIView* cell = CellOf(statusView);
+    DecideFade(cell, ringStatusID, bOnly);
     if (!bOnly) {
         ring.hidden = YES;
         return nil;
@@ -4296,8 +4380,11 @@ UIView* NFBUnifiedPlaceAvatarRing(UIView* statusView, UIView* avatar) {
     ring.layer.cornerRadius = CGRectGetWidth(frame) / 2;
     ring.layer.borderWidth = width;
     ring.layer.borderColor = BColor().CGColor;
+    BOOL wasHidden = ring.hidden || ring.alpha < 0.01;
     ring.hidden = NO;
     [avatar.superview insertSubview:ring aboveSubview:avatar];
+    if (wasHidden && FadingNow(cell)) FadeIn(ring, YES);
+    else if (!FadingNow(cell)) ring.alpha = 1;
     return ring;
 }
 
@@ -4326,8 +4413,11 @@ static void PlaceRowStrip(UIView* authorView, BOOL show) {
     }
     strip.backgroundColor = BColor();
     strip.frame = CGRectMake(CGRectGetWidth(cell.bounds) - width, 0, width, CGRectGetHeight(cell.bounds));
+    BOOL wasHidden = strip.hidden;
     strip.hidden = NO;
     [cell bringSubviewToFront:strip];
+    if (wasHidden && FadingNow(cell)) FadeIn(strip, NO);
+    else if (!FadingNow(cell)) strip.alpha = 1;
 }
 
 static void UpdateAccountBadge(UIView* authorView) {
@@ -5198,7 +5288,7 @@ static void NoteSectionSetter(id controller, NSString* how) {
 // same moment, is still on its way, and shown merged once B answers (or after
 // kHoldLimit at most, then B's rows come in as before). Only new lists from
 // X are held, never our own re-merge of the list it already has.
-static const CFAbsoluteTime kHoldLimit = 3.5;
+static const CFAbsoluteTime kHoldLimit = 6.0;  // 7.3.195: 3.5 let a slow B push in afterwards
 static NSHashTable* gHeldControllers;
 static NSUInteger gHeldCount, gHeldTimedOut;
 static NSString* gHeldNote = @"-";
@@ -5276,8 +5366,8 @@ void NFBUnifiedBAnsweredForHold(void) {
 }
 
 NSString* NFBUnifiedHoldText(void) {
-    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@", (unsigned long)gHeldCount,
-                                      (unsigned long)gHeldTimedOut, gHeldNote];
+    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu",
+                                      (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred];
 }
 
 %hook TFNItemsDataViewController
@@ -5311,6 +5401,15 @@ NSString* NFBUnifiedHoldText(void) {
 // 7.3.151: a home list whose B stream changed while it was not in a window
 // (ReapplyMerge leaves it alone then) is merged again when it is displayed.
 // -[TFNItemsDataViewController dataViewDidDisplay] (v16@0:8, 12.44 dump).
+// 7.3.195: B's late rows (kept while the list was read) go in as the list
+// comes back on screen, before it is seen.
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    if (!gEverActive || !objc_getAssociatedObject(self, kDeferredKey)) return;
+    objc_setAssociatedObject(self, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (UnifiedActive()) ReapplyController(self);
+}
+
 - (void)dataViewDidDisplay {
     %orig;
     if (!gEverActive || !objc_getAssociatedObject(self, kReapplyOwedKey)) return;
@@ -5806,7 +5905,7 @@ static void SendAlert(UIViewController* composer, NSString* message) {
     UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"보내지 않았어요" message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"확인" style:UIAlertActionStyleDefault handler:nil]];
     [composer presentViewController:alert animated:YES completion:nil];
-    [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning];
+    NFBHapticWarn();
 }
 
 static void StopSend(UIViewController* composer, NSString* name, NSString* why) {
@@ -6157,7 +6256,7 @@ static void UpdateOtherAvatar(UIView* singleView) {
     objc_setAssociatedObject(composer, kUserChoseKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     SetIntended(composer, target);
     SwitchComposerTo(composer, target, NO);
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
+    NFBHapticSelect();
     // The highlight glides to the chosen one and the sizes swap, in place.
     [UIView animateWithDuration:0.55
                           delay:0
@@ -6623,8 +6722,7 @@ static void CycleHomeView(void) {
     formatter.dateFormat = @"HH:mm:ss";
     gHomeViewNote = [NSString stringWithFormat:@"%@ -> %ld", [formatter stringFromDate:[NSDate date]], (long)next];
     UnifiedLog([NSString stringWithFormat:@"home view -> %ld (long press on the home tab)", (long)next]);
-    UIImpactFeedbackGenerator* thump = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
-    [thump impactOccurred];
+    NFBHapticCommit();
     ShowNotice(text);
     NFBUnifiedHomeSignViewChanged();
     // The Following tab's list made again from X's last sections; one not in a

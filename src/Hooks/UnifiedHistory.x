@@ -48,6 +48,7 @@
 //
 
 #import "HookHelpers.h"
+#import "../Core/NFBHaptics.h"
 #import <malloc/malloc.h>
 
 extern BOOL NFBUnifiedIsActive(void);
@@ -1352,7 +1353,7 @@ static void UHToggle(NSString* from) {
     gHTogglePending = YES;
     gHOnB = toB;
     UHLog([NSString stringWithFormat:@"switch: %@ (tap on %@)", toB ? @"B" : @"A", from]);
-    [[UISelectionFeedbackGenerator new] selectionChanged];
+    NFBHapticSelect();
     [UIView animateWithDuration:0.55
                           delay:0
          usingSpringWithDamping:0.68

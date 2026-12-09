@@ -19,6 +19,7 @@
 //
 
 #import "HookHelpers.h"
+#import "../Core/NFBHaptics.h"
 
 // MARK: - X's font
 
@@ -201,9 +202,31 @@ void NFBShowAccountNotice(NSString* text, UIImage* picture, UIColor* ring) {
     NSUInteger mine = ++generation;
     UIView* old = [window viewWithTag:kReactionTag];
     BOOL same = [old.accessibilityLabel isEqualToString:text];
-    if (!same) {
-        [old removeFromSuperview];
+    BOOL calm = UIAccessibilityIsReduceMotionEnabled();
+    if (!same && old) {
+        // 7.3.195: the old pill steps aside instead of vanishing.
+        UIView* leaving = old;
+        leaving.tag = 0;
+        [UIView animateWithDuration:0.12 animations:^{
+            leaving.alpha = 0;
+        } completion:^(BOOL finished) {
+            [leaving removeFromSuperview];
+        }];
         old = nil;
+    } else if (same && old) {
+        // A fade-out under way is called back: the pill stays up.
+        [old.layer removeAllAnimations];
+        old.alpha = 1;
+        old.transform = CGAffineTransformIdentity;
+    }
+    if (same && old && !calm) {
+        // The same text again: a small bump says "again".
+        old.transform = CGAffineTransformMakeScale(1.06, 1.06);
+        [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.6 initialSpringVelocity:0
+                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+                             old.transform = CGAffineTransformIdentity;
+                         } completion:nil];
     }
     UIView* pill = old;
     if (!pill) {
@@ -243,17 +266,29 @@ void NFBShowAccountNotice(NSString* text, UIImage* picture, UIColor* ring) {
         [window addSubview:glass];
         UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, text);
         glass.alpha = 0;
-        [UIView animateWithDuration:0.18 animations:^{
-            glass.alpha = 1;
-        }];
+        if (calm) {
+            [UIView animateWithDuration:0.18 animations:^{
+                glass.alpha = 1;
+            }];
+        } else {
+            // 7.3.195: rises into place with a soft spring.
+            glass.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(0, 14), 0.92, 0.92);
+            [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.78 initialSpringVelocity:0
+                                options:UIViewAnimationOptionBeginFromCurrentState
+                             animations:^{
+                                 glass.alpha = 1;
+                                 glass.transform = CGAffineTransformIdentity;
+                             } completion:nil];
+        }
         pill = glass;
     }
     __weak UIView* weakPill = pill;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIView* shown = weakPill;
         if (!shown.superview || mine != generation) return;
-        [UIView animateWithDuration:0.2 animations:^{
+        [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
             shown.alpha = 0;
+            if (!calm) shown.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(0, 8), 0.96, 0.96);
         } completion:^(BOOL finished) {
             if (mine == generation) [shown removeFromSuperview];
         }];
@@ -343,9 +378,7 @@ void NFBShowBlockNotice(NSString* text) {
         });
         return;
     }
-    UINotificationFeedbackGenerator* haptic = [UINotificationFeedbackGenerator new];
-    [haptic prepare];
-    [haptic notificationOccurred:UINotificationFeedbackTypeWarning];
+    NFBHapticWarn();
     gNoticeBlockCount++;
     NFBShowNotice(text);
 }
@@ -634,13 +667,13 @@ static const NSInteger kSheetPillTag = 0x4E4650;    // "NFP"
         CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
         if (now - self.lastStayTap < 0.5) return;
         self.lastStayTap = now;
-        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+        NFBHapticTap();
         NFBSheetLog([NSString stringWithFormat:@"stay row %ld tapped in \"%@\" (was: %@ / %@)", (long)control.tag, self.titleText ?: @"",
                                                row[@"detail"] ?: @"-", row[@"button"] ?: @"-"]);
         if (action) action();
         return;
     }
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    NFBHapticTap();
     [self dismissViewControllerAnimated:YES completion:^{
         if (action) action();
     }];

@@ -197,15 +197,35 @@ static CGRect FaceOf(UIView* cell) {
     return [avatar.superview convertRect:avatar.frame toView:nil];
 }
 
+// 7.3.195: a row that has been on screen a moment (not one just reused or
+// scrolled in) changes its lines with a short fade, not a blink.
+static const void* kSeenAtKey = &kSeenAtKey;
+static NSUInteger gLineFades;
+
+static void FadeLineChange(UIView* line) {
+    if (!line.window || UIAccessibilityIsReduceMotionEnabled()) return;
+    UIView* cell = line.superview;
+    while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = cell.superview;
+    NSNumber* seenAt = cell ? objc_getAssociatedObject(cell, kSeenAtKey) : nil;
+    if (!seenAt || CFAbsoluteTimeGetCurrent() - seenAt.doubleValue < 0.3) return;
+    CATransition* fade = [CATransition animation];
+    fade.type = kCATransitionFade;
+    fade.duration = 0.15;
+    [line.layer addAnimation:fade forKey:@"nfbLineFade"];
+    gLineFades++;
+}
+
 static void SetShown(NSArray<UIView*>* lines, BOOL shown) {
     for (UIView* line in lines) {
         BOOL ours = objc_getAssociatedObject(line, kHidByUsKey) != nil;
         if (shown) {
             if (ours) {
+                FadeLineChange(line);
                 line.hidden = NO;
                 objc_setAssociatedObject(line, kHidByUsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
         } else if (!line.hidden) {
+            FadeLineChange(line);
             line.hidden = YES;
             objc_setAssociatedObject(line, kHidByUsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             gDanglingHidden++;
@@ -292,7 +312,7 @@ static void MatchNeighbours(UIView* cell) {
 // (-[TFNDataViewController updateCellSizesForItemsAtIndexPaths:], 12.48 dump).
 static const void* kFitPendingKey = &kFitPendingKey;
 static const void* kFitTriesKey = &kFitTriesKey;
-static NSUInteger gFitAsked, gFitGaveUp;
+static NSUInteger gFitAsked, gFitGaveUp, gFitAnimated;
 static NSString* gFitLast = @"-";
 
 static UIView* ActionsRow(UIView* statusView) {
@@ -347,7 +367,20 @@ static void CheckFit(UITableViewCell* cell) {
                                                                          timeStyle:NSDateFormatterMediumStyle],
                                           (long)path.section, (long)path.row, bottom, height,
                                           [controller respondsToSelector:update] ? @"X sized it again" : @"table updated"];
-    if ([controller respondsToSelector:update]) {
+    // 7.3.195 (the user: grow smoothly): the first time X's animated size
+    // update (-[TFNDataViewController performAnimatedCellSizeUpdates:
+    // forItemAtIndexPath:keepingItemTopVisible:], 12.48 dump), keeping the
+    // tweet's top where it is; if the row is still short after that, the plain one.
+    SEL animated = NSSelectorFromString(@"performAnimatedCellSizeUpdates:forItemAtIndexPath:keepingItemTopVisible:");
+    BOOL done = NO;
+    if (tries == 0 && [controller respondsToSelector:animated] && !UIAccessibilityIsReduceMotionEnabled()) {
+        void (^nothing)(void) = ^{
+        };
+        done = ((BOOL (*)(id, SEL, id, id, BOOL))objc_msgSend)(controller, animated, nothing, path, YES);
+        if (done) gFitAnimated++;
+    }
+    if (done) {
+    } else if ([controller respondsToSelector:update]) {
         ((void (*)(id, SEL, id))objc_msgSend)(controller, update, @[ path ]);
     } else {
         [(UITableView*)table beginUpdates];
@@ -360,6 +393,9 @@ static void CheckFit(UITableViewCell* cell) {
 - (void)layoutSubviews {
     %orig;
     UITableViewCell* cell = (UITableViewCell*)self;
+    if (cell.window && !objc_getAssociatedObject(cell, kSeenAtKey)) {
+        objc_setAssociatedObject(cell, kSeenAtKey, @(CFAbsoluteTimeGetCurrent()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     if (objc_getAssociatedObject(cell, kFitPendingKey)) return;
     objc_setAssociatedObject(cell, kFitPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     __weak UITableViewCell* weakCell = cell;
@@ -377,14 +413,15 @@ static void CheckFit(UITableViewCell* cell) {
 - (void)prepareForReuse {
     %orig;
     objc_setAssociatedObject(self, kFitTriesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kSeenAtKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 %end
 
 NSString* NFBConnectorTidyText(void) {
-    return [NSString stringWithFormat:@"row too short for its tweet (\"더보기\"): sized again %lu, X kept the size %lu | last: %@\n"
+    return [NSString stringWithFormat:@"row too short for its tweet (\"더보기\"): sized again %lu (animated %lu), lines faded %lu, X kept the size %lu | last: %@\n"
                                       @"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu)\n%@",
-                                      (unsigned long)gFitAsked, (unsigned long)gFitGaveUp, gFitLast,
+                                      (unsigned long)gFitAsked, (unsigned long)gFitAnimated, (unsigned long)gLineFades, (unsigned long)gFitGaveUp, gFitLast,
                                       (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden, (unsigned long)gLoneCleared,
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }

@@ -46,6 +46,7 @@
 //
 
 #import "HookHelpers.h"
+#import "../Core/NFBHaptics.h"
 
 extern BOOL NFBUnifiedIsActive(void);
 extern BOOL NFBUnifiedDockPair(id* outA, id* outB);
@@ -276,7 +277,7 @@ static BOOL HSContainerIsHome(UIView* container, BOOL* found) {
 - (void)tapped:(__unused UIButton*)button {
     // 7.3.185: with B's sign showing that B did not answer, a tap asks B again.
     if (NFBUnifiedBLoadState() == 2) {
-        [[UIImpactFeedbackGenerator new] impactOccurred];
+        NFBHapticTap();
         NFBUnifiedRetryB();
         return;
     }
@@ -338,10 +339,20 @@ static void HSPairRemove(NSString* why) {
         return;
     }
     side.userInteractionEnabled = NO;
-    [UIView animateWithDuration:0.2
+    BOOL calm = UIAccessibilityIsReduceMotionEnabled();
+    CGRect folded = capsule.frame;
+    folded.size.width = CGRectGetHeight(folded);  // back round A's picture, on the left
+    [UIView animateWithDuration:0.25
+                          delay:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseIn
                      animations:^{
                          side.alpha = 0.0;
                          capsule.alpha = 0.0;
+                         if (!calm) {
+                             // 7.3.195: B slips back under A and the capsule closes up.
+                             side.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(-10, 0), 0.7, 0.7);
+                             if (capsule.superview && CGRectGetWidth(folded) > 0) capsule.frame = folded;
+                         }
                      }
                      completion:^(__unused BOOL finished) {
                          drop();
@@ -537,6 +548,7 @@ static void HSPlaceCapsule(void) {
         return;
     }
     UIVisualEffectView* capsule = gPairCapsule;
+    BOOL fresh = NO;
     if (!capsule) {
         capsule = [[UIVisualEffectView alloc] initWithEffect:HSGlassEffect()];
         capsule.userInteractionEnabled = NO;
@@ -545,10 +557,7 @@ static void HSPlaceCapsule(void) {
         if ([capsule.effect isKindOfClass:[UIBlurEffect class]]) capsule.contentView.backgroundColor = [UIColor tertiarySystemFillColor];
         gPairCapsule = capsule;
         capsule.alpha = 0.0;
-        [UIView animateWithDuration:0.2
-                         animations:^{
-                             capsule.alpha = 1.0;
-                         }];
+        fresh = YES;
     }
     if (capsule.superview != ancestor) {
         [ancestor insertSubview:capsule atIndex:0];
@@ -566,7 +575,24 @@ static void HSPlaceCapsule(void) {
         if (aPicture && aPicture.alpha != aAlpha) aPicture.alpha = aAlpha;
         if (picture.alpha != 1.0) picture.alpha = 1.0;
     };
-    if (animate) {
+    if (fresh) {
+        // 7.3.195: the mode came on: the capsule opens out from round A's
+        // picture to hold both (reduce motion: it only fades in).
+        if (!UIAccessibilityIsReduceMotionEnabled()) {
+            CGRect start = CGRectInset(a, -kPairPad, -kPairPad);
+            start.origin.y = CGRectGetMinY(frame);
+            start.size.height = CGRectGetHeight(frame);
+            start.size.width = MAX(CGRectGetHeight(frame), MIN(CGRectGetWidth(start), CGRectGetWidth(frame)));
+            capsule.frame = start;
+            capsule.layer.cornerRadius = radius;
+        }
+        [UIView animateWithDuration:0.42 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0
+                            options:UIViewAnimationOptionBeginFromCurrentState
+                         animations:^{
+                             capsule.alpha = 1.0;
+                             apply();
+                         } completion:nil];
+    } else if (animate) {
         [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:apply completion:nil];
     } else {
         apply();
@@ -900,10 +926,21 @@ static BOOL HSPairEnsure(UIView* container, BOOL recheck) {
     if (created) {
         // The mode came on: B's picture fades in.
         side.alpha = 0.0;
-        [UIView animateWithDuration:0.2
-                         animations:^{
-                             side.alpha = 1.0;
-                         }];
+        if (UIAccessibilityIsReduceMotionEnabled()) {
+            [UIView animateWithDuration:0.2
+                             animations:^{
+                                 side.alpha = 1.0;
+                             }];
+        } else {
+            // 7.3.195: B's picture slides out from beside A as the capsule opens.
+            side.transform = CGAffineTransformScale(CGAffineTransformMakeTranslation(-10, 0), 0.7, 0.7);
+            [UIView animateWithDuration:0.42 delay:0 usingSpringWithDamping:0.78 initialSpringVelocity:0
+                                options:UIViewAnimationOptionBeginFromCurrentState
+                             animations:^{
+                                 side.alpha = 1.0;
+                                 side.transform = CGAffineTransformIdentity;
+                             } completion:nil];
+        }
     }
     return YES;
 }

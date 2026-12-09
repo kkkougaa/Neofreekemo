@@ -51,6 +51,7 @@
 //
 
 #import "HookHelpers.h"
+#import "../Core/NFBHaptics.h"
 #import <malloc/malloc.h>
 
 extern void NFBShowNotice(NSString* text);
@@ -1479,7 +1480,7 @@ static void UNSwitchTo(BOOL toB, NSString* from) {
     if (toB == UNFilterIsB()) return;
     [[NSUserDefaults standardUserDefaults] setObject:toB ? @"b" : @"a" forKey:kNotifFilterKey];
     UNLog([NSString stringWithFormat:@"switch: %@ (tap on %@)", toB ? @"B" : @"A", from]);
-    [[UISelectionFeedbackGenerator new] selectionChanged];
+    NFBHapticSelect();
     // The highlight goes over to the chosen picture.
     [UIView animateWithDuration:0.55
                           delay:0
@@ -1792,7 +1793,22 @@ static NSString* gTitleNote = @"not installed";
     id account = showingB ? UNBAccount() : UNCurrentAccount();
     NSString* handle = UNHandle(account);
     if (handle.length && ![handle hasPrefix:@"@"]) handle = [@"@" stringByAppendingString:handle];
-    self.nameLabel.text = handle ?: @"";
+    NSString* next = handle ?: @"";
+    NSString* before = self.nameLabel.text ?: @"";
+    if (self.window && before.length && next.length && ![before isEqualToString:next]) {
+        CATransition* swap = [CATransition animation];
+        swap.duration = 0.25;
+        swap.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        if (UIAccessibilityIsReduceMotionEnabled()) {
+            swap.type = kCATransitionFade;
+        } else {
+            swap.type = kCATransitionPush;
+            swap.subtype = showingB ? kCATransitionFromTop : kCATransitionFromBottom;
+        }
+        [self.nameLabel.layer addAnimation:swap forKey:@"nfbSwap"];
+        self.clipsToBounds = YES;
+    }
+    self.nameLabel.text = next;
     self.nameLabel.textColor = showingB ? NFBUnifiedBColor() : [UIColor secondaryLabelColor];
     self.accessibilityLabel = [NSString stringWithFormat:@"알림 %@", handle ?: @""];
     [self setNeedsLayout];
@@ -2567,8 +2583,7 @@ static void UNTabLongPressCheck(NSUInteger serial) {
     }
     if (!toggled) return;
     gTabTouchLongFired = YES;
-    UIImpactFeedbackGenerator* thump = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
-    [thump impactOccurred];
+    NFBHapticCommit();
 }
 
 static UIView* UNPillIn(UIView* view, int depth) {

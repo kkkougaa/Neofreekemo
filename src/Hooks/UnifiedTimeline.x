@@ -6964,17 +6964,17 @@ static void HomeSplitLayout(void) {
     UIViewController* owner = gHomeSplitOwner;
     UIView* host = gHomeSplitHost;
     UIView* page = owner.viewIfLoaded;
-    UIView* holder = page.superview;
-    if (!owner || !host || !page || !holder) return;
-    if (host.superview != holder) {
+    if (!owner || !host || !page) return;
+    // 7.3.202: the cover lives inside the page's own view. The halves are
+    // children of the page, and UIKit throws if their views sit in a view
+    // that belongs to another controller (the pager's cell held it before).
+    if (host.superview != page) {
         [host removeFromSuperview];
-        [holder insertSubview:host aboveSubview:page];
-    } else {
-        NSUInteger hostIndex = [holder.subviews indexOfObjectIdenticalTo:host];
-        NSUInteger pageIndex = [holder.subviews indexOfObjectIdenticalTo:page];
-        if (hostIndex < pageIndex) [holder insertSubview:host aboveSubview:page];
+        [page addSubview:host];
+    } else if (page.subviews.lastObject != host) {
+        [page bringSubviewToFront:host];
     }
-    if (!CGRectEqualToRect(host.frame, page.frame)) host.frame = page.frame;
+    if (!CGRectEqualToRect(host.frame, page.bounds)) host.frame = page.bounds;
     CGFloat width = CGRectGetWidth(host.bounds), height = CGRectGetHeight(host.bounds);
     CGFloat top = page.safeAreaInsets.top, bottom = height - page.safeAreaInsets.bottom;
     if (bottom - top < 200 || width < 200) {
@@ -7026,8 +7026,11 @@ static void HomeSplitRemove(NSString* why) {
 static void HomeSplitShow(UIViewController* owner) {
     if (gHomeSplitFailedAt > 0 && CFAbsoluteTimeGetCurrent() - gHomeSplitFailedAt < 30) return;
     UIView* page = owner.viewIfLoaded;
-    UIView* holder = page.superview;
-    if (!page.window || !holder) return;
+    if (!page.window) return;
+    if ([page isKindOfClass:[UIScrollView class]]) {
+        gHomeSplitSkip = [NSString stringWithFormat:@"the page's view is a scroll view (%@)", NSStringFromClass(page.class)];
+        return;
+    }
     id a = CurrentAccount();
     id b = VerifiedB();
     id aTimeline = ControllerTimeline(owner);
@@ -7047,7 +7050,7 @@ static void HomeSplitShow(UIViewController* owner) {
     if (!gBScreens) gBScreens = [NSHashTable weakObjectsHashTable];
     [gBScreens addObject:right];
     objc_setAssociatedObject(right, kBScreenOwnerKey, AccountUserID(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NFBHomeSplitHost* host = [[NFBHomeSplitHost alloc] initWithFrame:page.frame];
+    NFBHomeSplitHost* host = [[NFBHomeSplitHost alloc] initWithFrame:page.bounds];
     UIColor* background = page.backgroundColor ?: [UIColor systemBackgroundColor];
     host.backgroundColor = background;
     host.clipsToBounds = YES;
@@ -7059,7 +7062,7 @@ static void HomeSplitShow(UIViewController* owner) {
     gHomeSplitBID = AccountUserID(b);
     gHomeSplitSide = 0;
     @try {
-        [holder insertSubview:host aboveSubview:page];
+        [page addSubview:host];
         NSArray<UIViewController*>* lists = @[ left, right ];
         for (NSUInteger i = 0; i < 2; i++) {
             UIView* pane = [[UIView alloc] initWithFrame:CGRectZero];
@@ -7092,7 +7095,9 @@ static void HomeSplitShow(UIViewController* owner) {
         HomeSplitWake(left);
         HomeSplitWake(right);
     } @catch (NSException* exception) {
-        HomeSplitRemove([NSString stringWithFormat:@"showing threw %@", exception.name]);
+        NSString* reason = exception.reason ?: @"";
+        if (reason.length > 160) reason = [[reason substringToIndex:160] stringByAppendingString:@"…"];
+        HomeSplitRemove([NSString stringWithFormat:@"showing threw %@: %@", exception.name, reason]);
         gHomeSplitFailedAt = CFAbsoluteTimeGetCurrent();
         return;
     }

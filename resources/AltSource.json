@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.194",
+  "subtitle": "NeoFreeBird version 7.3.195",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.194",
-          "buildVersion": "194",
-          "date": "2026-12-09T01:16:42Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.194/NeoFreeBird-Twitter-sideloaded_7.3.194_12.48.ipa",
-          "size": 273510056,
+          "version": "7.3.195",
+          "buildVersion": "195",
+          "date": "2026-12-09T01:40:47Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.195/NeoFreeBird-Twitter-sideloaded_7.3.195_12.48.ipa",
+          "size": 273516348,
           "minOSVersion": "15.0",
-          "localizedDescription": "7.3.194: 더보기로 펼친 트윗이 다음 트윗과 겹치면 줄 높이를 다시 잼, 대화선이 B 링 위로 겹치던 것 수정"
+          "localizedDescription": "B가 늦게 와도 보고 있는 목록에 끼어들지 않아요. B 표시는 한 번에 나타나고, 더보기 높이 변화·알림 제목 전환·반응 알약·홈 캡슐이 부드럽게 움직여요. 햅틱 규칙 통일, 연결선 페이드."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.194",
-      "versionDate": "2026-12-09T01:16:42Z",
-      "versionDescription": "7.3.194: 더보기로 펼친 트윗이 다음 트윗과 겹치면 줄 높이를 다시 잼, 대화선이 B 링 위로 겹치던 것 수정",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.194/NeoFreeBird-Twitter-sideloaded_7.3.194_12.48.ipa",
-      "size": 273510056
+      "version": "7.3.195",
+      "versionDate": "2026-12-09T01:40:47Z",
+      "versionDescription": "B가 늦게 와도 보고 있는 목록에 끼어들지 않아요. B 표시는 한 번에 나타나고, 더보기 높이 변화·알림 제목 전환·반응 알약·홈 캡슐이 부드럽게 움직여요. 햅틱 규칙 통일, 연결선 페이드.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.195/NeoFreeBird-Twitter-sideloaded_7.3.195_12.48.ipa",
+      "size": 273516348
     }
   ]
 }

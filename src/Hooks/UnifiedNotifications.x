@@ -575,13 +575,11 @@ static BOOL UNLiveValid(void) {
 }
 
 static void UNRefreshFilter(void);
-static void UNGiveBackAStrip(void);
 
 static void UNRemoveLive(NSString* why) {
     UIViewController* controller = gBLive;
     if (!controller) return;
     gBLive = nil;
-    UNGiveBackAStrip();
     @try {
         [controller willMoveToParentViewController:nil];
         [controller.view removeFromSuperview];
@@ -644,91 +642,263 @@ static UIView* UNLiveLine(void) {
     return nil;
 }
 
-// 7.3.196: B's own 모두 / 멘션 strip. X gives a notifications screen's tab
-// strip to the navigation bar through -[T1NotificationsViewController
-// tfn_navigationBarAccessoryView] (12.48 dump), and the bar only asks the
-// screen on top, which is A's: B's screen kept the room for its strip but
-// nothing filled it (the user: an empty band where A has 모두 / 멘션). B's own
-// strip view, still driven by B's own segmented controller, is put in that
-// room, where A's strip stands; A's is made invisible while it is there and
-// given back when B's screen goes.
-static __weak UIView* gAStripHidden;
-static __weak UIView* gBStripPlaced;
+// 7.3.197: B's own 모두 / 멘션 tabs. X gives a notifications screen's tab
+// strip to the bar (-[T1NotificationsViewController tfn_navigationBarAccessoryView]),
+// and the bar only asks A's screen, so B's screen kept an empty band where
+// A has its tabs (the user's report). 7.3.196 moved B's strip view into A's
+// and hid A's parts: nothing showed, and A's tabs stayed gone after going
+// back to A. Now A's strip is never touched: our own tabs, drawn in X's tone,
+// sit in B's cover over the band and drive B's own tab controller
+// (_TtC10TFNUISwift29LegacySegmentedViewController in B's screen, 12.48 dump:
+// numberOfTabs, selectedIndex, setSelectedIndex:animated:,
+// fractionalSelectedIndex, barHeight). The underline follows B's own paging
+// when the user swipes between B's pages.
+static const NSInteger kBTabsTag = 0x4E464254;  // "NFBT"
 static NSString* gStripNote = @"-";
 
-static UIView* UNAccessoryOf(UIViewController* controller) {
-    SEL accessory = NSSelectorFromString(@"tfn_navigationBarAccessoryView");
-    if (!controller || ![controller respondsToSelector:accessory]) return nil;
+static UIViewController* UNBSegmented(void) {
+    static Class segmentedClass;
+    if (!segmentedClass) segmentedClass = objc_getClass("_TtC10TFNUISwift29LegacySegmentedViewController");
+    UIViewController* screen = gBLive;
+    if (!segmentedClass || !screen) return nil;
+    NSMutableArray<UIViewController*>* queue = [NSMutableArray arrayWithObject:screen];
+    for (NSUInteger i = 0; i < queue.count && i < 24; i++) {
+        if ([queue[i] isKindOfClass:segmentedClass]) return queue[i];
+        [queue addObjectsFromArray:queue[i].childViewControllers];
+    }
+    return nil;
+}
+
+static NSInteger UNSegInteger(id object, NSString* name) {
+    SEL selector = NSSelectorFromString(name);
+    if (!object || ![object respondsToSelector:selector]) return -1;
     @try {
-        id view = ((id (*)(id, SEL))objc_msgSend)(controller, accessory);
-        return [view isKindOfClass:[UIView class]] ? view : nil;
+        return ((NSInteger (*)(id, SEL))objc_msgSend)(object, selector);
     } @catch (__unused NSException* exception) {
-        return nil;
+        return -1;
     }
 }
 
-static NSHashTable<UIView*>* gAStripParts;
-
-static void UNGiveBackAStrip(void) {
-    UIView* bStrip = gBStripPlaced;
-    gBStripPlaced = nil;
-    [bStrip removeFromSuperview];
-    for (UIView* part in gAStripParts) {
-        if (part.alpha == 0) part.alpha = 1;
+static double UNSegDouble(id object, NSString* name) {
+    SEL selector = NSSelectorFromString(name);
+    if (!object || ![object respondsToSelector:selector]) return -1;
+    @try {
+        return ((double (*)(id, SEL))objc_msgSend)(object, selector);
+    } @catch (__unused NSException* exception) {
+        return -1;
     }
-    gAStripParts = nil;
-    gAStripHidden = nil;
 }
 
-static void UNPlaceBStrip(UIViewController* parent, UIView* host) {
-    UIView* bStrip = UNAccessoryOf(gBLive);
-    if (!bStrip) {
-        gStripNote = @"B has no strip";
-        return;
-    }
-    UIView* aStrip = UNAccessoryOf(parent);
-    if (!aStrip || !aStrip.window || aStrip == bStrip || [aStrip isDescendantOfView:bStrip]) {
-        gStripNote = @"A's strip not on screen";
-        return;
-    }
-    if (bStrip.window && bStrip != gBStripPlaced) {
-        gStripNote = @"B's strip is shown by X";
-        return;
-    }
-    if (CGRectGetHeight(aStrip.bounds) < 10 || CGRectGetHeight(aStrip.bounds) > 160 || CGRectGetWidth(aStrip.bounds) < 100) {
-        gStripNote = [NSString stringWithFormat:@"A's strip odd %@", NSStringFromCGRect(aStrip.bounds)];
-        return;
-    }
-    // A's strip under B's cover (in A's screen): B's goes in the cover at the
-    // same place. In the bar: B's goes inside A's strip, over A's own parts
-    // (hidden meanwhile), so it comes and goes with A's strip as X moves the
-    // bar between screens, and taps reach it the way they reach A's.
-    BOOL aUnderHost = [aStrip isDescendantOfView:parent.view];
-    UIView* place = aUnderHost ? host : aStrip;
-    CGRect rect = aUnderHost ? [aStrip convertRect:aStrip.bounds toView:host] : aStrip.bounds;
-    if (bStrip.superview != place) {
-        [bStrip removeFromSuperview];
-        bStrip.translatesAutoresizingMaskIntoConstraints = YES;
-        [place addSubview:bStrip];
-        gBStripPlaced = bStrip;
-    }
-    if (!CGRectEqualToRect(bStrip.frame, rect)) bStrip.frame = rect;
-    if (bStrip.hidden) bStrip.hidden = NO;
-    if (bStrip.alpha != 1) bStrip.alpha = 1;
-    if (!aUnderHost) {
-        if (!gAStripParts) gAStripParts = [NSHashTable weakObjectsHashTable];
-        // alpha, not hidden: A's strip may be a stack view, which would
-        // fold up round hidden parts and take B's room with it.
-        for (UIView* part in aStrip.subviews) {
-            if (part == bStrip || part.hidden || part.alpha == 0) continue;
-            part.alpha = 0;
-            [gAStripParts addObject:part];
+// The tab's title from B's screen (its data source), else X's usual names.
+static NSString* UNTabTitle(UIViewController* segmented, NSInteger index, NSInteger count) {
+    SEL describe = NSSelectorFromString(@"segmentedViewController:descriptorAtIndex:");
+    UIViewController* screen = gBLive;
+    if (screen && [screen respondsToSelector:describe]) {
+        @try {
+            id descriptor = ((id (*)(id, SEL, id, NSInteger))objc_msgSend)(screen, describe, segmented, index);
+            for (NSString* name in @[ @"title", @"text", @"label", @"name" ]) {
+                id title = UNGetter(descriptor, name);
+                if ([title isKindOfClass:[NSString class]] && [title length]) return title;
+                if ([title isKindOfClass:[NSAttributedString class]] && [title length]) return [title string];
+            }
+        } @catch (__unused NSException* exception) {
         }
-        if (aStrip.subviews.lastObject != bStrip) [aStrip bringSubviewToFront:bStrip];
-        gAStripHidden = aStrip;
     }
-    gStripNote = [NSString stringWithFormat:@"B's strip %@ in %@", NSStringFromCGRect(rect),
-                                            aUnderHost ? @"B's cover" : @"A's strip in the bar (A's parts out of sight)"];
+    NSArray<NSString*>* names = count == 3 ? @[ @"모두", @"인증됨", @"멘션" ] : @[ @"모두", @"멘션" ];
+    return index < (NSInteger)names.count ? names[index] : [NSString stringWithFormat:@"%ld", (long)index + 1];
+}
+
+@interface NFBBTabsView : UIView
+@property (nonatomic, strong) NSArray<UIButton*>* buttons;
+@property (nonatomic, strong) UIView* underline;
+@property (nonatomic, strong) UIView* hairline;
+@property (nonatomic, strong) CADisplayLink* follow;
+@property (nonatomic, assign) double shownIndex;
+- (void)rebuild:(NSInteger)count segmented:(UIViewController*)segmented;
+@end
+
+@implementation NFBBTabsView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.tag = kBTabsTag;
+        self.backgroundColor = [UIColor systemBackgroundColor];
+        _underline = [UIView new];
+        _underline.layer.cornerRadius = 2;
+        _underline.layer.cornerCurve = kCACornerCurveContinuous;
+        _underline.backgroundColor = NFBUnifiedBColor() ?: [UIColor systemBlueColor];
+        [self addSubview:_underline];
+        _hairline = [UIView new];
+        _hairline.backgroundColor = [UIColor separatorColor];
+        [self addSubview:_hairline];
+        _shownIndex = -1;
+    }
+    return self;
+}
+
+- (void)rebuild:(NSInteger)count segmented:(UIViewController*)segmented {
+    for (UIButton* button in self.buttons) [button removeFromSuperview];
+    NSMutableArray<UIButton*>* buttons = [NSMutableArray array];
+    for (NSInteger i = 0; i < count; i++) {
+        UIButton* button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.tag = i;
+        [button setTitle:UNTabTitle(segmented, i, count) forState:UIControlStateNormal];
+        button.titleLabel.font = NFBXFont(15, UIFontWeightBold);
+        [button setTitleColor:[UIColor secondaryLabelColor] forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self insertSubview:button belowSubview:self.underline];
+        [buttons addObject:button];
+    }
+    self.buttons = buttons;
+    self.shownIndex = -1;
+    [self setNeedsLayout];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [self.follow invalidate];
+    self.follow = nil;
+    if (self.window) {
+        self.follow = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
+        [self.follow addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)removeFromSuperview {
+    [self.follow invalidate];
+    self.follow = nil;
+    [super removeFromSuperview];
+}
+
+- (void)tick {
+    if (!self.window || self.hidden) return;
+    double index = UNSegDouble(UNBSegmented(), @"fractionalSelectedIndex");
+    if (index < 0) index = UNSegInteger(UNBSegmented(), @"selectedIndex");
+    if (index < 0 || fabs(index - self.shownIndex) < 0.001) return;
+    self.shownIndex = index;
+    [self placeUnderline];
+}
+
+- (void)placeUnderline {
+    NSInteger count = self.buttons.count;
+    if (count == 0) return;
+    double index = MAX(0, MIN((double)count - 1, self.shownIndex < 0 ? 0 : self.shownIndex));
+    NSInteger lower = (NSInteger)floor(index), upper = MIN(count - 1, lower + 1);
+    double t = index - lower;
+    UIButton* a = self.buttons[lower];
+    UIButton* b = self.buttons[upper];
+    CGFloat aWidth = MAX(24, [a.titleLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 30)].width);
+    CGFloat bWidth = MAX(24, [b.titleLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 30)].width);
+    CGFloat width = aWidth + (bWidth - aWidth) * t;
+    CGFloat mid = a.center.x + (b.center.x - a.center.x) * t;
+    CGFloat height = CGRectGetHeight(self.bounds);
+    self.underline.frame = CGRectMake(mid - width / 2, height - 4, width, 4);
+    NSInteger chosen = (NSInteger)lround(index);
+    for (UIButton* button in self.buttons) {
+        UIColor* color = button.tag == chosen ? [UIColor labelColor] : [UIColor secondaryLabelColor];
+        if (![[button titleColorForState:UIControlStateNormal] isEqual:color]) [button setTitleColor:color forState:UIControlStateNormal];
+    }
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = CGRectGetWidth(self.bounds), height = CGRectGetHeight(self.bounds);
+    NSInteger count = self.buttons.count;
+    for (NSInteger i = 0; i < count; i++) {
+        self.buttons[i].frame = CGRectMake(width * i / count, 0, width / count, height);
+    }
+    CGFloat pixel = 1.0 / MAX(1, self.window.screen.scale ?: [UIScreen mainScreen].scale);
+    self.hairline.frame = CGRectMake(0, height - pixel, width, pixel);
+    [self bringSubviewToFront:self.underline];
+    [self placeUnderline];
+}
+
+- (void)tapped:(UIButton*)button {
+    UIViewController* segmented = UNBSegmented();
+    if (!segmented || !UNLiveValid()) return;
+    NSInteger now = UNSegInteger(segmented, @"selectedIndex");
+    SEL choose = NSSelectorFromString(@"setSelectedIndex:animated:");
+    if (button.tag == now) {
+        // X's own tabs: a tap on the tab in use goes to the top of its list.
+        UIScrollView* list = UNGetter(segmented, @"currentPageContentScrollView");
+        if ([list isKindOfClass:[UIScrollView class]]) {
+            [list setContentOffset:CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top) animated:YES];
+        }
+        return;
+    }
+    if (![segmented respondsToSelector:choose]) return;
+    NFBHapticSelect();
+    @try {
+        ((void (*)(id, SEL, NSInteger, BOOL))objc_msgSend)(segmented, choose, button.tag, YES);
+    } @catch (NSException* exception) {
+        UNLog([NSString stringWithFormat:@"B tab %ld threw %@", (long)button.tag, exception.name]);
+    }
+}
+
+@end
+
+// Where the band is: where A's tabs are (A's strip, wherever X put it), or,
+// when that cannot be read, just above where B's list starts.
+static CGRect UNBandRect(UIViewController* parent, UIView* host, UIViewController* segmented, NSString** how) {
+    CGFloat barHeight = UNSegDouble(segmented, @"barHeight");
+    SEL accessory = NSSelectorFromString(@"tfn_navigationBarAccessoryView");
+    UIView* aStrip = nil;
+    if ([parent respondsToSelector:accessory]) {
+        @try {
+            aStrip = ((id (*)(id, SEL))objc_msgSend)(parent, accessory);
+        } @catch (__unused NSException* exception) {
+        }
+    }
+    if ([aStrip isKindOfClass:[UIView class]] && aStrip.window && CGRectGetHeight(aStrip.bounds) >= 20 &&
+        CGRectGetHeight(aStrip.bounds) <= 80) {
+        CGRect rect = [aStrip convertRect:aStrip.bounds toView:host];
+        *how = [NSString stringWithFormat:@"A's strip (%@ in %@)", NSStringFromClass([aStrip class]),
+                                          NSStringFromClass([aStrip.superview class])];
+        rect.origin.x = 0;
+        rect.size.width = CGRectGetWidth(host.bounds);
+        return rect;
+    }
+    UIScrollView* list = UNGetter(segmented, @"currentPageContentScrollView");
+    if (![list isKindOfClass:[UIScrollView class]] || !list.window) {
+        *how = @"no A strip, no B list";
+        return CGRectNull;
+    }
+    if (barHeight < 20 || barHeight > 80) barHeight = 44;
+    CGFloat top = CGRectGetMinY([list.superview convertRect:list.frame toView:host]) + list.adjustedContentInset.top;
+    *how = [NSString stringWithFormat:@"above B's list (bar %.0f)", barHeight];
+    return CGRectMake(0, top - barHeight, CGRectGetWidth(host.bounds), barHeight);
+}
+
+static void UNPlaceBTabs(UIViewController* parent, UIView* host) {
+    NFBBTabsView* tabs = nil;
+    for (UIView* sub in host.subviews) {
+        if (sub.tag == kBTabsTag && [sub isKindOfClass:[NFBBTabsView class]]) tabs = (NFBBTabsView*)sub;
+    }
+    UIViewController* segmented = UNBSegmented();
+    NSInteger count = UNSegInteger(segmented, @"numberOfTabs");
+    if (!segmented || count < 2 || count > 5) {
+        tabs.hidden = YES;
+        gStripNote = segmented ? [NSString stringWithFormat:@"B's tabs: %ld", (long)count] : @"B's tab controller not found";
+        return;
+    }
+    NSString* how = @"?";
+    CGRect band = UNBandRect(parent, host, segmented, &how);
+    if (CGRectIsNull(band) || CGRectGetMinY(band) < -1 || CGRectGetMaxY(band) > CGRectGetHeight(host.bounds) / 2) {
+        tabs.hidden = YES;
+        gStripNote = [NSString stringWithFormat:@"no band (%@, %@)", how, NSStringFromCGRect(band)];
+        return;
+    }
+    if (!tabs) {
+        tabs = [[NFBBTabsView alloc] initWithFrame:band];
+        [host addSubview:tabs];
+    }
+    if (tabs.buttons.count != (NSUInteger)count) [tabs rebuild:count segmented:segmented];
+    if (!CGRectEqualToRect(tabs.frame, band)) tabs.frame = band;
+    tabs.hidden = NO;
+    UIView* line = UNLiveLine();
+    if (line) [host insertSubview:tabs belowSubview:line];
+    gStripNote = [NSString stringWithFormat:@"%ld tabs at %@ from %@, B on tab %ld", (long)count, NSStringFromCGRect(band), how,
+                                            (long)UNSegInteger(segmented, @"selectedIndex")];
 }
 
 static void UNLayoutLive(void) {
@@ -742,7 +912,7 @@ static void UNLayoutLive(void) {
     UIView* line = UNLiveLine();
     CGRect lineFrame = CGRectMake(0, parent.view.safeAreaInsets.top, CGRectGetWidth(host.bounds), 2);
     @try {
-        UNPlaceBStrip(parent, host);
+        UNPlaceBTabs(parent, host);
     } @catch (__unused NSException* exception) {
         gStripNote = @"placing threw";
     }
@@ -874,6 +1044,16 @@ static void UNShowLive(UIViewController* parent) {
         return;
     }
     UNLog(@"B screen shown on screen (switch on B)");
+    // 7.3.197: B's tab controller is made as B's screen loads: the tabs are
+    // placed again once it has had a moment.
+    for (NSNumber* delay in @[ @0.3, @1.0, @2.5 ]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            @try {
+                if (gBLive == controller) UNLayoutLive();
+            } @catch (__unused NSException* exception) {
+            }
+        });
+    }
 }
 
 // Brings B's screen in line with the switch: shown over A's notifications
@@ -2243,7 +2423,7 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
                       (unsigned long)gBNotifStatusIDs.count, (unsigned long)gOpenedAsB, gReactionsWired,
                       (unsigned long)gReactionsBlocked];
     [out appendFormat:@"B layout: %@\n", UNLiveGeometry()];
-    [out appendFormat:@"B strip (모두/멘션): %@\n", gStripNote];
+    [out appendFormat:@"B tabs (모두/멘션): %@\n", gStripNote];
     [out appendFormat:@"title: %@\n", gTitleNote];
     [out appendFormat:@"-- B (on screen) --\n%@\n", UNSectionsText(gBLiveSections, gBLiveListClass, gBLiveUpdates, @"(not shown)")];
     [out appendFormat:@"-- B (off screen) --\n%@\n-- A (on screen) --\n%@\n",

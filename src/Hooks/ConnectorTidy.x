@@ -50,8 +50,10 @@ static void NoteSample(NSString* text) {
 static void TrimLine(UIView* line, CGRect face, NSString* where) {
     if (!line.superview) return;
     CGRect lineRect = [line.superview convertRect:line.frame toView:nil];
-    CGRect overlap = CGRectIntersection(CGRectInset(face, 0, 1), lineRect);
-    if (CGRectIsNull(overlap) || CGRectGetHeight(overlap) < 1) return;
+    // 7.3.194: B's ring sits 3 pt round the picture, so X's line (2 pt off the
+    // picture) runs 1 pt into it: any overlap counts, with the gap kept.
+    CGRect overlap = CGRectIntersection(CGRectInset(face, 0, -1.5), lineRect);
+    if (CGRectIsNull(overlap) || CGRectGetHeight(overlap) < 0.3) return;
     CGRect frame = line.frame;
     const CGFloat gap = 2;
     CGRect faceHere = [line.superview convertRect:face fromView:nil];
@@ -77,6 +79,7 @@ static void TrimLine(UIView* line, CGRect face, NSString* where) {
 
 static void MatchNeighbours(UIView* cell);
 static void ClearLoneLines(UIView* cell);
+static void CollectRowLines(UIView* root, UIView* skip, CGRect face, NSUInteger depth, NSMutableArray* up, NSMutableArray* down);
 
 static void TidyConnectors(UIView* statusView) {
     static Class avatarClass;
@@ -115,25 +118,20 @@ static void TidyConnectors(UIView* statusView) {
     UIView* cell = statusView.superview;
     while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = cell.superview;
     if (!cell) return;
-    NSMutableArray<UIView*>* holders = [NSMutableArray arrayWithObject:cell];
-    if (((UITableViewCell*)cell).contentView) [holders addObject:((UITableViewCell*)cell).contentView];
-    for (UIView* holder in holders) {
-        for (UIView* child in holder.subviews) {
-            if (child == statusView || [statusView isDescendantOfView:child]) continue;
-            if (IsLine(child)) {
-                TrimLine(child, face, @"row");
-                continue;
-            }
-            // A rounded view holding a line.
-            if (CGRectGetWidth(child.frame) <= 3) {
-                for (UIView* line in child.subviews) {
-                    if (!IsLine(line)) continue;
-                    child.clipsToBounds = YES;  // the line inside is cut with it
-                    TrimLine(child, face, @"row");
-                    break;
-                }
-            }
+    // 7.3.194: X keeps these a few views down (contentView > view > view, the
+    // 7.3.192 dump), not right in the cell: found the way the dangling check
+    // finds them, so they stop at B's ring too.
+    NSMutableArray *rowUp = [NSMutableArray array], *rowDown = [NSMutableArray array];
+    CollectRowLines(cell, statusView, face, 0, rowUp, rowDown);
+    for (UIView* line in [rowUp arrayByAddingObjectsFromArray:rowDown]) {
+        if (line.hidden) continue;
+        if (!IsLine(line)) {
+            BOOL holds = NO;
+            for (UIView* inner in line.subviews) holds = holds || IsLine(inner);
+            if (!holds) continue;
+            line.clipsToBounds = YES;  // the line inside is cut with it
         }
+        TrimLine(line, face, @"row");
     }
     ClearLoneLines(cell);
     MatchNeighbours(cell);
@@ -167,6 +165,26 @@ static void CollectLines(UIView* root, CGRect face, NSUInteger depth, NSMutableA
             }
         }
         if (!child.hidden) CollectLines(child, face, depth + 1, up, down);
+    }
+}
+
+// The row's own lines (the tweet's are looked after above).
+static void CollectRowLines(UIView* root, UIView* skip, CGRect face, NSUInteger depth, NSMutableArray* up, NSMutableArray* down) {
+    if (depth > 6) return;
+    for (UIView* child in root.subviews) {
+        if (child == skip) continue;
+        CGRect frame = child.frame;
+        BOOL thin = CGRectGetWidth(frame) > 0 && CGRectGetWidth(frame) <= 3 && CGRectGetHeight(frame) > 2;
+        if (thin) {
+            CGRect rect = [root convertRect:frame toView:nil];
+            CGFloat mid = CGRectGetMidX(rect);
+            if (mid >= CGRectGetMinX(face) - 2 && mid <= CGRectGetMaxX(face) + 2) {
+                if (CGRectGetMidY(rect) < CGRectGetMidY(face)) [up addObject:child];
+                else [down addObject:child];
+                continue;
+            }
+        }
+        if (!child.hidden) CollectRowLines(child, skip, face, depth + 1, up, down);
     }
 }
 

@@ -799,9 +799,23 @@ static void DumpBodyFonts(UIWindow* window, NSMutableString* out) {
     }
 }
 
+static void PerformDumpInto(UIWindow* window, NSMutableString* out);
+
+// 7.3.198: whatever a section does, what was gathered still reaches the
+// clipboard, with the failure written at the end.
 static void PerformDump(UIWindow* window) {
     NSMutableString* out = [NSMutableString
         stringWithFormat:@"%s\nwindow %@\n", NFB_VERSION_STRING, NSStringFromCGRect(window.frame)];
+    @try {
+        PerformDumpInto(window, out);
+    } @catch (NSException* exception) {
+        [out appendFormat:@"\n== DUMP STOPPED: %@: %@ ==\n%@\n", exception.name, exception.reason,
+                          [exception.callStackSymbols componentsJoinedByString:@"\n"]];
+        [UIPasteboard generalPasteboard].string = out;
+    }
+}
+
+static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     NSUInteger mediaCount = 0;
     // 7.3.185: the unified mode's health in a few lines, at the very top.
     [out appendFormat:@"== UNIFIED HEALTH ==%c%@%c", 10, NFBUnifiedHealthText(), 10];

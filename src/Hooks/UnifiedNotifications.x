@@ -837,30 +837,44 @@ static NSString* UNTabTitle(UIViewController* segmented, NSInteger index, NSInte
 
 @end
 
-// Where the band is: where A's tabs are (A's strip, wherever X put it), or,
-// when that cannot be read, just above where B's list starts.
+// X's tab bar view (LegacySegmentedTabBarView, the type of
+// LegacySegmentedViewController.tabBarView in the 12.48 dump).
+static Class UNTabBarClass(void) {
+    static Class tabBarClass;
+    if (!tabBarClass) tabBarClass = objc_getClass("_TtC10TFNUISwift25LegacySegmentedTabBarView");
+    return tabBarClass;
+}
+
+// A's tab bar on screen, found by looking only: 7.3.196 and 7.3.197 asked
+// A's screen for -tfn_navigationBarAccessoryView, and after that A's tabs
+// were gone on going back to A (the user, twice). That getter hands the strip
+// over to whoever asks; it is never called on A's screen again.
+static UIView* UNFindATabBar(UIView* view, UIView* skip, int depth) {
+    Class tabBarClass = UNTabBarClass();
+    if (!tabBarClass || !view || view == skip || depth > 30) return nil;
+    if ([view isKindOfClass:tabBarClass] && !view.hidden && view.alpha > 0.01) return view;
+    for (UIView* sub in view.subviews) {
+        UIView* found = UNFindATabBar(sub, skip, depth + 1);
+        if (found) return found;
+    }
+    return nil;
+}
+
+// Where the band is: where A's tabs are, or, when they are not to be found,
+// just above where B's list starts.
 static CGRect UNBandRect(UIViewController* parent, UIView* host, UIViewController* segmented, NSString** how) {
     CGFloat barHeight = UNSegDouble(segmented, @"barHeight");
-    SEL accessory = NSSelectorFromString(@"tfn_navigationBarAccessoryView");
-    UIView* aStrip = nil;
-    if ([parent respondsToSelector:accessory]) {
-        @try {
-            aStrip = ((id (*)(id, SEL))objc_msgSend)(parent, accessory);
-        } @catch (__unused NSException* exception) {
-        }
-    }
-    if ([aStrip isKindOfClass:[UIView class]] && aStrip.window && CGRectGetHeight(aStrip.bounds) >= 20 &&
-        CGRectGetHeight(aStrip.bounds) <= 80) {
-        CGRect rect = [aStrip convertRect:aStrip.bounds toView:host];
-        *how = [NSString stringWithFormat:@"A's strip (%@ in %@)", NSStringFromClass([aStrip class]),
-                                          NSStringFromClass([aStrip.superview class])];
+    UIView* aTabs = UNFindATabBar(host.window, host, 0);
+    if (aTabs && CGRectGetHeight(aTabs.bounds) >= 20 && CGRectGetHeight(aTabs.bounds) <= 80) {
+        CGRect rect = [aTabs convertRect:aTabs.bounds toView:host];
+        *how = [NSString stringWithFormat:@"A's tab bar (in %@)", NSStringFromClass([aTabs.superview class])];
         rect.origin.x = 0;
         rect.size.width = CGRectGetWidth(host.bounds);
         return rect;
     }
     UIScrollView* list = UNGetter(segmented, @"currentPageContentScrollView");
     if (![list isKindOfClass:[UIScrollView class]] || !list.window) {
-        *how = @"no A strip, no B list";
+        *how = @"no A tab bar, no B list";
         return CGRectNull;
     }
     if (barHeight < 20 || barHeight > 80) barHeight = 44;
@@ -888,6 +902,32 @@ static void UNPlaceBTabs(UIViewController* parent, UIView* host) {
         gStripNote = [NSString stringWithFormat:@"no band (%@, %@)", how, NSStringFromCGRect(band)];
         return;
     }
+    // 7.3.198: X's own tab bar of B's tab controller (the user: same look as
+    // A's, X's own, not a look-alike). It is B's, wired to B's controller, so
+    // taps and the underline are X's own; ours stays only as the fallback.
+    UIView* xTabs = UNGetter(segmented, @"tabBarView");
+    if ([xTabs isKindOfClass:[UIView class]] && (!UNTabBarClass() || [xTabs isKindOfClass:UNTabBarClass()])) {
+        tabs.hidden = YES;
+        if (xTabs.superview != host) {
+            [xTabs removeFromSuperview];
+            xTabs.translatesAutoresizingMaskIntoConstraints = YES;
+            [host addSubview:xTabs];
+        }
+        if (!CGRectEqualToRect(xTabs.frame, band)) {
+            xTabs.frame = band;
+            [xTabs setNeedsLayout];
+            [xTabs layoutIfNeeded];
+        }
+        if (xTabs.hidden) xTabs.hidden = NO;
+        if (xTabs.alpha < 1) xTabs.alpha = 1;
+        if (!xTabs.backgroundColor) xTabs.backgroundColor = host.backgroundColor;
+        UIView* line = UNLiveLine();
+        if (line) [host insertSubview:xTabs belowSubview:line];
+        gStripNote = [NSString stringWithFormat:@"X's tab bar (%@), %ld tabs at %@ from %@, B on tab %ld",
+                                                NSStringFromClass([xTabs class]), (long)count, NSStringFromCGRect(band), how,
+                                                (long)UNSegInteger(segmented, @"selectedIndex")];
+        return;
+    }
     if (!tabs) {
         tabs = [[NFBBTabsView alloc] initWithFrame:band];
         [host addSubview:tabs];
@@ -897,7 +937,8 @@ static void UNPlaceBTabs(UIViewController* parent, UIView* host) {
     tabs.hidden = NO;
     UIView* line = UNLiveLine();
     if (line) [host insertSubview:tabs belowSubview:line];
-    gStripNote = [NSString stringWithFormat:@"%ld tabs at %@ from %@, B on tab %ld", (long)count, NSStringFromCGRect(band), how,
+    gStripNote = [NSString stringWithFormat:@"ours (no X tab bar: %@), %ld tabs at %@ from %@, B on tab %ld",
+                                            xTabs ? NSStringFromClass([xTabs class]) : @"nil", (long)count, NSStringFromCGRect(band), how,
                                             (long)UNSegInteger(segmented, @"selectedIndex")];
 }
 

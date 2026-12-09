@@ -152,7 +152,7 @@ static NSString* BiggestFiles(NSURL* folder, NSURL* home, NSUInteger count) {
     return out.length ? out : @"   (no files)\n";
 }
 
-NSString* NFBStorageText(void) {
+static NSString* StorageTextNow(void) {
     NSMutableString* out = [NSMutableString string];
     [out appendFormat:@"last clean-up: %@\n", gLastCleanUp];
     NSURL* home = [NSURL fileURLWithPath:NSHomeDirectory()];
@@ -194,4 +194,41 @@ NSString* NFBStorageText(void) {
         [out appendFormat:@"-- in %@:\n%@", row[@"name"], BiggestFiles(row[@"url"], home, 8)];
     }
     return out;
+}
+
+// 7.3.198: the walk over the container (up to 50,000 files per folder) ran on
+// the main thread inside the shake dump, twice per press: the app froze and
+// the dump never reached the clipboard (the user: "덤프 안 떠지는데"). It runs
+// in the background now; the dump shows the last result.
+static NSString* gStorageCached;
+static BOOL gStorageMeasuring;
+static CFAbsoluteTime gStorageAt;
+
+NSString* NFBStorageText(void) {
+    NSString* cached;
+    BOOL start = NO;
+    @synchronized([NSFileManager class]) {
+        cached = gStorageCached;
+        if (!gStorageMeasuring && (!cached || CFAbsoluteTimeGetCurrent() - gStorageAt > 60)) {
+            gStorageMeasuring = YES;
+            start = YES;
+        }
+    }
+    if (start) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            NSString* text = nil;
+            @try {
+                text = StorageTextNow();
+            } @catch (NSException* exception) {
+                text = [NSString stringWithFormat:@"measuring threw %@: %@\n", exception.name, exception.reason];
+            }
+            @synchronized([NSFileManager class]) {
+                gStorageCached = text;
+                gStorageAt = CFAbsoluteTimeGetCurrent();
+                gStorageMeasuring = NO;
+            }
+        });
+    }
+    if (!cached) return @"(being measured in the background: dump again in a minute)\n";
+    return [NSString stringWithFormat:@"(measured %.0fs ago)\n%@", CFAbsoluteTimeGetCurrent() - gStorageAt, cached];
 }

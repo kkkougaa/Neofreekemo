@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.193",
+  "subtitle": "NeoFreeBird version 7.3.194",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.193",
-          "buildVersion": "193",
-          "date": "2026-12-08T07:10:39Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.193/NeoFreeBird-Twitter-sideloaded_7.3.193_12.48.ipa",
-          "size": 273508055,
+          "version": "7.3.194",
+          "buildVersion": "194",
+          "date": "2026-12-09T01:16:42Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.194/NeoFreeBird-Twitter-sideloaded_7.3.194_12.48.ipa",
+          "size": 273510056,
           "minOSVersion": "15.0",
-          "localizedDescription": "7.3.193: 대화에서 떼어 따로 넣은 B 트윗이 다른 대화 트윗과 선으로 잘못 이어지던 문제 수정"
+          "localizedDescription": "7.3.194: 더보기로 펼친 트윗이 다음 트윗과 겹치면 줄 높이를 다시 잼, 대화선이 B 링 위로 겹치던 것 수정"
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.193",
-      "versionDate": "2026-12-08T07:10:39Z",
-      "versionDescription": "7.3.193: 대화에서 떼어 따로 넣은 B 트윗이 다른 대화 트윗과 선으로 잘못 이어지던 문제 수정",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.193/NeoFreeBird-Twitter-sideloaded_7.3.193_12.48.ipa",
-      "size": 273508055
+      "version": "7.3.194",
+      "versionDate": "2026-12-09T01:16:42Z",
+      "versionDescription": "7.3.194: 더보기로 펼친 트윗이 다음 트윗과 겹치면 줄 높이를 다시 잼, 대화선이 B 링 위로 겹치던 것 수정",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.194/NeoFreeBird-Twitter-sideloaded_7.3.194_12.48.ipa",
+      "size": 273510056
     }
   ]
 }

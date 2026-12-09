@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.200",
+  "subtitle": "NeoFreeBird version 7.3.201",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.200",
+      "subtitle": "NeoFreeBird version 7.3.201",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.200",
-          "buildVersion": "200",
-          "date": "2026-12-09T07:57:29Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.200/NeoFreeBird-Twitter-sideloaded_7.3.200_12.48.ipa",
-          "size": 273542457,
+          "version": "7.3.201",
+          "buildVersion": "201",
+          "date": "2026-12-09T08:15:11Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
+          "size": 273541725,
           "minOSVersion": "15.0",
-          "localizedDescription": "반반 보기가 홈 팔로잉에도 생겼어요. 켜면 왼쪽엔 A 팔로잉, 오른쪽엔 B 팔로잉이 같이 보여요."
+          "localizedDescription": "홈 팔로잉 반반 보기에서 칸이 비어 있던 문제를 고쳤어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.200",
-      "versionDate": "2026-12-09T07:57:29Z",
-      "versionDescription": "반반 보기가 홈 팔로잉에도 생겼어요. 켜면 왼쪽엔 A 팔로잉, 오른쪽엔 B 팔로잉이 같이 보여요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.200/NeoFreeBird-Twitter-sideloaded_7.3.200_12.48.ipa",
-      "size": 273542457
+      "version": "7.3.201",
+      "versionDate": "2026-12-09T08:15:11Z",
+      "versionDescription": "홈 팔로잉 반반 보기에서 칸이 비어 있던 문제를 고쳤어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.201/NeoFreeBird-Twitter-sideloaded_7.3.201_12.48.ipa",
+      "size": 273541725
     }
   ]
 }

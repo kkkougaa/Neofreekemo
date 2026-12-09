@@ -545,6 +545,32 @@ static BOOL UNFilterIsB(void) {
     return [[[NSUserDefaults standardUserDefaults] stringForKey:kNotifFilterKey] isEqualToString:@"b"];
 }
 
+// 7.3.199, a bonus (the user: left and right halves, only while switched on,
+// small text is fine): A's notifications on the left, B's on the right, each
+// a notifications screen of X's own for that account, drawn at 0.62 so a
+// phone-width layout fits in half the width. kemo_unified_split, off unless
+// turned on in the A/B 통합 모드 page.
+static NSString* const kSplitKey = @"kemo_unified_split";
+static BOOL UNSplitOn(void) {
+    return [[[NSUserDefaults standardUserDefaults] objectForKey:kSplitKey] boolValue];
+}
+static BOOL gLiveSplit;            // what B's cover was made as
+static UIViewController* gALive;   // A's own screen in the left half
+static __weak UIView* gAPane;
+static __weak UIView* gBPane;
+// Which half was touched last: both halves are in one cover, and a tweet or
+// a reply from the left half must never be taken for B's (the user's first
+// rule: never act as the wrong account).
+static NSInteger gSplitTouchSide;  // 0 none, 1 A, 2 B
+static CFAbsoluteTime gSplitTouchAt;
+static NSString* gSplitNote = @"off";
+
+// Outside the halves: YES. In them: only when the last touch was in B's half.
+static BOOL UNSplitSaysB(void) {
+    if (!gLiveSplit) return YES;
+    return gSplitTouchSide == 2 && CFAbsoluteTimeGetCurrent() - gSplitTouchAt < 60;
+}
+
 // What was learnt from B's list belongs to one (account in use, B) pair.
 static void UNEnsurePair(void) {
     NSString* key = [NSString stringWithFormat:@"%@|%@", UNAccountID(UNCurrentAccount()) ?: @"-",
@@ -568,7 +594,12 @@ static NSNumber* UNDockStored(NSString* accountID) {
 // switch says B, and the screen still holds that B.
 static BOOL UNLiveValid(void) {
     if (!gBLive || !gBLiveOwner || !gBLiveParent) return NO;
-    if (!UNActive() || !UNFilterIsB()) return NO;
+    if (!UNActive() || !(UNFilterIsB() || UNSplitOn())) return NO;
+    // 7.3.199: made as halves or as B alone, it is made again when that changes.
+    if (gLiveSplit != UNSplitOn()) return NO;
+    if (gLiveSplit && (!gALive || ![UNAccountID(UNGetter(gALive, @"account")) isEqualToString:UNAccountID(UNCurrentAccount())])) {
+        return NO;
+    }
     id b = UNBAccount();
     return b && [UNAccountID(b) isEqualToString:gBLiveOwner] &&
            [UNAccountID(UNGetter(gBLive, @"account")) isEqualToString:gBLiveOwner];
@@ -580,6 +611,18 @@ static void UNRemoveLive(NSString* why) {
     UIViewController* controller = gBLive;
     if (!controller) return;
     gBLive = nil;
+    UIViewController* aScreen = gALive;
+    gALive = nil;
+    gLiveSplit = NO;
+    gSplitTouchSide = 0;
+    if (aScreen) {
+        @try {
+            [aScreen willMoveToParentViewController:nil];
+            [aScreen.view removeFromSuperview];
+            [aScreen removeFromParentViewController];
+        } @catch (__unused NSException* exception) {
+        }
+    }
     @try {
         [controller willMoveToParentViewController:nil];
         [controller.view removeFromSuperview];
@@ -609,7 +652,19 @@ static void UNRemoveLive(NSString* why) {
         });
         return nil;
     }
-    return [super hitTest:point withEvent:event];
+    UIView* hit = [super hitTest:point withEvent:event];
+    if (gLiveSplit && hit) {
+        UIView* bPane = gBPane;
+        UIView* aPane = gAPane;
+        NSInteger side = 0;
+        if (bPane && CGRectContainsPoint(bPane.frame, point)) side = 2;
+        else if (aPane && CGRectContainsPoint(aPane.frame, point)) side = 1;
+        if (side) {
+            gSplitTouchSide = side;
+            gSplitTouchAt = CFAbsoluteTimeGetCurrent();
+        }
+    }
+    return hit;
 }
 
 @end
@@ -656,10 +711,9 @@ static UIView* UNLiveLine(void) {
 static const NSInteger kBTabsTag = 0x4E464254;  // "NFBT"
 static NSString* gStripNote = @"-";
 
-static UIViewController* UNBSegmented(void) {
+static UIViewController* UNSegmentedIn(UIViewController* screen) {
     static Class segmentedClass;
     if (!segmentedClass) segmentedClass = objc_getClass("_TtC10TFNUISwift29LegacySegmentedViewController");
-    UIViewController* screen = gBLive;
     if (!segmentedClass || !screen) return nil;
     NSMutableArray<UIViewController*>* queue = [NSMutableArray arrayWithObject:screen];
     for (NSUInteger i = 0; i < queue.count && i < 24; i++) {
@@ -667,6 +721,10 @@ static UIViewController* UNBSegmented(void) {
         [queue addObjectsFromArray:queue[i].childViewControllers];
     }
     return nil;
+}
+
+static UIViewController* UNBSegmented(void) {
+    return UNSegmentedIn(gBLive);
 }
 
 static NSInteger UNSegInteger(id object, NSString* name) {
@@ -942,6 +1000,88 @@ static void UNPlaceBTabs(UIViewController* parent, UIView* host) {
                                             (long)UNSegInteger(segmented, @"selectedIndex")];
 }
 
+// 7.3.199: the two halves. Each half holds a view at 1/0.62 of the half's
+// size drawn at 0.62, holding that screen's own X tab bar (모두 / 멘션, from
+// its own tab controller) and, under it, the screen.
+static const CGFloat kSplitScale = 0.62;
+static const NSInteger kSplitWrapTag = 0x4E465357;     // "NFSW"
+static const NSInteger kSplitDividerTag = 0x4E465344;  // "NFSD"
+
+static void UNFitPane(UIView* pane, UIViewController* screen, CGRect frame) {
+    if (!pane || !screen.isViewLoaded) return;
+    if (!CGRectEqualToRect(pane.frame, frame)) pane.frame = frame;
+    UIView* wrap = nil;
+    for (UIView* sub in pane.subviews) {
+        if (sub.tag == kSplitWrapTag) wrap = sub;
+    }
+    if (!wrap) return;
+    CGSize logical = CGSizeMake(floor(CGRectGetWidth(frame) / kSplitScale), floor(CGRectGetHeight(frame) / kSplitScale));
+    if (!CGSizeEqualToSize(wrap.bounds.size, logical) || wrap.transform.a != kSplitScale) {
+        wrap.transform = CGAffineTransformIdentity;
+        wrap.bounds = CGRectMake(0, 0, logical.width, logical.height);
+        wrap.center = CGPointMake(CGRectGetWidth(frame) / 2, CGRectGetHeight(frame) / 2);
+        wrap.transform = CGAffineTransformMakeScale(kSplitScale, kSplitScale);
+    } else {
+        CGPoint middle = CGPointMake(CGRectGetWidth(frame) / 2, CGRectGetHeight(frame) / 2);
+        if (!CGPointEqualToPoint(wrap.center, middle)) wrap.center = middle;
+    }
+    UIViewController* segmented = UNSegmentedIn(screen);
+    UIView* tabs = UNGetter(segmented, @"tabBarView");
+    CGFloat bar = 0;
+    if ([tabs isKindOfClass:[UIView class]] && (!UNTabBarClass() || [tabs isKindOfClass:UNTabBarClass()])) {
+        bar = UNSegDouble(segmented, @"barHeight");
+        if (bar < 20 || bar > 80) bar = 44;
+        if (tabs.superview != wrap) {
+            [tabs removeFromSuperview];
+            tabs.translatesAutoresizingMaskIntoConstraints = YES;
+            [wrap addSubview:tabs];
+        }
+        CGRect tabsFrame = CGRectMake(0, 0, logical.width, bar);
+        if (!CGRectEqualToRect(tabs.frame, tabsFrame)) {
+            tabs.frame = tabsFrame;
+            [tabs setNeedsLayout];
+        }
+        if (tabs.hidden) tabs.hidden = NO;
+        if (tabs.alpha < 1) tabs.alpha = 1;
+        if (!tabs.backgroundColor) tabs.backgroundColor = pane.backgroundColor;
+    }
+    UIView* view = screen.view;
+    CGRect viewFrame = CGRectMake(0, bar, logical.width, logical.height - bar);
+    if (view.superview == wrap && !CGRectEqualToRect(view.frame, viewFrame)) view.frame = viewFrame;
+}
+
+static void UNLayoutSplit(UIViewController* parent, UIView* host) {
+    CGFloat width = CGRectGetWidth(host.bounds), height = CGRectGetHeight(host.bounds);
+    CGFloat top = parent.view.safeAreaInsets.top;
+    // From the top of A's own 모두 / 멘션 strip, if it is under the cover.
+    UIView* aTabs = UNFindATabBar(host.window, host, 0);
+    NSString* from = @"safe area";
+    if (aTabs && [aTabs isDescendantOfView:parent.view]) {
+        CGFloat stripTop = CGRectGetMinY([aTabs convertRect:aTabs.bounds toView:host]);
+        if (stripTop > 0 && stripTop < top) {
+            top = stripTop;
+            from = @"A's strip";
+        }
+    }
+    CGFloat bottom = height - parent.view.safeAreaInsets.bottom;
+    if (bottom - top < 200) {
+        gSplitNote = [NSString stringWithFormat:@"too short (%.0f..%.0f)", top, bottom];
+        return;
+    }
+    CGFloat half = floor((width - 1) / 2);
+    CGRect aFrame = CGRectMake(0, top, half, bottom - top);
+    CGRect bFrame = CGRectMake(width - half, top, half, bottom - top);
+    UNFitPane(gAPane, gALive, aFrame);
+    UNFitPane(gBPane, gBLive, bFrame);
+    for (UIView* sub in host.subviews) {
+        if (sub.tag != kSplitDividerTag) continue;
+        CGRect line = CGRectMake(half, top, width - 2 * half, bottom - top);
+        if (!CGRectEqualToRect(sub.frame, line)) sub.frame = line;
+    }
+    gSplitNote = [NSString stringWithFormat:@"on: halves %.0f wide from y %.0f (%@) to %.0f, drawn at %.2f", half, top, from, bottom,
+                                            kSplitScale];
+}
+
 static void UNLayoutLive(void) {
     UIViewController* parent = gBLiveParent;
     UIView* host = gBLiveHost;
@@ -949,13 +1089,24 @@ static void UNLayoutLive(void) {
     CGRect frame = parent.view.bounds;
     if (!CGRectEqualToRect(host.frame, frame)) host.frame = frame;
     UIView* screen = gBLive.isViewLoaded ? gBLive.view : nil;
-    if (screen && screen.superview == host && !CGRectEqualToRect(screen.frame, host.bounds)) screen.frame = host.bounds;
     UIView* line = UNLiveLine();
     CGRect lineFrame = CGRectMake(0, parent.view.safeAreaInsets.top, CGRectGetWidth(host.bounds), 2);
-    @try {
-        UNPlaceBTabs(parent, host);
-    } @catch (__unused NSException* exception) {
-        gStripNote = @"placing threw";
+    if (gLiveSplit) {
+        @try {
+            UNLayoutSplit(parent, host);
+        } @catch (NSException* exception) {
+            gSplitNote = [NSString stringWithFormat:@"layout threw %@", exception.name];
+        }
+        // B's colour along the top of B's half only.
+        UIView* bPane = gBPane;
+        if (bPane) lineFrame = CGRectMake(CGRectGetMinX(bPane.frame), CGRectGetMinY(bPane.frame), CGRectGetWidth(bPane.frame), 2);
+    } else {
+        if (screen && screen.superview == host && !CGRectEqualToRect(screen.frame, host.bounds)) screen.frame = host.bounds;
+        @try {
+            UNPlaceBTabs(parent, host);
+        } @catch (__unused NSException* exception) {
+            gStripNote = @"placing threw";
+        }
     }
     if (line && !CGRectEqualToRect(line.frame, lineFrame)) line.frame = lineFrame;
     if (line && host.subviews.lastObject != line) [host bringSubviewToFront:line];
@@ -1065,26 +1216,68 @@ static void UNShowLive(UIViewController* parent) {
     line.tag = kFilterTag + 1;
     line.userInteractionEnabled = NO;
     [host addSubview:line];
+    // 7.3.199: the halves. A's half is a second notifications screen of X's
+    // own made for A (the account in use), so everything in it is A's.
+    BOOL split = UNSplitOn();
+    UIViewController* aScreen = nil;
+    if (split) {
+        aScreen = UNMakeBScreen(UNCurrentAccount());
+        if (!aScreen) {
+            gSplitNote = @"A's screen not made";
+            UNLog(@"split: A's screen not made; nothing shown");
+            NFBShowNotice(@"반반 보기를 열지 못했어요");
+            return;
+        }
+    }
     gBLive = controller;
+    gALive = aScreen;
+    gLiveSplit = split;
     gBLiveHost = host;
     gBLiveParent = parent;
     gBLiveOwner = UNAccountID(b);
     gBLiveUpdates = 0;
     gBLiveTop = nil;
     @try {
-        [parent addChildViewController:controller];
         [parent.view addSubview:host];
-        controller.view.frame = host.bounds;
-        controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        [host insertSubview:controller.view belowSubview:line];
-        UNLayoutLive();
-        [controller didMoveToParentViewController:parent];
+        if (split) {
+            NSArray<UIViewController*>* screens = @[ aScreen, controller ];
+            for (NSUInteger i = 0; i < 2; i++) {
+                UIView* pane = [[UIView alloc] initWithFrame:CGRectZero];
+                pane.clipsToBounds = YES;
+                pane.backgroundColor = host.backgroundColor;
+                UIView* wrap = [[UIView alloc] initWithFrame:CGRectZero];
+                wrap.tag = kSplitWrapTag;
+                wrap.backgroundColor = host.backgroundColor;
+                [pane addSubview:wrap];
+                [host insertSubview:pane belowSubview:line];
+                [parent addChildViewController:screens[i]];
+                screens[i].view.autoresizingMask = UIViewAutoresizingNone;
+                [wrap addSubview:screens[i].view];
+                if (i == 0) gAPane = pane;
+                else gBPane = pane;
+            }
+            UIView* divider = [[UIView alloc] initWithFrame:CGRectZero];
+            divider.tag = kSplitDividerTag;
+            divider.backgroundColor = [UIColor separatorColor];
+            divider.userInteractionEnabled = NO;
+            [host insertSubview:divider belowSubview:line];
+            UNLayoutLive();
+            [aScreen didMoveToParentViewController:parent];
+            [controller didMoveToParentViewController:parent];
+        } else {
+            [parent addChildViewController:controller];
+            controller.view.frame = host.bounds;
+            controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            [host insertSubview:controller.view belowSubview:line];
+            UNLayoutLive();
+            [controller didMoveToParentViewController:parent];
+        }
     } @catch (NSException* exception) {
         UNRemoveLive([NSString stringWithFormat:@"showing threw %@", exception.name]);
         UNFilterFailed(@"showing threw");
         return;
     }
-    UNLog(@"B screen shown on screen (switch on B)");
+    UNLog(split ? @"A | B halves shown on screen" : @"B screen shown on screen (switch on B)");
     // 7.3.197: B's tab controller is made as B's screen loads: the tabs are
     // placed again once it has had a moment.
     for (NSNumber* delay in @[ @0.3, @1.0, @2.5 ]) {
@@ -1101,7 +1294,7 @@ static void UNShowLive(UIViewController* parent) {
 // screen `parent` while it says B and unified is on, gone otherwise.
 static void UNSyncLive(UIViewController* parent) {
     if (gBLive && (!UNLiveValid() || (parent && gBLiveParent != parent))) UNRemoveLive(@"switch, pair or screen changed");
-    if (!gBLive && parent && UNActive() && UNFilterIsB()) UNShowLive(parent);
+    if (!gBLive && parent && UNActive() && (UNFilterIsB() || UNSplitOn())) UNShowLive(parent);
 }
 
 // An account's picture, the way the other Unified files find it: the file the
@@ -2220,14 +2413,15 @@ static void UNRemoveSwitch(UIViewController* parent) {
 // For UnifiedTimeline.x. A view inside B's screen on screen (while it is B's):
 // what is tapped there is B's.
 BOOL NFBUnifiedNotificationsIsBView(UIView* view) {
-    UIView* host = gBLiveHost;
-    return host && view && [view isDescendantOfView:host] && UNLiveValid();
+    // 7.3.199: in halves only B's half is B's; A's half is A's.
+    UIView* area = gLiveSplit ? gBPane : gBLiveHost;
+    return area && view && [view isDescendantOfView:area] && UNLiveValid();
 }
 
 // For UnifiedTimeline.x. A tweet of B's notifications, while B's screen is the
 // one being looked at: opened or reacted to from there it is B's.
 BOOL NFBUnifiedNotificationIsBStatus(long long statusID) {
-    return statusID > 0 && [gBNotifStatusIDs containsObject:@(statusID)] && UNLiveValid() && UNLiveOnTop();
+    return statusID > 0 && [gBNotifStatusIDs containsObject:@(statusID)] && UNLiveValid() && UNLiveOnTop() && UNSplitSaysB();
 }
 
 // UnifiedTimeline.x calls this once it treats NFBUnifiedNotificationsIsBView()
@@ -2287,7 +2481,7 @@ static NSString* UNRouterBadgeNote(NSString* accountID) {
 // A reaction button inside B's screen: X's own path may pick the account in
 // use, so it is stopped unless UnifiedTimeline.x sends it as B.
 static BOOL UNStopInlineAction(id actionsView) {
-    UIView* host = gBLiveHost;
+    UIView* host = gLiveSplit ? gBPane : gBLiveHost;  // 7.3.199: A's half is A's own
     if (!host || ![actionsView isKindOfClass:[UIView class]] || ![(UIView*)actionsView isDescendantOfView:host]) return NO;
     BOOL valid = UNLiveValid();
     if (valid && gReactionsWired) return NO;
@@ -2302,6 +2496,7 @@ static BOOL UNStopInlineAction(id actionsView) {
 static id UNAccountForTweetScreen(id account, long long statusID, id viewModel) {
     @try {
         if (!gBLive || !UNLiveValid() || !UNLiveOnTop()) return account;
+        if (!UNSplitSaysB()) return account;  // 7.3.199: opened from A's half
         NSString* accountID = UNAccountID(account);
         if (!accountID || ![accountID isEqualToString:UNAccountID(UNCurrentAccount())]) return account;
         BOOL known = NO;
@@ -2465,6 +2660,8 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
                       (unsigned long)gReactionsBlocked];
     [out appendFormat:@"B layout: %@\n", UNLiveGeometry()];
     [out appendFormat:@"B tabs (모두/멘션): %@\n", gStripNote];
+    [out appendFormat:@"split (반반 보기): setting %d, %@, last touch %@\n", UNSplitOn(), gLiveSplit ? gSplitNote : @"not shown",
+                      gSplitTouchSide == 2 ? @"B's half" : gSplitTouchSide == 1 ? @"A's half" : @"-"];
     [out appendFormat:@"title: %@\n", gTitleNote];
     [out appendFormat:@"-- B (on screen) --\n%@\n", UNSectionsText(gBLiveSections, gBLiveListClass, gBLiveUpdates, @"(not shown)")];
     [out appendFormat:@"-- B (off screen) --\n%@\n-- A (on screen) --\n%@\n",
@@ -2496,7 +2693,8 @@ static BOOL UNIsSilentList(id controller) {
     %orig;
     @try {
         UIViewController* controller = (UIViewController*)self;
-        if (controller == gBNotifController || controller == gBLive) return;
+        // 7.3.199: A's half is a screen of ours too, not A's tab.
+        if (controller == gBNotifController || controller == gBLive || controller == gALive) return;
         if (!UNActive()) {
             // 7.3.151: a single account in use: X's own screen, nothing of ours.
             UNDeactivate(@"notifications tab appeared with unified off");

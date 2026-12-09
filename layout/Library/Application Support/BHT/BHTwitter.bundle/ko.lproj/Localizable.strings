@@ -617,6 +617,8 @@
 "KEMO_UNIFIED_PART_HISTORY_DETAIL" = "이전 내역 탭에서 B의 내역도 볼 수 있습니다. 끄면 A 내역만 보입니다.";
 "KEMO_UNIFIED_PART_DM_TITLE" = "메시지 계정 묻기";
 "KEMO_UNIFIED_PART_DM_DETAIL" = "프로필에서 메시지를 보낼 때 어느 계정으로 보낼지 묻습니다. 끄면 지금 쓰는 계정(A)으로 보냅니다.";
+"KEMO_UNIFIED_SPLIT_TITLE" = "반반 보기 (보너스)";
+"KEMO_UNIFIED_SPLIT_DETAIL" = "알림 탭을 좌우 반으로 나눠 왼쪽에 A 알림, 오른쪽에 B 알림을 같이 보여 줍니다. 글씨는 작아집니다. 각 칸에서 한 반응과 답글은 그 칸의 계정으로 나갑니다.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "항상 계정 묻기";
 "HOME_TIMELINE_UNDO_REFRESH_LABEL" = "새로고침 되돌리기";
 "HOME_TIMELINE_REDO_REFRESH_LABEL" = "다시 새로고침";

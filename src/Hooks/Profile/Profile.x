@@ -119,3 +119,41 @@
 }
 
 %end
+
+// MARK: - "전체" as the profile's first tab
+//
+// 7.3.204: a profile opened on "게시물" (posts only); it opens on "전체"
+// now. Read from the 12.48 T1Twitter binary:
+// - -[T1ProfileDisplayNormalMainContentProvider contentMainEntries] puts
+//   allPostsEntry (USER_PROFILE_ALL_TAB_LABEL, "전체") and tweetsOnlyEntry
+//   (USER_TWEETS_COUNT_LABEL, "게시물") in the first tab group.
+// - -[T1ProfileViewController _t1_landingEntryForProvider:] (@24@0:8@16) picks
+//   the tab a profile opens on: the videos or articles tab when that was kept,
+//   otherwise tweetsOnlyEntry. -_updateDisplayForCurrentState selects it.
+// Only that default is changed; a kept videos/articles tab stays as X has it.
+
+%hook T1ProfileViewController
+
+- (id)_t1_landingEntryForProvider:(id)provider {
+    id entry = %orig;
+    @try {
+        SEL tweetsOnly = NSSelectorFromString(@"tweetsOnlyEntry");
+        SEL allPosts = NSSelectorFromString(@"allPostsEntry");
+        if (!entry || ![provider respondsToSelector:tweetsOnly] || ![provider respondsToSelector:allPosts]) return entry;
+        if (entry != ((id (*)(id, SEL))objc_msgSend)(provider, tweetsOnly)) return entry;
+        id all = ((id (*)(id, SEL))objc_msgSend)(provider, allPosts);
+        // Only when "전체" is really one of the provider's tabs.
+        NSArray* groups = [provider respondsToSelector:NSSelectorFromString(@"contentMainEntries")]
+                              ? ((id (*)(id, SEL))objc_msgSend)(provider, NSSelectorFromString(@"contentMainEntries"))
+                              : nil;
+        if (!all || ![groups isKindOfClass:[NSArray class]]) return entry;
+        for (id group in groups) {
+            if ([group isKindOfClass:[NSArray class]] && [(NSArray*)group containsObject:all]) return all;
+        }
+    } @catch (NSException* exception) {
+        NSLog(@"[BHT] profile all tab: %@", exception.name);
+    }
+    return entry;
+}
+
+%end

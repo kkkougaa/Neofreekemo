@@ -39,7 +39,8 @@ static NSString* ExactSearchText(NSString* text) {
         if (quoted) {
             textField.text = quoted;
             SEL changed = NSSelectorFromString(@"textFieldEditingChanged");
-            if ([self respondsToSelector:changed]) ((void (*)(id, SEL))objc_msgSend)(self, changed);
+            id bar = (id)self;
+            if ([bar respondsToSelector:changed]) ((void (*)(id, SEL))objc_msgSend)(bar, changed);
         }
     } @catch (NSException* exception) {
         NSLog(@"[BHT] exact search: %@", exception.name);

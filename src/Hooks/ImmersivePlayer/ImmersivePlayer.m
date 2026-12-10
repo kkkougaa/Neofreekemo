@@ -1,5 +1,28 @@
 #import "ImmersivePlayer.h"
 
+void BHTRestoreVideoTimestamp(UIView* controls) {
+    if (![BHTSettings boolForKey:@"restore_video_timestamp"]) return;
+
+    Ivar modeIvar = class_getInstanceVariable([controls class], "progressLabelMode");
+    if (!modeIvar) return;
+
+    Ivar defaultAppliedIvar = class_getInstanceVariable([controls class], "hasAppliedDefaultProgressLabelMode");
+    uint8_t* storage = (uint8_t*)(__bridge void*)controls;
+    uint8_t* defaultApplied = defaultAppliedIvar ? storage + ivar_getOffset(defaultAppliedIvar) : NULL;
+    static char restoredTimestampKey;
+
+    if (objc_getAssociatedObject(controls, &restoredTimestampKey) &&
+        (!defaultApplied || (*defaultApplied & 1))) {
+        return;
+    }
+
+    storage[ivar_getOffset(modeIvar)] = ProgressLabelModeTotal;
+    // Prevent the next state update from replacing our default.
+    if (defaultApplied) *defaultApplied = 1;
+    objc_setAssociatedObject(controls, &restoredTimestampKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static const uint8_t* immersiveCardStateMetadata(void) {
     static const uint8_t* metadata;
     static dispatch_once_t once;
@@ -99,8 +122,6 @@ void togglePlayback(TAVPlayer* player) {
         [player playOrReplay]; // replays instead of no-oping at end of video
     }
 }
-
-// MARK: - Dim behind the video controls (NeoFreeBird 5171b81)
 
 // The app owns the controls' container and may replace or reparent it.
 @interface BHTVideoControlsBackground : NSObject

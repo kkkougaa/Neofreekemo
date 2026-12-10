@@ -32,5 +32,14 @@ xcrun --sdk macosx clang -fobjc-arc -fblocks -Isrc \
 
 "$TEST_DIR/TerminologyTests"
 
+xcrun --sdk macosx clang -Isrc -framework CoreGraphics \
+    tests/TimelineLayoutTests.c -o "$TEST_DIR/TimelineLayoutTests"
+"$TEST_DIR/TimelineLayoutTests"
+
+xcrun --sdk macosx clang -fobjc-arc -fblocks -Isrc -framework Foundation \
+    tests/ConversationOrderTests.m src/Hooks/ReplySorting/ConversationOrder.m \
+    -o "$TEST_DIR/ConversationOrderTests"
+"$TEST_DIR/ConversationOrderTests"
+
 # The unified timeline's merge arithmetic (plain C).
 ./tests/run_merge_core_test.sh

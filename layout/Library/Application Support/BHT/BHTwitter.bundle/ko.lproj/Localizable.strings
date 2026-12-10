@@ -645,3 +645,17 @@
 
 "KEMO_UNIFIED_PAGE_TITLE" = "A/B 통합 모드";
 "KEMO_UNIFIED_PAGE_SUBTITLE" = "두 계정의 타임라인·알림을 하나로 보기";
+
+/* NeoFreeBird 7.4.1 */
+"CUSTOM_REFRESH_PULL_SOUND_TITLE" = "새로고침 당길 때 소리 가져오기";
+"CUSTOM_REFRESH_POP_SOUND_TITLE" = "새로고침 될 때 소리 가져오기";
+"CUSTOM_REFRESH_SOUND_FAILED_TITLE" = "새로고침 소리를 가져오지 못했어요";
+"CUSTOM_REFRESH_SOUND_TOO_LONG" = "고른 소리가 너무 길어요. 1.5초 이하여야 해요.";
+"WIDE_TIMELINE_MARGINS_TITLE" = "타임라인 양옆 여백 넓히기";
+"WIDE_TIMELINE_MARGINS_DETAIL" = "펼친 iPhone Duo에서 트윗 양옆에 여백을 둬요. 끄면 화면 폭을 다 써요. 앱을 다시 시작해야 적용돼요.";
+"WIDE_TIMELINE_MARGINS_RESTART_ALERT_MESSAGE" = "타임라인 여백 설정을 적용하려면 앱을 다시 시작하세요.";
+"WEB_LOGIN_FINISH_ACTION" = "로그인 마치기";
+"WEB_LOGIN_NOT_READY_TITLE" = "로그인을 마치지 못했어요";
+"WEB_LOGIN_SESSION_NOT_READY_MESSAGE" = "로그인 세션이 아직 준비되지 않았어요. 이 페이지에서 로그인을 끝낸 뒤 '로그인 마치기'를 다시 눌러 주세요.";
+"WEB_LOGIN_ACCOUNT_NOT_READY_MESSAGE" = "로그인은 됐지만 계정 정보가 아직 준비되지 않았어요. 이 창에서 홈 타임라인을 열고 다 불러올 때까지 기다린 뒤 '로그인 마치기'를 다시 눌러 주세요.";
+"WEB_LOGIN_HANDOFF_FAILED_MESSAGE" = "로그인 세션은 찾았지만 앱에 계정을 추가하지 못했어요. '로그인 마치기'를 눌러 다시 시도해 주세요.";

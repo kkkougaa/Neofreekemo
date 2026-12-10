@@ -35,7 +35,7 @@
 "RESTORE_TAB_LABELS_TITLE" = "导航标签";
 "RESTORE_TAB_LABELS_DETAIL" = "在导航图标下方显示文字标签，如旧版 Twitter。";
 "ENABLE_DIM_THEME_TITLE" = "启用暗色主题";
-"ENABLE_DIM_THEME_DETAIL" = "恢复被移除的 Twitter 暗色主题。需要启用深色模式并重启。";
+"ENABLE_DIM_THEME_DETAIL" = "恢复被移除的 Twitter 暗色主题。需要启用深色模式。";
 "CUSTOM_FONTS_TITLE" = "自定义字体";
 "CUSTOM_FONTS_DETAIL" = "为 Twitter 选择一个自定义字体。";
 "REGULAR_FONTS_PICKER_OPTION_TITLE" = "选择字体";
@@ -65,10 +65,18 @@
 "HIDE_TWEET_BUTTON_DETAIL" = "从导航栏中移除发推按钮。";
 "HIDE_RETWEETS_TITLE" = "隐藏转推";
 "HIDE_RETWEETS_DETAIL" = "隐藏时间线中的转推。";
+"HIDE_AI_TWEETS_TITLE" = "隐藏 AI 推文";
+"HIDE_AI_TWEETS_DETAIL" = "在你的时间线隐藏包含“由AI生成”标签的推文。";
+"HIDE_PAID_TWEETS_TITLE" = "隐藏付费合作推文";
+"HIDE_PAID_TWEETS_DETAIL" = "在你的时间线隐藏包含“付费合作”标签的推文。";
 "HIDE_QUOTE_TWEETS_TITLE" = "隐藏引用推文";
 "HIDE_QUOTE_TWEETS_DETAIL" = "隐藏时间线中的引用推文。";
 "HIDE_VERIFIED_TWEETS_TITLE" = "隐藏已认证账号的推文";
 "HIDE_VERIFIED_TWEETS_DETAIL" = "在时间线和回复中隐藏已认证账号的推文，除非作者在同一帖子中回复了他们或你关注了该账号。";
+"HIDE_VIDEO_HISTORY_TITLE" = "隐藏历史中的视频标签页";
+"HIDE_VIDEO_HISTORY_DETAIL" = "重启应用后，从历史中移除视频标签页。";
+"HIDE_ARTICLE_HISTORY_TITLE" = "隐藏历史中的文章标签页";
+"HIDE_ARTICLE_HISTORY_DETAIL" = "重启应用后，从历史中移除文章标签页。";
 "RESTORE_REFRESH_SOUNDS_TITLE" = "下拉刷新音效";
 
 /* grok */
@@ -180,6 +188,8 @@
 "UPLOAD_FULL_HD_VIDEOS_DETAIL" = "解锁以 1080p 上传视频的能力。";
 "CUSTOM_SEND_SOUND_TITLE" = "导入发送声音";
 "CUSTOM_SEND_SOUND_DEFAULT" = "未选择自定义声音";
+"CUSTOM_REFRESH_PULL_SOUND_TITLE" = "导入下拉刷新声音";
+"CUSTOM_REFRESH_POP_SOUND_TITLE" = "导入刷新弹出声音";
 "BYPASS_AGE_VERIFICATION_TITLE" = "绕过年龄验证";
 "BYPASS_AGE_VERIFICATION_DETAIL" = "跳过敏感内容的年龄验证流程。";
 "REPLY_SORTING_TITLE" = "不排序回复";
@@ -225,10 +235,15 @@
 
 "MODERN_SETTINGS_EXPERIMENTAL_TITLE" = "实验室";
 "MODERN_SETTINGS_EXPERIMENTAL_SUBTITLE" = "试用正在测试的新功能。";
+"WIDE_TIMELINE_MARGINS_TITLE" = "宽屏时间线边距";
+"WIDE_TIMELINE_MARGINS_DETAIL" = "在展开的 iPhone Duo 上为帖子两侧留白。关闭后使用全屏宽度。需要重启应用。";
+"WIDE_TIMELINE_MARGINS_RESTART_ALERT_MESSAGE" = "请重启应用以应用时间线边距设置。";
 "REPLY_IN_WEBVIEW_TITLE" = "在网页视图中回复";
 "REPLY_IN_WEBVIEW_DETAIL" = "在网页视图中打开回复框以避开 attestation。";
 "LIQUID_GLASS_TITLE" = "启用 Liquid Glass";
 "LIQUID_GLASS_DETAIL" = "启用 X 的新 Liquid Glass 界面。这是一项实验性设计，可能会导致问题。";
+"VERTICAL_TAB_RAIL_TITLE" = "垂直标签栏";
+"VERTICAL_TAB_RAIL_DETAIL" = "将标签栏和发帖按钮移至屏幕侧边的垂直栏中。需要 X 12.46 或更高版本。";
 
 /* web */
 
@@ -272,7 +287,10 @@
 "POST_INTERACTIONS_UNROUNDED_COUNTS_TITLE" = "引用：%lld  转推：%lld";
 "RESTORE_TWEET_LABELS_TITLE" = "显示推文来源";
 "RESTORE_TWEET_LABELS_DETAIL" = "显示推文是从哪个客户端发布的（来自 @nyaathea）。";
+"LIQUID_GLASS_RESTART_ALERT_TITLE" = "需要重启";
 "LIQUID_GLASS_RESTART_ALERT_MESSAGE" = "Liquid Glass 设计需要重新启动才能生效。";
+"VERTICAL_TAB_RAIL_RESTART_ALERT_MESSAGE" = "垂直标签栏需要重新启动才能生效。";
+"LIQUID_GLASS_RESTART_ALERT_RESTART_BUTTON" = "重新启动";
 "DEVELOPER_SECTION_HEADER_TITLE" = "开发者";
 "CUSTOM_FONTS_NAVIGATION_BUTTON_TITLE" = "自定义字体";
 "CUSTOM_FONTS_MENU_TITLE" = "\n选择字体";
@@ -299,9 +317,6 @@
 "CUSTOM_TAB_BAR_GRID_DETAIL" = "点按目的地可添加或移除。拖动下方栏可重新排序。";
 "CUSTOM_TAB_BAR_RESET_MESSAGE" = "您确定要将导航栏恢复为默认设置吗？";
 "REFRESH_PILL_TEXT" = "已发帖";
-"DIM_THEME_RESTART_ALERT_TITLE" = "需要重启";
-"DIM_THEME_RESTART_ALERT_MESSAGE" = "暗色主题需要重启才能生效。";
-"DIM_THEME_RESTART_ALERT_RESTART_BUTTON" = "重启";
 "HIDE_QUICK_COMPOSE_TITLE" = "隐藏快速撰写";
 "HIDE_QUICK_COMPOSE_DETAIL" = "从导航栏中移除“快速撰写”按钮（仅在 Liquid Glass 上）。";
 "MODERN_SETTINGS_PLACEHOLDER_TEXT" = "这里暂时还没有内容。";
@@ -324,6 +339,11 @@
 "PASSWORD_LABEL" = "密码";
 "LOG_IN_ACTION_LABEL" = "登录";
 "LOG_IN_TITLE" = "登录";
+"WEB_LOGIN_FINISH_ACTION" = "完成登录";
+"WEB_LOGIN_NOT_READY_TITLE" = "无法完成登录";
+"WEB_LOGIN_SESSION_NOT_READY_MESSAGE" = "你的登录会话尚未就绪。请在此页面完成登录，然后再次点按“完成登录”。";
+"WEB_LOGIN_ACCOUNT_NOT_READY_MESSAGE" = "你已登录，但账户详情尚未就绪。请在此窗口中打开你的主时间线，等待加载完成，然后再次点按“完成登录”。";
+"WEB_LOGIN_HANDOFF_FAILED_MESSAGE" = "已找到你的登录会话，但应用无法添加你的账户。点按“完成登录”重试。";
 "LEGACY_LOGIN_CLASSES_MISSING_MESSAGE" = "缺少登录相关类。";
 "LEGACY_LOGIN_BUILD_COMMAND_FAILED_MESSAGE" = "无法构建命令。";
 "LEGACY_LOGIN_CRASH_AVOIDED_TITLE" = "已避免崩溃";
@@ -353,6 +373,8 @@
 "SETTINGS_RESET_SUCCESS_MESSAGE" = "所有设置已恢复。重启应用使所有更改生效。";
 "CUSTOM_SEND_SOUND_FAILED_TITLE" = "发送声音导入失败";
 "CUSTOM_SEND_SOUND_TOO_LONG" = "你选择的声音太长了。它必须不超过 7 秒。";
+"CUSTOM_REFRESH_SOUND_FAILED_TITLE" = "刷新声音导入失败";
+"CUSTOM_REFRESH_SOUND_TOO_LONG" = "你选择的声音太长了。它必须不超过 1.5 秒。";
 "SETTINGS_EXPORT_FAILED_TITLE" = "导出失败";
 "SETTINGS_EXPORT_WRITE_FAILED" = "无法创建设置文件。";
 "SETTINGS_IMPORT_CONFIRM_TITLE" = "导入设置？";

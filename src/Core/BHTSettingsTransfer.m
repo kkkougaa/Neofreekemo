@@ -33,7 +33,9 @@ static NSString* const kVisibleTabsKey = @"bh_tabs_visible";
 static NSString* const kAppIconKey = @"bh_last_selected_app_icon";
 static NSString* const kPrimaryIconSentinel = @"PrimaryIcon";
 
-static NSArray* skippedKeys = @[@"custom_send_sound_name"];
+static NSArray* skippedKeys = @[@"custom_send_sound_name",
+                                @"custom_refresh_pull_sound_name",
+                                @"custom_refresh_pop_sound_name"];
 
 // kemo (this fork) lists kept straight in NSUserDefaults by their own stores,
 // outside the settings registry. Account logins, Spotify tokens, drafts,

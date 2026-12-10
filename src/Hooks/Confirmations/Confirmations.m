@@ -24,9 +24,6 @@ void PlayCustomSendSound(void) {
     }
 }
 
-// Set while a block confirmation alert is expected, so the alert can be
-// answered without being shown (Fast block/mute, below).
-
 // MARK: - Compose account banner (display only)
 
 // 7.3.181: the banner names the account the composer itself will send as, not

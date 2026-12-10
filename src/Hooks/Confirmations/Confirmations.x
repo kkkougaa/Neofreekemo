@@ -147,6 +147,9 @@ extern void NFBDraftNoteSent(UIViewController* composer);
 
 // MARK: - Fast block/mute
 
+static __thread BOOL awaitingBlockAlert;
+static char blockConfirmationKey;
+
 %hook TFNTwitterAccount
 
 - (BOOL)isXDSAlertBlockUserEnabled {
@@ -209,6 +212,37 @@ extern void NFBDraftNoteSent(UIViewController* composer);
     } @finally {
         awaitingBlockAlert = saved;
     }
+}
+
+%end
+
+%hook UIAlertController
+
+- (UIAlertAction*)tfn_addActionWithTitle:(NSString*)title
+                                   style:(UIAlertActionStyle)style
+                                 handler:(void (^)(UIAlertAction*))handler {
+    UIAlertAction* action = %orig;
+    if (awaitingBlockAlert && style == UIAlertActionStyleDestructive && handler && action) {
+        __weak UIAlertAction* blockAction = action;
+        objc_setAssociatedObject(self, &blockConfirmationKey, ^{ handler(blockAction); }, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
+    return action;
+}
+
+- (void)tfn_presentFromViewController:(UIViewController*)viewController {
+    if (!awaitingBlockAlert) {
+        return %orig;
+    }
+
+    void (^confirm)(void) = objc_getAssociatedObject(self, &blockConfirmationKey);
+    if (!confirm) {
+        return %orig;
+    }
+
+    // Run X's action once and allow its follow-up alerts to present normally.
+    awaitingBlockAlert = NO;
+    objc_setAssociatedObject(self, &blockConfirmationKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    confirm();
 }
 
 %end

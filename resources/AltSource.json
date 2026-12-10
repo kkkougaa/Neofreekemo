@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.205",
+  "subtitle": "NeoFreeBird version 7.3.206",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.205",
+      "subtitle": "NeoFreeBird version 7.3.206",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.205",
-          "buildVersion": "205",
-          "date": "2026-12-10T06:07:45Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.205/NeoFreeBird-Twitter-sideloaded_7.3.205_12.48.ipa",
-          "size": 273586748,
+          "version": "7.3.206",
+          "buildVersion": "206",
+          "date": "2026-12-10T07:45:44Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.206/NeoFreeBird-Twitter-sideloaded_7.3.206_12.48.ipa",
+          "size": 273589882,
           "minOSVersion": "15.0",
-          "localizedDescription": "원본 NeoFreeBird 7.4.1을 합쳤어요: 새로고침 소리 바꾸기, 새로고침 되돌리기·다시 하기, 리스트에서 차단한 계정 숨기기, 웹 로그인 '로그인 마치기' 버튼, iPhone Duo 타임라인 여백, 민감한 미디어·빠른 차단·좋아요순 정렬·미디어 저장 수정 등."
+          "localizedDescription": "필터 키워드를 기간을 정해서 숨길 수 있어요(1시간·하루·일주일·한 달·지울 때까지). 스포 방지용 임시 뮤트예요. 목록에 남은 시간이 보이고, 누르면 기간을 바꿀 수 있어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.205",
-      "versionDate": "2026-12-10T06:07:45Z",
-      "versionDescription": "원본 NeoFreeBird 7.4.1을 합쳤어요: 새로고침 소리 바꾸기, 새로고침 되돌리기·다시 하기, 리스트에서 차단한 계정 숨기기, 웹 로그인 '로그인 마치기' 버튼, iPhone Duo 타임라인 여백, 민감한 미디어·빠른 차단·좋아요순 정렬·미디어 저장 수정 등.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.205/NeoFreeBird-Twitter-sideloaded_7.3.205_12.48.ipa",
-      "size": 273586748
+      "version": "7.3.206",
+      "versionDate": "2026-12-10T07:45:44Z",
+      "versionDescription": "필터 키워드를 기간을 정해서 숨길 수 있어요(1시간·하루·일주일·한 달·지울 때까지). 스포 방지용 임시 뮤트예요. 목록에 남은 시간이 보이고, 누르면 기간을 바꿀 수 있어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.206/NeoFreeBird-Twitter-sideloaded_7.3.206_12.48.ipa",
+      "size": 273589882
     }
   ]
 }

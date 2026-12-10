@@ -234,6 +234,11 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                       @"default": @NO,
                       @"type": @"toggle"},
                     @{
+                        @"key": @"kemo_save_source",
+                        @"default": @NO,
+                        @"type": @"toggle"
+                    },
+                    @{
                         @"key": @"disable_video_captions",
                         @"default": @NO,
                         @"type": @"toggle"

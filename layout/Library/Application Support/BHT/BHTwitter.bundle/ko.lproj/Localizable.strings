@@ -90,6 +90,8 @@
 "DOWNLOAD_ALL_VIDEOS_DETAIL" = "트윗에 포함된 모든 동영상을 한 번에 다운로드하는 옵션을 추가합니다.";
 "DIRECT_SAVE_TITLE" = "'사진'에 저장";
 "DIRECT_SAVE_DETAIL" = "저장한 동영상이 사진 앱으로 바로 저장됩니다.";
+"KEMO_SAVE_SOURCE_TITLE" = "저장한 사진에 출처 남기기";
+"KEMO_SAVE_SOURCE_DETAIL" = "사진을 꾹 눌러 저장하면 그 트윗 주소(x.com/i/status/…)를 사진 정보(메타데이터)에 적어 둡니다. 화질은 그대로입니다.";
 "DISABLE_VIDEO_CAPTIONS_TITLE" = "비디오 자막 비활성화";
 "AUTO_HIGHEST_LOAD_TITLE" = "고품질 미디어";
 "AUTO_HIGHEST_LOAD_DETAIL" = "항상 가능한 최대 해상도로 사진과 비디오를 불러옵니다.";

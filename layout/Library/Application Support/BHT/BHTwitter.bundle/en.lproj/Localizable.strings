@@ -102,6 +102,8 @@
 "DOWNLOAD_ALL_VIDEOS_DETAIL" = "Add an option to download every video in a Tweet.";
 "DIRECT_SAVE_TITLE" = "Save to Photos";
 "DIRECT_SAVE_DETAIL" = "Videos you save will go straight to your Photos app.";
+"KEMO_SAVE_SOURCE_TITLE" = "Note the source in saved photos";
+"KEMO_SAVE_SOURCE_DETAIL" = "When you save a photo, the address of its post (x.com/i/status/…) is written into the photo's metadata. The picture itself is unchanged.";
 "DISABLE_VIDEO_CAPTIONS_TITLE" = "No video captions";
 "AUTO_HIGHEST_LOAD_TITLE" = "High-quality media";
 "AUTO_HIGHEST_LOAD_DETAIL" = "Always load photos and videos in the highest resolution possible.";

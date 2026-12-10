@@ -27,6 +27,7 @@ extern NSString* NFBUnifiedTimelineDebugText(void);
 extern NSString* NFBUnifiedHealthText(void);
 #import "Core/NFBStorage.h"
 extern NSString* NFBConnectorTidyText(void);
+extern NSString* NFBSaveSourceDebugText(void);
 extern NSString* NFBUnifiedNotificationsDebugText(void);
 extern NSString* NFBUnifiedProfileDebugText(void);
 extern NSString* NFBUnifiedGuardDebugText(void);
@@ -822,6 +823,7 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     // 7.3.185: what the app container holds ("Other" in X's storage screen).
     [out appendFormat:@"== STORAGE ==%c%@%c", 10, NFBStorageText(), 10];
     [out appendFormat:@"== CONVERSATION LINES ==%c%@%c", 10, NFBConnectorTidyText(), 10];
+    [out appendFormat:@"== SAVE SOURCE ==%c%@%c", 10, NFBSaveSourceDebugText(), 10];
     // First, so it survives a paste that gets cut short.
     DumpFonts(out);
     DumpBodyFonts(window, out);

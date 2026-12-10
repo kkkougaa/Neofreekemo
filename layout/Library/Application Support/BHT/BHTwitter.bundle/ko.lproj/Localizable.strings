@@ -383,6 +383,16 @@
 "KEMO_FILTER_USERS_TITLE" = "필터 유저";
 "KEMO_FILTER_ADD_TITLE" = "항목 추가";
 "KEMO_FILTER_INVALID_PATTERN_TITLE" = "올바른 정규식이 아닙니다.";
+"KEMO_FILTER_DURATION_TITLE" = "얼마 동안 숨길까요?";
+"KEMO_FILTER_DURATION_HOUR" = "1시간";
+"KEMO_FILTER_DURATION_DAY" = "하루";
+"KEMO_FILTER_DURATION_WEEK" = "일주일";
+"KEMO_FILTER_DURATION_MONTH" = "한 달";
+"KEMO_FILTER_DURATION_FOREVER" = "지울 때까지";
+"KEMO_FILTER_REMAINING_MINUTES" = "%ld분 남음";
+"KEMO_FILTER_REMAINING_HOURS" = "%ld시간 남음";
+"KEMO_FILTER_REMAINING_DAYS" = "%ld일 남음";
+"KEMO_FILTER_KEYWORDS_FOOTER" = "키워드를 추가할 때 숨길 기간을 고를 수 있어요. 기간이 끝나면 목록에서 저절로 빠져요. 키워드를 누르면 기간을 바꿀 수 있어요.";
 "KEMO_KEYWORD_ADD_TITLE" = "키워드 추가";
 "KEMO_SHAKE_DUMP_TITLE" = "볼륨을 내려서 화면 구조 복사";
 "KEMO_EVENTS_TITLE" = "행사 일정 (D-day)";

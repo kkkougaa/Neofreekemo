@@ -441,6 +441,16 @@
 "KEMO_FILTER_USERS_TITLE" = "フィルターユーザー";
 "KEMO_FILTER_ADD_TITLE" = "項目を追加";
 "KEMO_FILTER_INVALID_PATTERN_TITLE" = "有効な正規表現ではありません。";
+"KEMO_FILTER_DURATION_TITLE" = "どのくらい非表示にしますか？";
+"KEMO_FILTER_DURATION_HOUR" = "1時間";
+"KEMO_FILTER_DURATION_DAY" = "1日";
+"KEMO_FILTER_DURATION_WEEK" = "1週間";
+"KEMO_FILTER_DURATION_MONTH" = "1か月";
+"KEMO_FILTER_DURATION_FOREVER" = "削除するまで";
+"KEMO_FILTER_REMAINING_MINUTES" = "残り%ld分";
+"KEMO_FILTER_REMAINING_HOURS" = "残り%ld時間";
+"KEMO_FILTER_REMAINING_DAYS" = "残り%ld日";
+"KEMO_FILTER_KEYWORDS_FOOTER" = "キーワードを追加するときに非表示の期間を選べます。期間が終わると自動でリストから外れます。キーワードをタップすると期間を変更できます。";
 "KEMO_KEYWORD_ADD_TITLE" = "Add keyword";
 "KEMO_SHAKE_DUMP_TITLE" = "Press volume down to copy screen outline";
 "KEMO_EVENTS_TITLE" = "Event countdowns (D-day)";

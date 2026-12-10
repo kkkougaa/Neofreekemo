@@ -448,6 +448,16 @@
 "KEMO_FILTER_USERS_TITLE" = "Filter users";
 "KEMO_FILTER_ADD_TITLE" = "Add entry";
 "KEMO_FILTER_INVALID_PATTERN_TITLE" = "That is not a valid regular expression.";
+"KEMO_FILTER_DURATION_TITLE" = "Hide for how long?";
+"KEMO_FILTER_DURATION_HOUR" = "1 hour";
+"KEMO_FILTER_DURATION_DAY" = "1 day";
+"KEMO_FILTER_DURATION_WEEK" = "1 week";
+"KEMO_FILTER_DURATION_MONTH" = "1 month";
+"KEMO_FILTER_DURATION_FOREVER" = "Until removed";
+"KEMO_FILTER_REMAINING_MINUTES" = "%ld min left";
+"KEMO_FILTER_REMAINING_HOURS" = "%ld h left";
+"KEMO_FILTER_REMAINING_DAYS" = "%ld days left";
+"KEMO_FILTER_KEYWORDS_FOOTER" = "Pick how long to hide a keyword when you add it. When the time is up it leaves the list by itself. Tap a keyword to change its time.";
 "KEMO_KEYWORD_ADD_TITLE" = "Add keyword";
 "KEMO_SHAKE_DUMP_TITLE" = "Press volume down to copy screen outline";
 "KEMO_EVENTS_TITLE" = "Event countdowns (D-day)";

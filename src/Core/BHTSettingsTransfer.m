@@ -48,6 +48,7 @@ static NSString* const kKemoKeywordsKey = @"kemo_highlight_keywords"; // BHTKeyw
 static NSString* const kKemoFilterKeywordsKey = @"kemo_filter_keywords";   // BHTFilterRules
 static NSString* const kKemoFilterPatternsKey = @"kemo_filter_patterns";   // BHTFilterRules
 static NSString* const kKemoFilterUsersKey = @"kemo_filter_users";         // BHTFilterRules
+static NSString* const kKemoFilterExpiryKey = @"kemo_filter_keyword_expiry"; // BHTFilterRules
 static NSString* const kKemoBubbleOrderKey = @"kemo_account_bubble_order"; // AccountBubbles.x
 
 // The tab registry (every tab seen on this device) is deliberately absent: it
@@ -67,6 +68,7 @@ static NSDictionary<NSString*, Class>* BHTExtraTransferableKeys(void) {
             kKemoFilterKeywordsKey: [NSArray class],
             kKemoFilterPatternsKey: [NSArray class],
             kKemoFilterUsersKey: [NSArray class],
+            kKemoFilterExpiryKey: [NSDictionary class],
             kKemoBubbleOrderKey: [NSArray class]
         };
     });
@@ -121,8 +123,11 @@ static BOOL BHTValueMatchesClass(id value, Class expected, NSString* key) {
     }
     if (expected == [NSDictionary class]) {
         for (id entryKey in (NSDictionary*)value) {
+            // The temporary keywords' times are numbers; every other
+            // dictionary holds strings.
+            Class valueClass = [key isEqualToString:kKemoFilterExpiryKey] ? [NSNumber class] : [NSString class];
             if (![entryKey isKindOfClass:[NSString class]] ||
-                ![((NSDictionary*)value)[entryKey] isKindOfClass:[NSString class]]) {
+                ![((NSDictionary*)value)[entryKey] isKindOfClass:valueClass]) {
                 return NO;
             }
         }

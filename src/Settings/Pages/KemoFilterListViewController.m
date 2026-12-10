@@ -45,6 +45,9 @@
             return [BHTFilterRules users];
         case KemoFilterListKindKeywords:
         default:
+            // Keywords whose time is up leave the list here, so the page
+            // shows only the ones still hiding posts.
+            [BHTFilterRules removeExpiredKeywords];
             return [BHTFilterRules keywords];
     }
 }
@@ -68,7 +71,6 @@
     [super viewDidLoad];
     self.title = [self localized:[self titleKey]];
     self.entries = [[self storedEntries] mutableCopy];
-    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"Entry"];
 
     __weak KemoFilterListViewController* weakSelf = self;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -123,8 +125,70 @@
                                      [strongSelf.entries addObject:entry];
                                      [strongSelf save];
                                      [strongSelf.tableView reloadData];
+                                     if (strongSelf.kind == KemoFilterListKindKeywords) {
+                                         [strongSelf promptDurationForKeyword:entry sourceRow:nil];
+                                     }
                                  }]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+#pragma mark - Temporary keywords
+
+// How long a keyword hides posts. "Until removed" is the default (a cancel
+// keeps whatever the keyword had), so the sheet never takes a keyword away.
+- (void)promptDurationForKeyword:(NSString*)keyword sourceRow:(NSIndexPath*)indexPath {
+    UIAlertController* sheet =
+        [UIAlertController alertControllerWithTitle:[self localized:@"KEMO_FILTER_DURATION_TITLE"]
+                                            message:keyword
+                                     preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray<NSArray*>* choices = @[
+        @[ @"KEMO_FILTER_DURATION_HOUR", @(60 * 60) ],
+        @[ @"KEMO_FILTER_DURATION_DAY", @(24 * 60 * 60) ],
+        @[ @"KEMO_FILTER_DURATION_WEEK", @(7 * 24 * 60 * 60) ],
+        @[ @"KEMO_FILTER_DURATION_MONTH", @(30 * 24 * 60 * 60) ],
+        @[ @"KEMO_FILTER_DURATION_FOREVER", @0 ],
+    ];
+    __weak KemoFilterListViewController* weakSelf = self;
+    for (NSArray* choice in choices) {
+        NSTimeInterval seconds = [choice[1] doubleValue];
+        [sheet addAction:[UIAlertAction actionWithTitle:[self localized:choice[0]]
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction* action) {
+                                                    NSDate* expiry = seconds > 0 ? [NSDate dateWithTimeIntervalSinceNow:seconds] : nil;
+                                                    [BHTFilterRules setExpiry:expiry forKeyword:keyword];
+                                                    [weakSelf.tableView reloadData];
+                                                }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:[self localized:@"CANCEL_ACTION_LABEL"]
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    UIPopoverPresentationController* popover = sheet.popoverPresentationController;
+    if (popover) {
+        UITableViewCell* cell = indexPath ? [self.tableView cellForRowAtIndexPath:indexPath] : nil;
+        if (cell) {
+            popover.sourceView = cell;
+            popover.sourceRect = cell.bounds;
+        } else {
+            popover.barButtonItem = self.navigationItem.rightBarButtonItem;
+        }
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+// "3시간 남음" for a temporary keyword, nil for one that stays.
+- (NSString*)remainingTextForKeyword:(NSString*)keyword {
+    NSDate* expiry = [BHTFilterRules expiryForKeyword:keyword];
+    if (!expiry) {
+        return nil;
+    }
+    NSTimeInterval left = MAX(0, expiry.timeIntervalSinceNow);
+    if (left >= 24 * 60 * 60) {
+        return [NSString stringWithFormat:[self localized:@"KEMO_FILTER_REMAINING_DAYS"], (long)ceil(left / (24 * 60 * 60))];
+    }
+    if (left >= 60 * 60) {
+        return [NSString stringWithFormat:[self localized:@"KEMO_FILTER_REMAINING_HOURS"], (long)ceil(left / (60 * 60))];
+    }
+    return [NSString stringWithFormat:[self localized:@"KEMO_FILTER_REMAINING_MINUTES"], (long)MAX(1, ceil(left / 60))];
 }
 
 - (void)showInvalidPatternAlert {
@@ -146,10 +210,30 @@
 
 - (UITableViewCell*)tableView:(UITableView*)tableView
         cellForRowAtIndexPath:(NSIndexPath*)indexPath {
-    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:@"Entry"
-                                                            forIndexPath:indexPath];
-    cell.textLabel.text = self.entries[indexPath.row];
+    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:@"Entry"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"Entry"];
+    }
+    NSString* entry = self.entries[indexPath.row];
+    cell.textLabel.text = entry;
+    cell.detailTextLabel.text =
+        self.kind == KemoFilterListKindKeywords ? [self remainingTextForKeyword:entry] : nil;
+    cell.selectionStyle =
+        self.kind == KemoFilterListKindKeywords ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     return cell;
+}
+
+- (NSString*)tableView:(UITableView*)tableView titleForFooterInSection:(NSInteger)section {
+    return self.kind == KemoFilterListKindKeywords ? [self localized:@"KEMO_FILTER_KEYWORDS_FOOTER"] : nil;
+}
+
+// A tap on a keyword picks a new time for it.
+- (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (self.kind != KemoFilterListKindKeywords || indexPath.row >= (NSInteger)self.entries.count) {
+        return;
+    }
+    [self promptDurationForKeyword:self.entries[indexPath.row] sourceRow:indexPath];
 }
 
 - (void)tableView:(UITableView*)tableView

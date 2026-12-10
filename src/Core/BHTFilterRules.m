@@ -8,6 +8,8 @@
 static NSString* const kFilterKeywordsKey = @"kemo_filter_keywords";
 static NSString* const kFilterPatternsKey = @"kemo_filter_patterns";
 static NSString* const kFilterUsersKey = @"kemo_filter_users";
+// keyword -> NSNumber (seconds since 1970) for the temporary keywords only.
+static NSString* const kFilterKeywordExpiryKey = @"kemo_filter_keyword_expiry";
 
 @implementation BHTFilterRules
 
@@ -20,12 +22,72 @@ static NSString* const kFilterUsersKey = @"kemo_filter_users";
     [[NSUserDefaults standardUserDefaults] setObject:list ?: @[] forKey:key];
 }
 
++ (NSDictionary<NSString*, NSNumber*>*)keywordExpiries {
+    NSDictionary* expiries = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kFilterKeywordExpiryKey];
+    return [expiries isKindOfClass:[NSDictionary class]] ? expiries : @{};
+}
+
+static BOOL KeywordIsExpired(NSString* keyword, NSDictionary<NSString*, NSNumber*>* expiries, NSTimeInterval now) {
+    NSNumber* until = expiries[keyword];
+    return [until isKindOfClass:[NSNumber class]] && until.doubleValue <= now;
+}
+
 + (NSArray<NSString*>*)keywords {
-    return [self listForKey:kFilterKeywordsKey];
+    NSArray<NSString*>* stored = [self listForKey:kFilterKeywordsKey];
+    NSDictionary<NSString*, NSNumber*>* expiries = [self keywordExpiries];
+    if (expiries.count == 0) {
+        return stored;
+    }
+    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+    NSMutableArray<NSString*>* active = [NSMutableArray arrayWithCapacity:stored.count];
+    for (NSString* keyword in stored) {
+        if (!KeywordIsExpired(keyword, expiries, now)) {
+            [active addObject:keyword];
+        }
+    }
+    return active;
 }
 
 + (void)setKeywords:(NSArray<NSString*>*)keywords {
     [self setList:keywords forKey:kFilterKeywordsKey];
+    // A removed keyword's time goes with it.
+    NSMutableDictionary* expiries = [[self keywordExpiries] mutableCopy];
+    for (NSString* keyword in expiries.allKeys) {
+        if (![keywords containsObject:keyword]) {
+            [expiries removeObjectForKey:keyword];
+        }
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:expiries forKey:kFilterKeywordExpiryKey];
+}
+
++ (NSDate*)expiryForKeyword:(NSString*)keyword {
+    NSNumber* until = [self keywordExpiries][keyword];
+    return [until isKindOfClass:[NSNumber class]] ? [NSDate dateWithTimeIntervalSince1970:until.doubleValue] : nil;
+}
+
++ (void)setExpiry:(NSDate*)expiry forKeyword:(NSString*)keyword {
+    if (keyword.length == 0) {
+        return;
+    }
+    NSMutableDictionary* expiries = [[self keywordExpiries] mutableCopy];
+    if (expiry) {
+        expiries[keyword] = @(expiry.timeIntervalSince1970);
+    } else {
+        [expiries removeObjectForKey:keyword];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:expiries forKey:kFilterKeywordExpiryKey];
+}
+
++ (void)removeExpiredKeywords {
+    NSDictionary<NSString*, NSNumber*>* expiries = [self keywordExpiries];
+    if (expiries.count == 0) {
+        return;
+    }
+    NSArray<NSString*>* stored = [self listForKey:kFilterKeywordsKey];
+    NSArray<NSString*>* active = [self keywords];
+    if (active.count != stored.count) {
+        [self setKeywords:active];
+    }
 }
 
 + (NSArray<NSString*>*)patterns {

@@ -222,8 +222,8 @@
 "REFRESH_PILL_LABEL_DETAIL" = "Adds the label back to the refresh pill when someone Tweets.";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_TITLE" = "Color Twitter icon";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_DETAIL" = "Applies the accent color to the Twitter icon in the top bar.";
-"BLUE_LAUNCH_SCREEN_TITLE" = "Restore blue launch screen";
-"BLUE_LAUNCH_SCREEN_DETAIL" = "Restores the original blue launch screen.";
+"BLUE_LAUNCH_SCREEN_TITLE" = "Launch screen in main colour";
+"BLUE_LAUNCH_SCREEN_DETAIL" = "Shows the old full-colour launch screen behind the logo, in your main colour (from the next launch after a change).";
 
 /* presets */
 

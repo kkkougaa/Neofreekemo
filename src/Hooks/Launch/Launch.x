@@ -6,16 +6,22 @@
     if (![BHTSettings boolForKey:@"blue_launch_screen"]) {
         return;
     }
+    UIColor* color = LaunchScreenColor();
     for (UIView* v in self.subviews) {
-        v.backgroundColor = twitterColor();
+        v.backgroundColor = color;
     }
-    self.layer.backgroundColor = twitterColor().CGColor;
+    self.layer.backgroundColor = color.CGColor;
     for (CALayer* layer in self.layer.sublayers) {
-        layer.backgroundColor = twitterColor().CGColor;
+        layer.backgroundColor = color.CGColor;
     }
 }
 
 %end
+
+%ctor {
+    %init;
+    StartRememberingLaunchColor();
+}
 
 // MARK: - LiveContainer startup hang (X 12.15+)
 //

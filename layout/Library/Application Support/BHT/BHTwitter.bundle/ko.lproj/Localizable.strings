@@ -200,8 +200,8 @@
 "REFRESH_PILL_LABEL_DETAIL" = "누군가 트윗하면 새로고침 알림에 라벨을 다시 표시합니다.";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_TITLE" = "트위터 아이콘 색 입히기";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_DETAIL" = "상단 바의 트위터 아이콘에 강조 색상을 적용합니다.";
-"BLUE_LAUNCH_SCREEN_TITLE" = "파란색 시작 화면 복원";
-"BLUE_LAUNCH_SCREEN_DETAIL" = "기존의 파란색 시작(로딩) 화면을 복원합니다.";
+"BLUE_LAUNCH_SCREEN_TITLE" = "시작 화면을 메인 컬러로";
+"BLUE_LAUNCH_SCREEN_DETAIL" = "옛 트위터처럼 로고 뒤를 꽉 채운 시작(로딩) 화면을 보여 줘요. 색은 고른 메인 컬러를 따라가요(바꾼 뒤 다음 실행부터).";
 
 /* presets */
 

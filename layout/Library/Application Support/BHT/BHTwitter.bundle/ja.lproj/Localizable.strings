@@ -220,8 +220,8 @@
 "REFRESH_PILL_LABEL_DETAIL" = "誰かがポストしたとき、更新ピルに「ポストしました」というラベルを再表示します。";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_TITLE" = "Xアイコンの色";
 "COLOR_TWITTER_ICON_IN_TOP_BAR_DETAIL" = "上部バーのXアイコンにアクセントカラーを適用します。";
-"BLUE_LAUNCH_SCREEN_TITLE" = "旧Twitterの青い起動画面を復元";
-"BLUE_LAUNCH_SCREEN_DETAIL" = "起動画面を以前の青いTwitterロゴのデザインに戻します。";
+"BLUE_LAUNCH_SCREEN_TITLE" = "起動画面をメインカラーに";
+"BLUE_LAUNCH_SCREEN_DETAIL" = "旧Twitterのようにロゴの背景を塗りつぶした起動画面にします。色は選んだメインカラーに合わせます（変更後は次回起動から）。";
 
 /* presets */
 

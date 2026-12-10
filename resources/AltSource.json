@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.206",
+  "subtitle": "NeoFreeBird version 7.3.207",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.206",
+      "subtitle": "NeoFreeBird version 7.3.207",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.206",
-          "buildVersion": "206",
-          "date": "2026-12-10T07:45:44Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.206/NeoFreeBird-Twitter-sideloaded_7.3.206_12.48.ipa",
-          "size": 273589882,
+          "version": "7.3.207",
+          "buildVersion": "207",
+          "date": "2026-12-10T08:04:57Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.207/NeoFreeBird-Twitter-sideloaded_7.3.207_12.48.ipa",
+          "size": 273590538,
           "minOSVersion": "15.0",
-          "localizedDescription": "필터 키워드를 기간을 정해서 숨길 수 있어요(1시간·하루·일주일·한 달·지울 때까지). 스포 방지용 임시 뮤트예요. 목록에 남은 시간이 보이고, 누르면 기간을 바꿀 수 있어요."
+          "localizedDescription": "시작 화면이 고른 메인 컬러로 칠해져요(설정 '시작 화면을 메인 컬러로'). 메인 컬러를 바꾸면 다음 실행부터 따라가요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.206",
-      "versionDate": "2026-12-10T07:45:44Z",
-      "versionDescription": "필터 키워드를 기간을 정해서 숨길 수 있어요(1시간·하루·일주일·한 달·지울 때까지). 스포 방지용 임시 뮤트예요. 목록에 남은 시간이 보이고, 누르면 기간을 바꿀 수 있어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.206/NeoFreeBird-Twitter-sideloaded_7.3.206_12.48.ipa",
-      "size": 273589882
+      "version": "7.3.207",
+      "versionDate": "2026-12-10T08:04:57Z",
+      "versionDescription": "시작 화면이 고른 메인 컬러로 칠해져요(설정 '시작 화면을 메인 컬러로'). 메인 컬러를 바꾸면 다음 실행부터 따라가요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.207/NeoFreeBird-Twitter-sideloaded_7.3.207_12.48.ipa",
+      "size": 273590538
     }
   ]
 }

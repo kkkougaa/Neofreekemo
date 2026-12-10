@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.202",
+  "subtitle": "NeoFreeBird version 7.3.203",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.202",
+      "subtitle": "NeoFreeBird version 7.3.203",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.202",
-          "buildVersion": "202",
-          "date": "2026-12-09T09:56:40Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.202/NeoFreeBird-Twitter-sideloaded_7.3.202_12.48.ipa",
-          "size": 273541711,
+          "version": "7.3.203",
+          "buildVersion": "203",
+          "date": "2026-12-10T02:03:53Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.203/NeoFreeBird-Twitter-sideloaded_7.3.203_12.48.ipa",
+          "size": 273550314,
           "minOSVersion": "15.0",
-          "localizedDescription": "홈 팔로잉 반반 보기가 열리다가 바로 닫히던 문제를 고쳤어요(확인 중)."
+          "localizedDescription": "사진을 꾹 눌러 저장하면 트윗 주소를 사진 정보에 남기는 스위치를 넣었어요(미디어 설정, 기본은 꺼짐)."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.202",
-      "versionDate": "2026-12-09T09:56:40Z",
-      "versionDescription": "홈 팔로잉 반반 보기가 열리다가 바로 닫히던 문제를 고쳤어요(확인 중).",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.202/NeoFreeBird-Twitter-sideloaded_7.3.202_12.48.ipa",
-      "size": 273541711
+      "version": "7.3.203",
+      "versionDate": "2026-12-10T02:03:53Z",
+      "versionDescription": "사진을 꾹 눌러 저장하면 트윗 주소를 사진 정보에 남기는 스위치를 넣었어요(미디어 설정, 기본은 꺼짐).",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.203/NeoFreeBird-Twitter-sideloaded_7.3.203_12.48.ipa",
+      "size": 273550314
     }
   ]
 }

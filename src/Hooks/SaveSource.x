@@ -9,6 +9,12 @@
 #import <objc/runtime.h>
 #import "HookHelpers.h"
 
+@interface TUISavePhotoDataProvider : NSObject
+@end
+
+@interface TUISavePhotoImageProvider : NSObject
+@end
+
 // MARK: - The tweet's address in a saved photo's metadata
 // When a photo is saved from X (long press > save), the address of the tweet it
 // came from (https://x.com/i/status/<id>) is written into the photo's own
@@ -252,7 +258,7 @@ NSString* NFBSaveSourceDebugText(void) {
             BOOL stored = NO;
             if (tagged) {
                 @try {
-                    [self setValue:tagged forKey:@"data"];  // KVC reaches _data and keeps it retained
+                    [(NSObject*)self setValue:tagged forKey:@"data"];  // KVC reaches _data and keeps it retained
                     stored = YES;
                 } @catch (__unused NSException* exception) {
                 }

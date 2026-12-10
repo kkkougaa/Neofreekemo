@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.204",
+  "subtitle": "NeoFreeBird version 7.3.205",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.204",
+      "subtitle": "NeoFreeBird version 7.3.205",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.204",
-          "buildVersion": "204",
-          "date": "2026-12-10T06:00:23Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.204/NeoFreeBird-Twitter-sideloaded_7.3.204_12.48.ipa",
-          "size": 273554440,
+          "version": "7.3.205",
+          "buildVersion": "205",
+          "date": "2026-12-10T06:07:45Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.205/NeoFreeBird-Twitter-sideloaded_7.3.205_12.48.ipa",
+          "size": 273586748,
           "minOSVersion": "15.0",
-          "localizedDescription": "프로필이 '전체' 탭으로 열려요. 재게시 꾹 누르기의 '인용 목록 보기'를 고쳤어요. 검색창에 친 검색어는 따옴표로 감싸서 정확히 검색해요."
+          "localizedDescription": "원본 NeoFreeBird 7.4.1을 합쳤어요: 새로고침 소리 바꾸기, 새로고침 되돌리기·다시 하기, 리스트에서 차단한 계정 숨기기, 웹 로그인 '로그인 마치기' 버튼, iPhone Duo 타임라인 여백, 민감한 미디어·빠른 차단·좋아요순 정렬·미디어 저장 수정 등."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.204",
-      "versionDate": "2026-12-10T06:00:23Z",
-      "versionDescription": "프로필이 '전체' 탭으로 열려요. 재게시 꾹 누르기의 '인용 목록 보기'를 고쳤어요. 검색창에 친 검색어는 따옴표로 감싸서 정확히 검색해요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.204/NeoFreeBird-Twitter-sideloaded_7.3.204_12.48.ipa",
-      "size": 273554440
+      "version": "7.3.205",
+      "versionDate": "2026-12-10T06:07:45Z",
+      "versionDescription": "원본 NeoFreeBird 7.4.1을 합쳤어요: 새로고침 소리 바꾸기, 새로고침 되돌리기·다시 하기, 리스트에서 차단한 계정 숨기기, 웹 로그인 '로그인 마치기' 버튼, iPhone Duo 타임라인 여백, 민감한 미디어·빠른 차단·좋아요순 정렬·미디어 저장 수정 등.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.205/NeoFreeBird-Twitter-sideloaded_7.3.205_12.48.ipa",
+      "size": 273586748
     }
   ]
 }

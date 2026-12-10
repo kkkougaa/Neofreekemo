@@ -3479,6 +3479,8 @@ static int AReactionState(id status, int kind, BOOL afterTap) {
 }
 
 static void QuoteAs(BOOL asB, UIView* actionsView, id viewModel);
+static NSString* QuotesListMissing(void);
+static BOOL OpenQuotesList(UIView* actionsView, long long statusID);
 
 // YES when the sheet was shown (or the tap was stopped with a notice).
 // gesture: what opened it, for the log. xPath: X's own handling of the tap
@@ -3684,13 +3686,22 @@ static BOOL PresentReactionSheet(id actionsView, id button, NSString* gesture, v
     // the sheet gets one more row that runs X's handling of that very press
     // (the callback's %orig), so the list is still one tap away. Not on B's
     // screens or on rows only B has: X would open it with A's account there.
+    // 7.3.204: running X's long press again after the sheet closed did not
+    // open the list (X's handling belongs to the press itself). The row now
+    // opens it the way X's activity line does:
+    // -[T1StatusViewActivitySummaryEventHandler moveToQuoteTweetsWithAccount:statusID:controller:]
+    // (v40@0:8@16q24@32, 12.48 T1Twitter dump), with A's account. X's own
+    // long press is kept only for an X without that method.
     void (^xLongPress)(void) = gLongPressXPath;
-    if (kind == 1 && xLongPress && !inB && cls != kProvBOnly) {
+    BOOL quotesDirect = QuotesListMissing() == nil;
+    if (kind == 1 && (quotesDirect || xLongPress) && !inB && cls != kProvBOnly) {
         [rows addObject:@{
             @"title" : @"인용 목록 보기",
             @"image" : [UIImage systemImageNamed:@"quote.bubble"] ?: [UIImage new],
             @"action" : ^{
                 if (!PairStill(pairAtAsk, @"sheet choice")) return;
+                if (OpenQuotesList(weakActions, actedID > 0 ? actedID : statusID)) return;
+                if (!xLongPress) return;
                 UnifiedLog(@"sheet: X's own repost long press (the quotes list)");
                 xLongPress();
             },
@@ -3775,6 +3786,42 @@ static UIViewController* ControllerOfView(UIView* view) {
         if ([responder isKindOfClass:[UIViewController class]]) return (UIViewController*)responder;
     }
     return nil;
+}
+
+// 7.3.204: the list of quotes of a tweet, opened with A's account the way
+// X's activity line ("인용") opens it. nil when X has what it needs.
+static NSString* QuotesListMissing(void) {
+    Class handler = objc_getClass("T1StatusViewActivitySummaryEventHandler");
+    if (!handler) return @"no T1StatusViewActivitySummaryEventHandler";
+    Method method = class_getInstanceMethod(handler, NSSelectorFromString(@"moveToQuoteTweetsWithAccount:statusID:controller:"));
+    if (!method) return @"no -moveToQuoteTweetsWithAccount:statusID:controller:";
+    const char* types = method_getTypeEncoding(method);
+    if (!types || strcmp(types, "v40@0:8@16q24@32") != 0)
+        return [NSString stringWithFormat:@"moveToQuoteTweetsWithAccount types %s", types ?: "?"];
+    return nil;
+}
+
+static BOOL OpenQuotesList(UIView* actionsView, long long statusID) {
+    NSString* why = QuotesListMissing();
+    UIViewController* controller = actionsView ? ControllerOfView(actionsView) : nil;
+    id account = VerifiedA() ?: CurrentAccount();
+    if (!why && statusID <= 0) why = @"no status id";
+    if (!why && !controller) why = @"no view controller above the buttons";
+    if (!why && !account) why = @"no account";
+    if (why) {
+        UnifiedLog([NSString stringWithFormat:@"quotes list for %lld: not opened directly (%@)", statusID, why]);
+        return NO;
+    }
+    @try {
+        id handler = [objc_getClass("T1StatusViewActivitySummaryEventHandler") new];
+        ((void (*)(id, SEL, id, long long, id))objc_msgSend)(handler, NSSelectorFromString(@"moveToQuoteTweetsWithAccount:statusID:controller:"),
+                                                            account, statusID, controller);
+    } @catch (NSException* exception) {
+        UnifiedLog([NSString stringWithFormat:@"quotes list for %lld: X's call threw %@", statusID, exception.name]);
+        return NO;
+    }
+    UnifiedLog([NSString stringWithFormat:@"quotes list for %lld: opened from %@", statusID, NSStringFromClass([controller class])]);
+    return YES;
 }
 
 // Opens X's quote composer for the tweet with B's account, with the composer

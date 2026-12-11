@@ -786,10 +786,51 @@ static void CollectStatusIDs(id item, NSMutableSet<NSNumber*>* ids, int depth) {
 // A section is a run of blocks: a standalone status view model on its own, or a
 // conversation module (header, wrapped TFNDataViewItem children, footer). B's
 // standalone statuses go between blocks, never inside a module.
+// 7.3.210 (the user's screenshot: a thread's line running through a tweet put
+// in between its rows). X 12.48 can hand a conversation's rows over as plain
+// status view models, not wrapped, with entry IDs of one "home-conversation-
+// <id>-…" entry. Rows of one such entry are one block, so nothing goes between.
+static NSString* ConversationEntryKey(id item) {
+    id entryID = Getter(item, @"entryID");
+    if (![entryID isKindOfClass:[NSString class]]) return nil;
+    NSRange range = [entryID rangeOfString:@"conversation-"];
+    if (range.location == NSNotFound) return nil;
+    NSUInteger end = NSMaxRange(range);
+    NSUInteger i = end;
+    while (i < [entryID length] && [entryID characterAtIndex:i] >= '0' && [entryID characterAtIndex:i] <= '9') i++;
+    if (i == end) return nil;
+    return [entryID substringToIndex:i];
+}
+
+static NSUInteger gConversationRowsJoined;
+static NSMutableSet<NSString*>* gRawEntryKinds;  // "tweet", "home-conversation", … of A's plain rows
+static NSString* gConversationSample = @"-";
+
 static NSArray<NSArray*>* Blocks(NSArray* items) {
     NSMutableArray<NSArray*>* blocks = [NSMutableArray array];
     NSMutableArray* module = nil;
+    NSString* lastConversation = nil;
     for (id item in items) {
+        if (unwrapDataViewItem(item) == item && !IsModuleHeaderItem(item) && !IsModuleFooterItem(item)) {
+            NSString* conversation = IsStatusItem(item) ? ConversationEntryKey(item) : nil;
+            id entryID = IsStatusItem(item) ? Getter(item, @"entryID") : nil;
+            if ([entryID isKindOfClass:[NSString class]]) {
+                if (!gRawEntryKinds) gRawEntryKinds = [NSMutableSet set];
+                NSRange digit = [entryID rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet]];
+                NSString* kind = digit.location == NSNotFound ? entryID : [entryID substringToIndex:digit.location];
+                if (gRawEntryKinds.count < 8) [gRawEntryKinds addObject:kind];
+            }
+            if (conversation && !module.count && [conversation isEqualToString:lastConversation] && blocks.count) {
+                NSArray* previous = blocks.lastObject;
+                [blocks replaceObjectAtIndex:blocks.count - 1 withObject:[previous arrayByAddingObject:item]];
+                gConversationRowsJoined++;
+                gConversationSample = Getter(item, @"entryID") ?: @"-";
+                continue;
+            }
+            lastConversation = conversation;
+        } else {
+            lastConversation = nil;
+        }
         BOOL wrapped = unwrapDataViewItem(item) != item;
         BOOL chrome = IsModuleHeaderItem(item) || IsModuleFooterItem(item);
         if (wrapped || chrome) {
@@ -1449,7 +1490,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         if (acted <= 0) continue;
         BOOL seen = aActedNewest[@(acted)] != nil;
         aActedNewest[@(acted)] = @(MAX(aActedNewest[@(acted)].longLongValue, SortKey(model)));
-        BOOL movable = !seen && model == item && !BoolGetter(model, @"isPromoted");
+        BOOL movable = !seen && model == item && !BoolGetter(model, @"isPromoted") && !ConversationEntryKey(model);
         aActedRow[@(acted)] = movable ? item : [NSNull null];
     }
     // 7.3.151: who A follows comes from A's synced list (AFollowSet), not from
@@ -1857,6 +1898,9 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                                             (unsigned long)modDupes, (unsigned long)modBad, (unsigned long)modOther,
                                             (unsigned long)modRange, (unsigned long)modAlone, (unsigned long)modAloneSkipped,
                                             (unsigned long)gMovedUp, (unsigned long)modWithA];
+    gLastMerge = [gLastMerge stringByAppendingFormat:@" | A thread rows kept together=%lu (last %@) | plain rows' entry kinds: %@",
+                                                     (unsigned long)gConversationRowsJoined, gConversationSample,
+                                                     gRawEntryKinds.count ? [[gRawEntryKinds allObjects] componentsJoinedByString:@" "] : @"-"];
     NSMutableArray* result = [sections mutableCopy];
     result[target] = merged;
     return result;

@@ -96,7 +96,11 @@ static void TidyConnectors(UIView* statusView) {
     // The tweet's own lines (T1StandardStatusConversationConnectorsView and
     // the lines in it), and the avatar above them.
     for (UIView* child in statusView.subviews) {
-        if (![NSStringFromClass(child.class) containsString:@"ConversationConnector"]) continue;
+        // 7.3.209: X 12.48 also draws a thread's lines in a
+        // T1ConversationTreeConnectorsView ("Conversation…Tree…Connectors"),
+        // which the old name test missed, so those were never cut at the avatar.
+        NSString* childName = NSStringFromClass(child.class);
+        if (![childName containsString:@"Conversation"] || ![childName containsString:@"Connector"]) continue;
         UIView* avatarBranch = avatar;
         while (avatarBranch.superview && avatarBranch.superview != statusView) avatarBranch = avatarBranch.superview;
         if (avatarBranch.superview == statusView) {
@@ -254,12 +258,90 @@ static BOOL IsLoneRow(UIView* cell) {
 
 static NSUInteger gLoneCleared;
 
+// 7.3.209 (the user: unrelated tweets stuck together with no line between
+// them). A tweet taken out of B's conversation keeps X's idea that it is part
+// of that conversation, so X leaves out the hairline at the top of its row and
+// it looks joined to the unrelated row above. Such a row gets a hairline of
+// its own, coloured like X's on a neighbouring row.
+static const void* kLoneSeparatorKey = &kLoneSeparatorKey;
+static NSUInteger gLoneSeparators;
+
+// X's hairline at the top of a row: a flat layer at y 0 across most of it.
+static CALayer* TopHairline(CALayer* layer, CALayer* root, CGFloat width, int depth, CALayer* skip) {
+    if (depth > 8 || layer.hidden || layer.opacity < 0.05 || layer == skip) return nil;
+    if (depth > 0) {
+        CGRect frame = [layer.superlayer convertRect:layer.frame toLayer:root];
+        if (CGRectGetHeight(frame) > 0 && CGRectGetHeight(frame) <= 1.5 && CGRectGetWidth(frame) > width * 0.6 &&
+            CGRectGetMinY(frame) < 1 && layer.backgroundColor) {
+            return layer;
+        }
+    }
+    for (CALayer* sub in layer.sublayers) {
+        CALayer* found = TopHairline(sub, root, width, depth + 1, skip);
+        if (found) return found;
+    }
+    return nil;
+}
+
+static void HideLoneSeparator(UITableViewCell* cell) {
+    CALayer* ours = objc_getAssociatedObject(cell, kLoneSeparatorKey);
+    if (!ours || ours.hidden) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    ours.hidden = YES;
+    [CATransaction commit];
+}
+
+static void PlaceLoneSeparator(UITableViewCell* cell, BOOL lone) {
+    CALayer* ours = objc_getAssociatedObject(cell, kLoneSeparatorKey);
+    if (!lone) {
+        HideLoneSeparator(cell);
+        return;
+    }
+    CGFloat width = CGRectGetWidth(cell.bounds);
+    if (width <= 0) return;
+    if (TopHairline(cell.layer, cell.layer, width, 0, ours)) {
+        HideLoneSeparator(cell);  // X drew its own
+        return;
+    }
+    CGColorRef color = NULL;
+    UIView* table = cell.superview;
+    while (table && ![table isKindOfClass:[UITableView class]]) table = table.superview;
+    for (UITableViewCell* other in ((UITableView*)table).visibleCells) {
+        if (other == cell) continue;
+        CALayer* theirs = TopHairline(other.layer, other.layer, width, 0, objc_getAssociatedObject(other, kLoneSeparatorKey));
+        if (theirs) {
+            color = theirs.backgroundColor;
+            break;
+        }
+    }
+    if (!color) color = [UIColor.separatorColor resolvedColorWithTraitCollection:cell.traitCollection].CGColor;
+    if (!ours) {
+        ours = [CALayer layer];
+        ours.name = @"nfbLoneSeparator";
+        ours.zPosition = 100;
+        objc_setAssociatedObject(cell, kLoneSeparatorKey, ours, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        gLoneSeparators++;
+    }
+    if (ours.superlayer != cell.layer) [cell.layer addSublayer:ours];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat scale = cell.window.screen.scale ?: UIScreen.mainScreen.scale;
+    ours.frame = CGRectMake(0, 0, width, 1.0 / MAX(scale, 1.0));
+    ours.backgroundColor = color;
+    ours.hidden = NO;
+    [CATransaction commit];
+}
+
 static void ClearLoneLines(UIView* cell) {
     CGRect face = FaceOf(cell);
     if (CGRectIsNull(face)) return;
     NSMutableArray *up = [NSMutableArray array], *down = [NSMutableArray array];
     CollectLines(cell, face, 0, up, down);
-    if (IsLoneRow(cell)) {
+    BOOL lone = IsLoneRow(cell);
+    // Only put on here; the neighbour check below takes it off again.
+    if (lone && [cell isKindOfClass:[UITableViewCell class]]) PlaceLoneSeparator((UITableViewCell*)cell, YES);
+    if (lone) {
         NSUInteger before = gDanglingHidden;
         SetShown(up, NO);
         SetShown(down, NO);
@@ -289,6 +371,11 @@ static void MatchNeighbour(UIView* upper, UIView* lower) {
     }
     SetShown(upperDown, joined);
     SetShown(lowerUp, joined);
+    // 7.3.209: a tweet whose line up has nothing to meet is not part of the
+    // row above, so it is kept apart by a hairline as a tweet of its own is.
+    if ([lower isKindOfClass:[UITableViewCell class]]) {
+        PlaceLoneSeparator((UITableViewCell*)lower, IsLoneRow(lower) || (!joined && lowerUp.count > 0));
+    }
 }
 
 static void MatchNeighbours(UIView* cell) {
@@ -414,15 +501,16 @@ static void CheckFit(UITableViewCell* cell) {
     %orig;
     objc_setAssociatedObject(self, kFitTriesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, kSeenAtKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    HideLoneSeparator((UITableViewCell*)self);
 }
 
 %end
 
 NSString* NFBConnectorTidyText(void) {
     return [NSString stringWithFormat:@"row too short for its tweet (\"더보기\"): sized again %lu (animated %lu), lines faded %lu, X kept the size %lu | last: %@\n"
-                                      @"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu)\n%@",
+                                      @"lines cut at an avatar: %lu | moved below the avatar: %lu | dangling hidden: %lu (of B's tweets shown alone %lu) | hairlines added to B's lone rows: %lu\n%@",
                                       (unsigned long)gFitAsked, (unsigned long)gFitAnimated, (unsigned long)gLineFades, (unsigned long)gFitGaveUp, gFitLast,
-                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden, (unsigned long)gLoneCleared,
+                                      (unsigned long)gTidyTrimmed, (unsigned long)gTidyRaised, (unsigned long)gDanglingHidden, (unsigned long)gLoneCleared, (unsigned long)gLoneSeparators,
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }
 

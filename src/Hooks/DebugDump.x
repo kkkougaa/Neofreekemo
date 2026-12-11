@@ -27,6 +27,7 @@ extern NSString* NFBUnifiedTimelineDebugText(void);
 extern NSString* NFBUnifiedHealthText(void);
 #import "Core/NFBStorage.h"
 extern NSString* NFBConnectorTidyText(void);
+extern BOOL NFBUnifiedIsLoneModuleRow(id viewModel);
 extern NSString* NFBSaveSourceDebugText(void);
 extern NSString* NFBUnifiedNotificationsDebugText(void);
 extern NSString* NFBUnifiedProfileDebugText(void);
@@ -525,6 +526,10 @@ static void DumpCardRows(UIWindow* window, NSMutableString* out) {
         if (status && [status respondsToSelector:NSSelectorFromString(@"conversationConnectorType")]) {
             NSUInteger type = ((NSUInteger (*)(id, SEL))objc_msgSend)(status, NSSelectorFromString(@"conversationConnectorType"));
             connector = [NSString stringWithFormat:@"%lu", (unsigned long)type];
+            if ([status respondsToSelector:@selector(viewModel)] &&
+                NFBUnifiedIsLoneModuleRow(((id (*)(id, SEL))objc_msgSend)(status, @selector(viewModel)))) {
+                connector = [connector stringByAppendingString:@" loneB"];
+            }
         }
         NSString* texts = FirstText(cell.contentView, 0) ?: @"";
         if (texts.length > 40) {

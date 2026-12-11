@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.207",
+  "subtitle": "NeoFreeBird version 7.3.208",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.207",
+      "subtitle": "NeoFreeBird version 7.3.208",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.207",
-          "buildVersion": "207",
-          "date": "2026-12-10T08:04:57Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.207/NeoFreeBird-Twitter-sideloaded_7.3.207_12.48.ipa",
-          "size": 273590538,
+          "version": "7.3.208",
+          "buildVersion": "208",
+          "date": "2026-12-11T00:03:57Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.208/NeoFreeBird-Twitter-sideloaded_7.3.208_12.48.ipa",
+          "size": 273595664,
           "minOSVersion": "15.0",
-          "localizedDescription": "시작 화면이 고른 메인 컬러로 칠해져요(설정 '시작 화면을 메인 컬러로'). 메인 컬러를 바꾸면 다음 실행부터 따라가요."
+          "localizedDescription": "트윗과 답글이 다시 보내져요(엑스가 바꾼 전송 식별 번호 반영). 보내기에 성공했는데 오류가 뜨던 문제와 로딩이 아주 느리던 문제도 고쳤어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.207",
-      "versionDate": "2026-12-10T08:04:57Z",
-      "versionDescription": "시작 화면이 고른 메인 컬러로 칠해져요(설정 '시작 화면을 메인 컬러로'). 메인 컬러를 바꾸면 다음 실행부터 따라가요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.207/NeoFreeBird-Twitter-sideloaded_7.3.207_12.48.ipa",
-      "size": 273590538
+      "version": "7.3.208",
+      "versionDate": "2026-12-11T00:03:57Z",
+      "versionDescription": "트윗과 답글이 다시 보내져요(엑스가 바꾼 전송 식별 번호 반영). 보내기에 성공했는데 오류가 뜨던 문제와 로딩이 아주 느리던 문제도 고쳤어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.208/NeoFreeBird-Twitter-sideloaded_7.3.208_12.48.ipa",
+      "size": 273595664
     }
   ]
 }

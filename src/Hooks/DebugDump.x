@@ -39,6 +39,7 @@ extern NSString* NFBUnifiedHistoryDebugText(void);
 extern NSString* NFBUnifiedQuickSettingsDebugText(void);
 extern void NFBUnifiedProbeKick(void);
 extern NSString* NFBWebAccountsDebugText(void);
+extern NSString* NFBTweetSendDebugText(void);
 extern NSString* NFBLastCrashText(void);
 extern NSString* NFBCompactMediaDebugText(void);
 extern NSString* NFBGlassStyleDebugText(void);
@@ -912,6 +913,7 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     [out appendFormat:@"== CHAT ==%c%@%c", 10, NFBChatDebugText(), 10];
     [out appendFormat:@"== TIME STRINGS ==%c%@%c", 10, NFBStringProbeText(), 10];
     [out appendFormat:@"== WEB ACCOUNTS ==%c%@%c", 10, NFBWebAccountsDebugText(), 10];
+    [out appendFormat:@"== TWEET SENDS ==%c%@%c", 10, NFBTweetSendDebugText(), 10];
     [out appendFormat:@"== UNIFIED TIMELINE ==%c%@%c", 10, NFBUnifiedTimelineDebugText(), 10];
     [out appendFormat:@"== UNIFIED PROFILE ==%c%@%c", 10, NFBUnifiedProfileDebugText(), 10];
     [out appendFormat:@"== UNIFIED GUARD ==%c%@%c", 10, NFBUnifiedGuardDebugText(), 10];

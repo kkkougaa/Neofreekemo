@@ -62,13 +62,76 @@
 // tweet-sending answer is noted for the shake dump: when, which operation and
 // host, the HTTP status, whether a tweet ID came back, and the server's error
 // messages (never the tweet's text).
+//
+// 7.3.212: the 7.3.211 dump showed it. A send got 200 with a tweet ID, X still
+// took it as failed, sent the same tweet again 3 s later, and that second try
+// got "Status is a duplicate" (187), which X showed as the error. So a 187
+// answer that comes within a minute of a successful send of the same text by the
+// same account is swapped for that successful answer: X then sees the tweet it
+// already posted, and no error. Nothing is posted twice: the server refused the
+// second try anyway.
 static NSMutableArray<NSString*>* gSendLog;
+static NSMutableDictionary<NSString*, NSDictionary*>* gLastSuccess; // user ID -> {date, data, text, id}
+static NSUInteger gRescued;
 
-static void NoteSendResponse(NSURLRequest* request, NSURLResponse* response, NSData* data) {
+static void AddSendLine(NSString* line) {
+    NSString* stamped = [NSString stringWithFormat:@"%@ %@",
+                                                   [NSDateFormatter localizedStringFromDate:[NSDate date]
+                                                                                  dateStyle:NSDateFormatterNoStyle
+                                                                                  timeStyle:NSDateFormatterMediumStyle],
+                                                   line];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!gSendLog) gSendLog = [NSMutableArray array];
+        [gSendLog addObject:stamped];
+        while (gSendLog.count > 14) [gSendLog removeObjectAtIndex:0];
+    });
+}
+
+static BOOL IsSendOperation(NSURLRequest* request) {
     NSString* operation = request.URL.lastPathComponent ?: @"";
-    if (![operation isEqualToString:@"CreateTweet"] && ![operation isEqualToString:@"CreateNoteTweet"]) return;
+    return [operation isEqualToString:@"CreateTweet"] || [operation isEqualToString:@"CreateNoteTweet"];
+}
+
+// The account the web request posts as: its twid cookie.
+static NSString* SendUserID(NSURLRequest* request) {
+    NSString* cookie = [request valueForHTTPHeaderField:@"Cookie"];
+    NSRange r = cookie ? [cookie rangeOfString:@"twid=u%3D"] : NSMakeRange(NSNotFound, 0);
+    if (r.location == NSNotFound) return nil;
+    NSString* rest = [cookie substringFromIndex:NSMaxRange(r)];
+    NSUInteger n = 0;
+    while (n < rest.length && [rest characterAtIndex:n] >= '0' && [rest characterAtIndex:n] <= '9') n++;
+    return n ? [rest substringToIndex:n] : nil;
+}
+
+// The tweet's text and what it answers, to tell a retry from a new tweet. Kept
+// in memory only; the dump shows only its length and a short hash.
+static NSString* SendTextKey(NSURLRequest* request) {
+    NSData* body = request.HTTPBody;
+    if (!body.length) return nil;
+    id json = [NSJSONSerialization JSONObjectWithData:body options:0 error:nil];
+    id variables = [json isKindOfClass:[NSDictionary class]] ? json[@"variables"] : nil;
+    if ([variables isKindOfClass:[NSString class]])
+        variables = [NSJSONSerialization JSONObjectWithData:[variables dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    if (![variables isKindOfClass:[NSDictionary class]]) return nil;
+    id text = variables[@"tweet_text"];
+    if (![text isKindOfClass:[NSString class]]) return nil;
+    id reply = variables[@"reply"];
+    id replyTo = [reply isKindOfClass:[NSDictionary class]] ? reply[@"in_reply_to_tweet_id"] : nil;
+    return [NSString stringWithFormat:@"%@|%@", replyTo ?: @"", text];
+}
+
+static NSString* ShortKey(NSString* key) {
+    if (!key) return @"?";
+    return [NSString stringWithFormat:@"%lu/%04lx", (unsigned long)key.length, (unsigned long)(key.hash & 0xffff)];
+}
+
+static NSData* HandleSendResponse(NSURLRequest* request, NSURLResponse* response, NSData* data) {
+    if (!IsSendOperation(request)) return data;
+    NSString* operation = request.URL.lastPathComponent;
     NSInteger code = [response isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse*)response statusCode] : 0;
-    NSString* tweetID = @"-";
+    NSString* tweetID = nil;
+    NSString* typeName = nil;
+    BOOL duplicate = NO;
     NSMutableArray<NSString*>* errors = [NSMutableArray array];
     id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if ([json isKindOfClass:[NSDictionary class]]) {
@@ -78,9 +141,11 @@ static void NoteSendResponse(NSURLRequest* request, NSURLResponse* response, NSD
                 if (![value isKindOfClass:[NSDictionary class]]) continue;
                 id result = ((NSDictionary*)value)[@"tweet_results"];
                 result = [result isKindOfClass:[NSDictionary class]] ? result[@"result"] : nil;
-                id rest = [result isKindOfClass:[NSDictionary class]] ? (result[@"rest_id"] ?: ([result[@"tweet"] isKindOfClass:[NSDictionary class]] ? result[@"tweet"][@"rest_id"] : nil)) : nil;
+                if (![result isKindOfClass:[NSDictionary class]]) continue;
+                id type = result[@"__typename"];
+                typeName = [type isKindOfClass:[NSString class]] ? type : @"(none)";
+                id rest = result[@"rest_id"] ?: ([result[@"tweet"] isKindOfClass:[NSDictionary class]] ? result[@"tweet"][@"rest_id"] : nil);
                 if ([rest isKindOfClass:[NSString class]]) tweetID = rest;
-                else if (result) tweetID = [NSString stringWithFormat:@"(result without id: %@)", [result isKindOfClass:[NSDictionary class]] ? result[@"__typename"] : NSStringFromClass([result class])];
             }
         }
         id list = json[@"errors"];
@@ -89,28 +154,53 @@ static void NoteSendResponse(NSURLRequest* request, NSURLResponse* response, NSD
                 if (![error isKindOfClass:[NSDictionary class]]) continue;
                 NSString* message = [error[@"message"] isKindOfClass:[NSString class]] ? error[@"message"] : @"?";
                 if (message.length > 120) message = [message substringToIndex:120];
-                [errors addObject:[NSString stringWithFormat:@"%@ (code %@)", message, error[@"code"] ?: @"-"]];
-                if (errors.count >= 3) break;
+                if ([error[@"code"] respondsToSelector:@selector(integerValue)] && [error[@"code"] integerValue] == 187) duplicate = YES;
+                if (errors.count < 3) [errors addObject:[NSString stringWithFormat:@"%@ (code %@)", message, error[@"code"] ?: @"-"]];
             }
         }
-    } else if (data.length) {
-        tweetID = [NSString stringWithFormat:@"(not JSON, %lu B)", (unsigned long)data.length];
     }
-    NSString* line = [NSString stringWithFormat:@"%@ %@ %@ status=%ld tweet=%@ errors=%@",
-                                                [NSDateFormatter localizedStringFromDate:[NSDate date]
-                                                                               dateStyle:NSDateFormatterNoStyle
-                                                                               timeStyle:NSDateFormatterMediumStyle],
-                                                operation, request.URL.host ?: @"-", (long)code, tweetID,
-                                                errors.count ? [errors componentsJoinedByString:@" | "] : @"none"];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (!gSendLog) gSendLog = [NSMutableArray array];
-        [gSendLog addObject:line];
-        while (gSendLog.count > 10) [gSendLog removeObjectAtIndex:0];
-    });
+
+    NSString* user = SendUserID(request);
+    NSString* textKey = SendTextKey(request);
+    NSData* answer = data;
+    NSString* note = @"";
+    static NSObject* lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [NSObject new]; });
+    @synchronized(lock) {
+        if (!gLastSuccess) gLastSuccess = [NSMutableDictionary dictionary];
+        if (tweetID && code == 200 && user) {
+            gLastSuccess[user] = @{@"date" : [NSDate date], @"data" : data, @"text" : textKey ?: @"", @"id" : tweetID};
+        } else if (duplicate && !tweetID && user) {
+            NSDictionary* last = gLastSuccess[user];
+            NSTimeInterval age = last ? -[last[@"date"] timeIntervalSinceNow] : 1e9;
+            BOOL sameText = !textKey || [last[@"text"] length] == 0 || [last[@"text"] isEqualToString:textKey];
+            if (last && age < 60 && sameText) {
+                answer = last[@"data"];
+                gRescued++;
+                note = [NSString stringWithFormat:@" -> answered with the earlier success (tweet %@, %.0fs ago)", last[@"id"], age];
+            } else {
+                note = [NSString stringWithFormat:@" -> left as is (%@)", !last ? @"no earlier success" : age >= 60 ? @"earlier success too old" : @"different text"];
+            }
+        }
+    }
+
+    AddSendLine([NSString stringWithFormat:@"answer %@ %@ status=%ld tweet=%@ type=%@ text=%@ errors=%@%@",
+                                           operation, request.URL.host ?: @"-", (long)code, tweetID ?: @"-",
+                                           typeName ?: @"-", ShortKey(textKey),
+                                           errors.count ? [errors componentsJoinedByString:@" | "] : @"none", note]);
+    return answer;
+}
+
+static void NoteSendAsked(NSURLRequest* original, NSURLRequest* outgoing, BOOL deferred) {
+    if (!IsSendOperation(original)) return;
+    AddSendLine([NSString stringWithFormat:@"asked %@ text=%@ %@", original.URL.lastPathComponent, ShortKey(SendTextKey(original)),
+                                           outgoing ? @"(web)" : deferred ? @"(web, waiting for credentials)" : @"(left native)"]);
 }
 
 NSString* NFBTweetSendDebugText(void) {
-    return gSendLog.count ? [gSendLog componentsJoinedByString:@"\n"] : @"(no tweet sent since launch)";
+    NSString* body = gSendLog.count ? [gSendLog componentsJoinedByString:@"\n"] : @"(no tweet sent since launch)";
+    return [NSString stringWithFormat:@"duplicate answers swapped for the earlier success: %lu\n%@", (unsigned long)gRescued, body];
 }
 
 // Adapt web mutation responses before TNL hands them to the native GraphQL decoder.
@@ -121,11 +211,13 @@ NSString* NFBTweetSendDebugText(void) {
                                  source:(NSInteger)source
                                    data:(NSData*)data
                      temporarySavedFile:(id)temporarySavedFile {
+    NSData* answer = data;
     @try {
-        NoteSendResponse(request, response, data);
+        answer = HandleSendResponse(request, response, data) ?: data;
     } @catch (__unused NSException* exception) {
+        answer = data;
     }
-    return %orig(request, response, source, BHTAdaptWebTweetResponse(data, request.URL), temporarySavedFile);
+    return %orig(request, response, source, BHTAdaptWebTweetResponse(answer, request.URL), temporarySavedFile);
 }
 
 %end
@@ -154,6 +246,10 @@ NSString* NFBTweetSendDebugText(void) {
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
     }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
+    }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
 }
@@ -166,6 +262,10 @@ NSString* NFBTweetSendDebugText(void) {
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
     }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
+    }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
 }
@@ -177,6 +277,10 @@ NSString* NFBTweetSendDebugText(void) {
     NSURLSessionDataTask* task = %orig(outgoing ?: request, delegate);
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
+    }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
     }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
@@ -191,6 +295,10 @@ NSString* NFBTweetSendDebugText(void) {
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
     }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
+    }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
 }
@@ -201,6 +309,10 @@ NSString* NFBTweetSendDebugText(void) {
     NSURLSessionUploadTask* task = %orig(outgoing ?: request, bodyData);
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
+    }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
     }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
@@ -213,6 +325,10 @@ NSString* NFBTweetSendDebugText(void) {
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
     }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
+    }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;
 }
@@ -223,6 +339,10 @@ NSString* NFBTweetSendDebugText(void) {
     NSURLSessionUploadTask* task = %orig(outgoing ?: request);
     if (shouldWait) {
         BHTDeferWebRewrite(task, request);
+    }
+    @try {
+        NoteSendAsked(request, outgoing, shouldWait);
+    } @catch (__unused NSException* exception) {
     }
     BHTWatchCreateTweetTask(task, outgoing);
     return task;

@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.212",
+  "subtitle": "NeoFreeBird version 7.3.213",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.212",
-          "buildVersion": "212",
-          "date": "2026-12-12T09:00:23Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.212/NeoFreeBird-Twitter-sideloaded_7.3.212_12.48.ipa",
-          "size": 273606661,
+          "version": "7.3.213",
+          "buildVersion": "213",
+          "date": "2026-12-12T17:36:35Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.213/NeoFreeBird-Twitter-sideloaded_7.3.213_12.48.ipa",
+          "size": 273609554,
           "minOSVersion": "15.0",
-          "localizedDescription": "트윗 보낼 때 오류가 한 번 뜨던 문제를 고쳤어요. X가 이미 올라간 트윗을 한 번 더 보내서 '중복' 거절을 받던 걸, 앞서 성공한 응답으로 바꿔 줘요."
+          "localizedDescription": "설정 백업(내보내기/불러오기)에 카드, 클리커 알림, A/B 통합 모드, 탭 바, 가사, NSFW 등 이 앱만의 설정이 전부 들어가요. 로그인 정보, 클리커 캐릭터 파일, 임시 기록은 빠져요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.212",
-      "versionDate": "2026-12-12T09:00:23Z",
-      "versionDescription": "트윗 보낼 때 오류가 한 번 뜨던 문제를 고쳤어요. X가 이미 올라간 트윗을 한 번 더 보내서 '중복' 거절을 받던 걸, 앞서 성공한 응답으로 바꿔 줘요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.212/NeoFreeBird-Twitter-sideloaded_7.3.212_12.48.ipa",
-      "size": 273606661
+      "version": "7.3.213",
+      "versionDate": "2026-12-12T17:36:35Z",
+      "versionDescription": "설정 백업(내보내기/불러오기)에 카드, 클리커 알림, A/B 통합 모드, 탭 바, 가사, NSFW 등 이 앱만의 설정이 전부 들어가요. 로그인 정보, 클리커 캐릭터 파일, 임시 기록은 빠져요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.213/NeoFreeBird-Twitter-sideloaded_7.3.213_12.48.ipa",
+      "size": 273609554
     }
   ]
 }

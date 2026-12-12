@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.210",
+  "subtitle": "NeoFreeBird version 7.3.211",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.210",
+      "subtitle": "NeoFreeBird version 7.3.211",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.210",
-          "buildVersion": "210",
-          "date": "2026-12-11T08:34:17Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.210/NeoFreeBird-Twitter-sideloaded_7.3.210_12.48.ipa",
-          "size": 273600202,
+          "version": "7.3.211",
+          "buildVersion": "211",
+          "date": "2026-12-12T08:09:52Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.211/NeoFreeBird-Twitter-sideloaded_7.3.211_12.48.ipa",
+          "size": 273601075,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 타임라인에서 B 트윗이 A의 스레드 사이에 끼어들어 선이 그 트윗을 뚫고 지나가던 문제를 고쳤어요. 서로 상관없는 트윗이 구분선 없이 붙어 보이던 줄에는 구분선이 생겨요."
+          "localizedDescription": "흔들기 덤프에 트윗 보내기 결과(시각, 상태, 서버 오류 메시지)가 남아요. 보낼 때 오류가 한 번 뜨는 문제를 찾기 위한 버전이에요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.210",
-      "versionDate": "2026-12-11T08:34:17Z",
-      "versionDescription": "통합 타임라인에서 B 트윗이 A의 스레드 사이에 끼어들어 선이 그 트윗을 뚫고 지나가던 문제를 고쳤어요. 서로 상관없는 트윗이 구분선 없이 붙어 보이던 줄에는 구분선이 생겨요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.210/NeoFreeBird-Twitter-sideloaded_7.3.210_12.48.ipa",
-      "size": 273600202
+      "version": "7.3.211",
+      "versionDate": "2026-12-12T08:09:52Z",
+      "versionDescription": "흔들기 덤프에 트윗 보내기 결과(시각, 상태, 서버 오류 메시지)가 남아요. 보낼 때 오류가 한 번 뜨는 문제를 찾기 위한 버전이에요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.211/NeoFreeBird-Twitter-sideloaded_7.3.211_12.48.ipa",
+      "size": 273601075
     }
   ]
 }

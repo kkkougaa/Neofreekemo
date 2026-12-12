@@ -135,6 +135,112 @@ static BOOL BHTValueMatchesClass(id value, Class expected, NSString* key) {
     return YES;
 }
 
+// 7.3.213 (the user: "make every setting backed up"). Many of this fork's
+// settings are written straight to NSUserDefaults by their own screens and
+// hooks (cards, clicker, unified A/B mode, tab bar, lyrics, NSFW ...), outside
+// the registry above, and so were missing from the backup. Every stored key
+// with one of our prefixes now goes in, except the ones below: logins and
+// tokens (a backup code can be pasted anywhere), files that live only on this
+// device (clicker characters), and state the app measures or caches itself.
+static BOOL BHTIsDeniedOwnKey(NSString* key) {
+    NSString* lower = key.lowercaseString;
+    for (NSString* word in @[@"token", @"cookie", @"secret", @"password", @"credential", @"auth"]) {
+        if ([lower containsString:word]) return YES;
+    }
+    static NSArray<NSString*>* prefixes;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        prefixes = @[
+            // A/B follow lists, read again from the server
+            @"kemo_unified_follows_", @"kemo_unified_a_follows_",
+            // what was seen or read, unread numbers
+            @"kemo_unified_foryou_seen", @"kemo_unified_notif_b_seen", @"kemo_unified_notif_last_read",
+            @"kemo_account_unread_counts",
+            // clicker characters are files on this device; the list points at them
+            @"kemo_clicker_chars", @"kemo_clicker_char", @"kemo_clicker_bpm_cache",
+            // fonts built on this device, layout measured on this device
+            @"kemo_chirp_font", @"kemo_chirp_fonts_", @"kemo_thread_indent_measured", @"kemo_launch_accent_rgb",
+            @"nfb_device_has_vertical_bar",
+            // drafts, recent tweets, dumps, one-time migrations and notices
+            @"nfb_draft_", @"nfb_recent", @"nfb_launch_dump_", @"nfb_key_migration_", @"nfb_undo_timeout_migration",
+            @"nfb_test_alert_last_seen", @"nfb_bubble_dday_day", @"nfb_last_crash",
+            // web sessions and logins
+            @"nfb_web_", @"nfb_spotify_", @"nfb_musixmatch_",
+            // captured tab metadata, X's own colour mirror
+            @"bh_tab_registry", @"bh_color_theme_lastNativeColorOption"
+        ];
+    });
+    for (NSString* prefix in prefixes) {
+        if ([key hasPrefix:prefix]) return YES;
+    }
+    return NO;
+}
+
+static BOOL BHTIsOwnUnlistedKey(NSString* key) {
+    if (![key isKindOfClass:[NSString class]]) return NO;
+    BOOL ours = [key hasPrefix:@"kemo_"] || [key hasPrefix:@"nfb_"] || [key hasPrefix:@"bh_"] ||
+                [key hasPrefix:@"bhtwitter_"];
+    return ours && ![skippedKeys containsObject:key] && !BHTIsDeniedOwnKey(key);
+}
+
+// JSON holds strings, numbers, lists and dictionaries; data and dates are
+// wrapped so they come back as what they were.
+static NSString* const kDataWrapKey = @"__nfb_data";
+static NSString* const kDateWrapKey = @"__nfb_date";
+
+static id BHTEncodeValue(id value) {
+    if ([value isKindOfClass:[NSString class]] || [value isKindOfClass:[NSNumber class]]) return value;
+    if ([value isKindOfClass:[NSData class]]) return @{kDataWrapKey: [(NSData*)value base64EncodedStringWithOptions:0]};
+    if ([value isKindOfClass:[NSDate class]]) return @{kDateWrapKey: @([(NSDate*)value timeIntervalSince1970])};
+    if ([value isKindOfClass:[NSArray class]]) {
+        NSMutableArray* out = [NSMutableArray array];
+        for (id element in (NSArray*)value) {
+            id encoded = BHTEncodeValue(element);
+            if (!encoded) return nil;
+            [out addObject:encoded];
+        }
+        return out;
+    }
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary* out = [NSMutableDictionary dictionary];
+        for (id entryKey in (NSDictionary*)value) {
+            id encoded = [entryKey isKindOfClass:[NSString class]] ? BHTEncodeValue(((NSDictionary*)value)[entryKey]) : nil;
+            if (!encoded) return nil;
+            out[entryKey] = encoded;
+        }
+        return out;
+    }
+    return nil;
+}
+
+static id BHTDecodeValue(id value) {
+    if ([value isKindOfClass:[NSString class]] || [value isKindOfClass:[NSNumber class]]) return value;
+    if ([value isKindOfClass:[NSArray class]]) {
+        NSMutableArray* out = [NSMutableArray array];
+        for (id element in (NSArray*)value) {
+            id decoded = BHTDecodeValue(element);
+            if (!decoded) return nil;
+            [out addObject:decoded];
+        }
+        return out;
+    }
+    if ([value isKindOfClass:[NSDictionary class]]) {
+        NSDictionary* dictionary = value;
+        if (dictionary.count == 1 && [dictionary[kDataWrapKey] isKindOfClass:[NSString class]])
+            return [[NSData alloc] initWithBase64EncodedString:dictionary[kDataWrapKey] options:0];
+        if (dictionary.count == 1 && [dictionary[kDateWrapKey] isKindOfClass:[NSNumber class]])
+            return [NSDate dateWithTimeIntervalSince1970:[dictionary[kDateWrapKey] doubleValue]];
+        NSMutableDictionary* out = [NSMutableDictionary dictionary];
+        for (id entryKey in dictionary) {
+            id decoded = [entryKey isKindOfClass:[NSString class]] ? BHTDecodeValue(dictionary[entryKey]) : nil;
+            if (!decoded) return nil;
+            out[entryKey] = decoded;
+        }
+        return out;
+    }
+    return nil;
+}
+
 static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* messageKey) {
     NSString* message = [[BHTBundle sharedBundle] localizedStringForKey:messageKey];
     return [NSError errorWithDomain:BHTSettingsTransferErrorDomain
@@ -163,6 +269,12 @@ static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* me
                 settings[key] = value;
             }
         }];
+    NSDictionary* stored = [defaults dictionaryRepresentation];
+    for (NSString* key in stored) {
+        if (settings[key] || BHTTransferableKeyClasses()[key] || !BHTIsOwnUnlistedKey(key)) continue;
+        id encoded = BHTEncodeValue(stored[key]);
+        if (encoded) settings[key] = encoded;
+    }
     return [settings copy];
 }
 
@@ -269,7 +381,16 @@ static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* me
     NSMutableArray<NSString*>* applied = [NSMutableArray array];
 
     [imported enumerateKeysAndObjectsUsingBlock:^(NSString* key, id value, BOOL* stop) {
-        Class expected = expectedClasses[key];
+        Class expected = [key isKindOfClass:[NSString class]] ? expectedClasses[key] : nil;
+        if (!expected && BHTIsOwnUnlistedKey(key)) {
+            // One of this fork's own stored settings (see BHTIsOwnUnlistedKey).
+            id decoded = BHTDecodeValue(value);
+            if (decoded) {
+                [defaults setObject:decoded forKey:key];
+                [applied addObject:key];
+            }
+            return;
+        }
         // Unknown keys are skipped rather than written through: an export from a
         // newer build should still import everything this one understands.
         if (!expected || ![key isKindOfClass:[NSString class]] ||

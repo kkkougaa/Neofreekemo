@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.211",
+  "subtitle": "NeoFreeBird version 7.3.212",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.211",
-          "buildVersion": "211",
-          "date": "2026-12-12T08:09:52Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.211/NeoFreeBird-Twitter-sideloaded_7.3.211_12.48.ipa",
-          "size": 273601075,
+          "version": "7.3.212",
+          "buildVersion": "212",
+          "date": "2026-12-12T09:00:23Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.212/NeoFreeBird-Twitter-sideloaded_7.3.212_12.48.ipa",
+          "size": 273606661,
           "minOSVersion": "15.0",
-          "localizedDescription": "흔들기 덤프에 트윗 보내기 결과(시각, 상태, 서버 오류 메시지)가 남아요. 보낼 때 오류가 한 번 뜨는 문제를 찾기 위한 버전이에요."
+          "localizedDescription": "트윗 보낼 때 오류가 한 번 뜨던 문제를 고쳤어요. X가 이미 올라간 트윗을 한 번 더 보내서 '중복' 거절을 받던 걸, 앞서 성공한 응답으로 바꿔 줘요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.211",
-      "versionDate": "2026-12-12T08:09:52Z",
-      "versionDescription": "흔들기 덤프에 트윗 보내기 결과(시각, 상태, 서버 오류 메시지)가 남아요. 보낼 때 오류가 한 번 뜨는 문제를 찾기 위한 버전이에요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.211/NeoFreeBird-Twitter-sideloaded_7.3.211_12.48.ipa",
-      "size": 273601075
+      "version": "7.3.212",
+      "versionDate": "2026-12-12T09:00:23Z",
+      "versionDescription": "트윗 보낼 때 오류가 한 번 뜨던 문제를 고쳤어요. X가 이미 올라간 트윗을 한 번 더 보내서 '중복' 거절을 받던 걸, 앞서 성공한 응답으로 바꿔 줘요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.212/NeoFreeBird-Twitter-sideloaded_7.3.212_12.48.ipa",
+      "size": 273606661
     }
   ]
 }

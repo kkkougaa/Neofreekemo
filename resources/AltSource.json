@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.213",
+  "subtitle": "NeoFreeBird version 7.3.214",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.213",
-          "buildVersion": "213",
-          "date": "2026-12-12T17:36:35Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.213/NeoFreeBird-Twitter-sideloaded_7.3.213_12.48.ipa",
-          "size": 273609554,
+          "version": "7.3.214",
+          "buildVersion": "214",
+          "date": "2026-12-13T09:29:49Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.214/NeoFreeBird-Twitter-sideloaded_7.3.214_12.48.ipa",
+          "size": 273611797,
           "minOSVersion": "15.0",
-          "localizedDescription": "설정 백업(내보내기/불러오기)에 카드, 클리커 알림, A/B 통합 모드, 탭 바, 가사, NSFW 등 이 앱만의 설정이 전부 들어가요. 로그인 정보, 클리커 캐릭터 파일, 임시 기록은 빠져요."
+          "localizedDescription": "설정 백업할 때 '로그인 정보까지 포함'을 고르면 Spotify, 가사, 트윗 보내기용 웹 로그인도 같이 백업돼요. 그 파일이나 코드는 남에게 보내지 마세요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.213",
-      "versionDate": "2026-12-12T17:36:35Z",
-      "versionDescription": "설정 백업(내보내기/불러오기)에 카드, 클리커 알림, A/B 통합 모드, 탭 바, 가사, NSFW 등 이 앱만의 설정이 전부 들어가요. 로그인 정보, 클리커 캐릭터 파일, 임시 기록은 빠져요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.213/NeoFreeBird-Twitter-sideloaded_7.3.213_12.48.ipa",
-      "size": 273609554
+      "version": "7.3.214",
+      "versionDate": "2026-12-13T09:29:49Z",
+      "versionDescription": "설정 백업할 때 '로그인 정보까지 포함'을 고르면 Spotify, 가사, 트윗 보내기용 웹 로그인도 같이 백업돼요. 그 파일이나 코드는 남에게 보내지 마세요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.214/NeoFreeBird-Twitter-sideloaded_7.3.214_12.48.ipa",
+      "size": 273611797
     }
   ]
 }

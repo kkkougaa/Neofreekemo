@@ -24,6 +24,12 @@ typedef NS_ENUM(NSInteger, BHTSettingsTransferErrorCode) {
 // stored outside it (accent colour, tab bar layout, app icon).
 + (NSArray<NSString*>*)transferableKeys;
 
+// Whether the next exports also carry logins (Spotify, lyrics, the web
+// sessions used to post). Off unless the user picks it on the export screen,
+// which turns it off again once that export is written.
++ (void)setIncludesTokens:(BOOL)includesTokens;
++ (BOOL)includesTokens;
+
 // The settings an export would write out right now, keyed by preference name.
 + (NSDictionary*)currentSettings;
 

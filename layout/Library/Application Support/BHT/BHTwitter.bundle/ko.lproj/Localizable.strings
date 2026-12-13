@@ -669,3 +669,9 @@
 "WEB_LOGIN_SESSION_NOT_READY_MESSAGE" = "로그인 세션이 아직 준비되지 않았어요. 이 페이지에서 로그인을 끝낸 뒤 '로그인 마치기'를 다시 눌러 주세요.";
 "WEB_LOGIN_ACCOUNT_NOT_READY_MESSAGE" = "로그인은 됐지만 계정 정보가 아직 준비되지 않았어요. 이 창에서 홈 타임라인을 열고 다 불러올 때까지 기다린 뒤 '로그인 마치기'를 다시 눌러 주세요.";
 "WEB_LOGIN_HANDOFF_FAILED_MESSAGE" = "로그인 세션은 찾았지만 앱에 계정을 추가하지 못했어요. '로그인 마치기'를 눌러 다시 시도해 주세요.";
+
+/* 7.3.214: export with logins */
+"SETTINGS_EXPORT_TOKENS_TITLE" = "로그인 정보도 넣을까요?";
+"SETTINGS_EXPORT_TOKENS_MESSAGE" = "로그인 정보를 넣으면 Spotify, 가사, 트윗 보내기용 웹 로그인까지 같이 백업돼요. 이 파일이나 코드를 가진 사람은 그 계정들을 쓸 수 있으니 남에게 보내거나 아무 데나 붙여 넣지 마세요.";
+"SETTINGS_EXPORT_WITHOUT_TOKENS" = "설정만";
+"SETTINGS_EXPORT_WITH_TOKENS" = "로그인 정보까지 포함";

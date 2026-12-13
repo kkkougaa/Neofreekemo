@@ -42,7 +42,41 @@ static NSString* const kPickerPurposeImport = @"import";
 
 #pragma mark - Export
 
+// 7.3.214: each export first asks whether the logins go in too, with what
+// that means; the choice holds for that one export only.
+- (void)askTokensFrom:(NSDictionary*)sender then:(void (^)(void))export {
+    BHTBundle* bundle = [BHTBundle sharedBundle];
+    UIAlertController* sheet = [UIAlertController
+        alertControllerWithTitle:[bundle localizedStringForKey:@"SETTINGS_EXPORT_TOKENS_TITLE"]
+                         message:[bundle localizedStringForKey:@"SETTINGS_EXPORT_TOKENS_MESSAGE"]
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [sheet addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"SETTINGS_EXPORT_WITHOUT_TOKENS"]
+                                              style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction* action) {
+                                                [BHTSettingsTransfer setIncludesTokens:NO];
+                                                export();
+                                            }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"SETTINGS_EXPORT_WITH_TOKENS"]
+                                              style:UIAlertActionStyleDestructive
+                                            handler:^(UIAlertAction* action) {
+                                                [BHTSettingsTransfer setIncludesTokens:YES];
+                                                export();
+                                                [BHTSettingsTransfer setIncludesTokens:NO];
+                                            }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"CANCEL_ACTION_LABEL"]
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (void)exportSettings:(NSDictionary*)sender {
+    __weak typeof(self) weakSelf = self;
+    [self askTokensFrom:sender then:^{
+        [weakSelf writeAndShareExport];
+    }];
+}
+
+- (void)writeAndShareExport {
     NSError* error = nil;
     NSURL* fileURL = [BHTSettingsTransfer writeExportToTemporaryDirectory:&error];
     if (!fileURL) {
@@ -274,6 +308,13 @@ static NSString* const kPickerPurposeImport = @"import";
 }
 
 - (void)exportSettingsCode:(NSDictionary*)sender {
+    __weak typeof(self) weakSelf = self;
+    [self askTokensFrom:sender then:^{
+        [weakSelf writeAndShowExportCode];
+    }];
+}
+
+- (void)writeAndShowExportCode {
     NSError* error = nil;
     NSString* code = [BHTSettingsTransfer exportBase64String:&error];
     if (code.length == 0) {

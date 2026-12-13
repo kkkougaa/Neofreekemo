@@ -176,6 +176,24 @@ static BOOL BHTIsDeniedOwnKey(NSString* key) {
     return NO;
 }
 
+// 7.3.214 (the user asked for the tokens too): logins go in only when the
+// user picks "with logins" for that one export. The file or code then holds
+// what it takes to use these accounts, which the export screen says.
+static BOOL gIncludeTokens;
+
+static BOOL BHTIsTokenKey(NSString* key) {
+    static NSSet<NSString*>* keys;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        keys = [NSSet setWithArray:@[
+            @"nfb_spotify_access_token", @"nfb_spotify_refresh_token", @"nfb_spotify_token_expiry", // BHTSpotify
+            @"nfb_musixmatch_token",                                                                  // BHTLyrics
+            @"nfb_web_account_cookies", @"nfb_cookie_login_userids"                                   // WebSession
+        ]];
+    });
+    return [key isKindOfClass:[NSString class]] && [keys containsObject:key];
+}
+
 static BOOL BHTIsOwnUnlistedKey(NSString* key) {
     if (![key isKindOfClass:[NSString class]]) return NO;
     BOOL ours = [key hasPrefix:@"kemo_"] || [key hasPrefix:@"nfb_"] || [key hasPrefix:@"bh_"] ||
@@ -252,6 +270,14 @@ static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* me
 
 #pragma mark - Export
 
++ (void)setIncludesTokens:(BOOL)includesTokens {
+    gIncludeTokens = includesTokens;
+}
+
++ (BOOL)includesTokens {
+    return gIncludeTokens;
+}
+
 + (NSArray<NSString*>*)transferableKeys {
     return BHTTransferableKeyClasses().allKeys;
 }
@@ -271,7 +297,8 @@ static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* me
         }];
     NSDictionary* stored = [defaults dictionaryRepresentation];
     for (NSString* key in stored) {
-        if (settings[key] || BHTTransferableKeyClasses()[key] || !BHTIsOwnUnlistedKey(key)) continue;
+        if (settings[key] || BHTTransferableKeyClasses()[key]) continue;
+        if (!BHTIsOwnUnlistedKey(key) && !(gIncludeTokens && BHTIsTokenKey(key))) continue;
         id encoded = BHTEncodeValue(stored[key]);
         if (encoded) settings[key] = encoded;
     }
@@ -382,7 +409,7 @@ static NSError* BHTTransferError(BHTSettingsTransferErrorCode code, NSString* me
 
     [imported enumerateKeysAndObjectsUsingBlock:^(NSString* key, id value, BOOL* stop) {
         Class expected = [key isKindOfClass:[NSString class]] ? expectedClasses[key] : nil;
-        if (!expected && BHTIsOwnUnlistedKey(key)) {
+        if (!expected && (BHTIsOwnUnlistedKey(key) || BHTIsTokenKey(key))) {
             // One of this fork's own stored settings (see BHTIsOwnUnlistedKey).
             id decoded = BHTDecodeValue(value);
             if (decoded) {

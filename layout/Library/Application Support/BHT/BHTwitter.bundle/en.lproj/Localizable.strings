@@ -665,3 +665,9 @@
 
 "KEMO_UNIFIED_PAGE_TITLE" = "A/B unified mode";
 "KEMO_UNIFIED_PAGE_SUBTITLE" = "Two accounts' timelines and notifications as one";
+
+/* 7.3.214: export with logins */
+"SETTINGS_EXPORT_TOKENS_TITLE" = "Include logins too?";
+"SETTINGS_EXPORT_TOKENS_MESSAGE" = "With logins, the backup also carries Spotify, lyrics and the web logins used to post. Anyone holding the file or code can use those accounts, so don't send it to others or paste it anywhere.";
+"SETTINGS_EXPORT_WITHOUT_TOKENS" = "Settings only";
+"SETTINGS_EXPORT_WITH_TOKENS" = "Include logins";

@@ -675,3 +675,7 @@
 "SETTINGS_EXPORT_TOKENS_MESSAGE" = "로그인 정보를 넣으면 Spotify, 가사, 트윗 보내기용 웹 로그인까지 같이 백업돼요. 이 파일이나 코드를 가진 사람은 그 계정들을 쓸 수 있으니 남에게 보내거나 아무 데나 붙여 넣지 마세요.";
 "SETTINGS_EXPORT_WITHOUT_TOKENS" = "설정만";
 "SETTINGS_EXPORT_WITH_TOKENS" = "로그인 정보까지 포함";
+
+/* 7.3.215: exact search switch */
+"KEMO_EXACT_SEARCH_TITLE" = "검색어를 따옴표로 묶기";
+"KEMO_EXACT_SEARCH_DETAIL" = "검색어를 \"\" 안에 넣어 정확히 그 문구로 찾아요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요 (예: !고양이 사진).";

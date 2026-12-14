@@ -1079,6 +1079,9 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                 @"titleKey": @"MODERN_SETTINGS_SEARCH_TITLE",
                 @"subtitleKey": @"MODERN_SETTINGS_SEARCH_SUBTITLE",
                 @"settings": @[
+                    @{@"key": @"kemo_exact_search",
+                      @"default": @YES,
+                      @"type": @"toggle"},
                     @{@"key": @"no_history",
                       @"default": @NO,
                       @"type": @"toggle"},

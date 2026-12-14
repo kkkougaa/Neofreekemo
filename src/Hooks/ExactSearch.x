@@ -16,10 +16,21 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+//
+// 7.3.215 (the user wanted it switchable): Settings > Search > "kemo_exact_search"
+// turns it off (on unless set). And one search can skip it with a leading "!":
+// "!고양이 사진" goes out as 고양이 사진, unquoted, with the "!" taken off.
 static NSString* ExactSearchText(NSString* text) {
     if (![text isKindOfClass:[NSString class]]) return nil;
     NSString* trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0) return nil;
+    if ([trimmed hasPrefix:@"!"] || [trimmed hasPrefix:@"！"]) {
+        NSString* plain = [[trimmed substringFromIndex:1]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        return plain.length ? plain : nil;
+    }
+    id on = [[NSUserDefaults standardUserDefaults] objectForKey:@"kemo_exact_search"];
+    if (on && ![on boolValue]) return nil;
     // Straight and curly double quotes: the user's own phrase.
     if ([trimmed rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\"“”"]].location != NSNotFound) return nil;
     static NSRegularExpression* operatorPattern;

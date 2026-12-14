@@ -671,3 +671,7 @@
 "SETTINGS_EXPORT_TOKENS_MESSAGE" = "With logins, the backup also carries Spotify, lyrics and the web logins used to post. Anyone holding the file or code can use those accounts, so don't send it to others or paste it anywhere.";
 "SETTINGS_EXPORT_WITHOUT_TOKENS" = "Settings only";
 "SETTINGS_EXPORT_WITH_TOKENS" = "Include logins";
+
+/* 7.3.215: exact search switch */
+"KEMO_EXACT_SEARCH_TITLE" = "Quote search terms";
+"KEMO_EXACT_SEARCH_DETAIL" = "Searches go out in \"\" to find that exact phrase. To skip it once, start the search with ! (e.g. !cat photos).";

@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.214",
+  "subtitle": "NeoFreeBird version 7.3.215",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.214",
-          "buildVersion": "214",
-          "date": "2026-12-13T09:29:49Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.214/NeoFreeBird-Twitter-sideloaded_7.3.214_12.48.ipa",
-          "size": 273611797,
+          "version": "7.3.215",
+          "buildVersion": "215",
+          "date": "2026-12-14T06:58:56Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.215/NeoFreeBird-Twitter-sideloaded_7.3.215_12.48.ipa",
+          "size": 273612201,
           "minOSVersion": "15.0",
-          "localizedDescription": "설정 백업할 때 '로그인 정보까지 포함'을 고르면 Spotify, 가사, 트윗 보내기용 웹 로그인도 같이 백업돼요. 그 파일이나 코드는 남에게 보내지 마세요."
+          "localizedDescription": "검색어를 따옴표로 묶는 기능을 설정 > 검색 및 탐색하기에서 끌 수 있어요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.214",
-      "versionDate": "2026-12-13T09:29:49Z",
-      "versionDescription": "설정 백업할 때 '로그인 정보까지 포함'을 고르면 Spotify, 가사, 트윗 보내기용 웹 로그인도 같이 백업돼요. 그 파일이나 코드는 남에게 보내지 마세요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.214/NeoFreeBird-Twitter-sideloaded_7.3.214_12.48.ipa",
-      "size": 273611797
+      "version": "7.3.215",
+      "versionDate": "2026-12-14T06:58:56Z",
+      "versionDescription": "검색어를 따옴표로 묶는 기능을 설정 > 검색 및 탐색하기에서 끌 수 있어요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.215/NeoFreeBird-Twitter-sideloaded_7.3.215_12.48.ipa",
+      "size": 273612201
     }
   ]
 }

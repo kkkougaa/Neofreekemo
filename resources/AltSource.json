@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.222",
+  "subtitle": "NeoFreeBird version 7.3.223",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.222",
+      "subtitle": "NeoFreeBird version 7.3.223",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.222",
-          "buildVersion": "222",
-          "date": "2026-12-15T07:48:52Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.222/NeoFreeBird-Twitter-sideloaded_7.3.222_12.48.ipa",
-          "size": 273618846,
+          "version": "7.3.223",
+          "buildVersion": "223",
+          "date": "2026-12-15T08:30:09Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.223/NeoFreeBird-Twitter-sideloaded_7.3.223_12.48.ipa",
+          "size": 273616386,
           "minOSVersion": "15.0",
-          "localizedDescription": "홈 위 탭(추천 / 팔로우 중 / 계정B)을 같은 폭으로 삼등분했어요."
+          "localizedDescription": "안 쓰는 코드를 정리했어요. 동작은 그대로예요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.222",
-      "versionDate": "2026-12-15T07:48:52Z",
-      "versionDescription": "홈 위 탭(추천 / 팔로우 중 / 계정B)을 같은 폭으로 삼등분했어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.222/NeoFreeBird-Twitter-sideloaded_7.3.222_12.48.ipa",
-      "size": 273618846
+      "version": "7.3.223",
+      "versionDate": "2026-12-15T08:30:09Z",
+      "versionDescription": "안 쓰는 코드를 정리했어요. 동작은 그대로예요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.223/NeoFreeBird-Twitter-sideloaded_7.3.223_12.48.ipa",
+      "size": 273616386
     }
   ]
 }

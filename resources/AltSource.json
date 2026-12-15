@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.220",
+  "subtitle": "NeoFreeBird version 7.3.221",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.220",
+      "subtitle": "NeoFreeBird version 7.3.221",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.220",
-          "buildVersion": "220",
-          "date": "2026-12-15T07:23:42Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.220/NeoFreeBird-Twitter-sideloaded_7.3.220_12.48.ipa",
-          "size": 273616188,
+          "version": "7.3.221",
+          "buildVersion": "221",
+          "date": "2026-12-15T07:29:22Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.221/NeoFreeBird-Twitter-sideloaded_7.3.221_12.48.ipa",
+          "size": 273616193,
           "minOSVersion": "15.0",
-          "localizedDescription": "B 탭 이름이 선택 안 됐을 때도 보이게"
+          "localizedDescription": "B 탭 이름을 아이디 대신 계정 이름으로, 선택 안 됐을 때도 보이게"
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.220",
-      "versionDate": "2026-12-15T07:23:42Z",
-      "versionDescription": "B 탭 이름이 선택 안 됐을 때도 보이게",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.220/NeoFreeBird-Twitter-sideloaded_7.3.220_12.48.ipa",
-      "size": 273616188
+      "version": "7.3.221",
+      "versionDate": "2026-12-15T07:29:22Z",
+      "versionDescription": "B 탭 이름을 아이디 대신 계정 이름으로, 선택 안 됐을 때도 보이게",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.221/NeoFreeBird-Twitter-sideloaded_7.3.221_12.48.ipa",
+      "size": 273616193
     }
   ]
 }

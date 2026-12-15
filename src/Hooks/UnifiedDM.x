@@ -40,6 +40,8 @@
 extern void NFBShowNotice(NSString* text);
 extern void NFBPresentAccountSheet(NSString* title, NSString* message, NSArray<NSDictionary*>* rows);
 extern UIColor* NFBUnifiedBColor(void);
+extern BOOL NFBUnifiedBDMWebEnabled(void);         // UnifiedBDMWeb.x
+extern BOOL NFBUnifiedOpenBDMWeb(NSString* recipientID);
 
 // MARK: - Helpers (local copies; each Unified file keeps its own)
 
@@ -376,6 +378,7 @@ static void DMAsk(long long userID, NSString* contextID, void (^asA)(void)) {
         return NO;
     };
     UIColor* purple = [UIColor colorWithRed:0.47 green:0.34 blue:1 alpha:1];
+    BOOL bWeb = userID > 0 && NFBUnifiedBDMWebEnabled();
     NSArray<NSDictionary*>* rows = @[
         @{
             @"title" : DMAName(),
@@ -387,8 +390,19 @@ static void DMAsk(long long userID, NSString* contextID, void (^asA)(void)) {
                 asA();
             }
         },
-        // No provable way to open XChat as B in 12.44 (see the header): shown, not usable.
-        @{
+        // No provable way to open XChat as B in 12.44 (see the header). 7.3.218:
+        // B's row opens a new message to this person in B's own web screen
+        // (UnifiedBDMWeb.x), kept apart from A's session; without it, disabled.
+        bWeb ? @{
+            @"title" : DMBName(),
+            @"detail" : @"웹으로 열기",
+            @"image" : DMAvatar(bID, @"B", NFBUnifiedBColor()),
+            @"action" : ^{
+                if (!same()) return;
+                DMLog([NSString stringWithFormat:@"dm as B for %lld: web screen", userID]);
+                NFBUnifiedOpenBDMWeb([NSString stringWithFormat:@"%lld", userID]);
+            }
+        } : @{
             @"title" : DMBName(),
             @"detail" : kDMNoBReason,
             @"image" : DMAvatar(bID, @"B", NFBUnifiedBColor()),
@@ -397,7 +411,7 @@ static void DMAsk(long long userID, NSString* contextID, void (^asA)(void)) {
     ];
     NFBPresentAccountSheet(@"어느 계정으로 DM을 보낼까요?", nil, rows);
     DMLog([NSString stringWithFormat:@"dm sheet for %lld (context %@)", userID, contextID ?: @"-"]);
-    DMLog([NSString stringWithFormat:@"dm B row disabled: single XChat root component (now for %@)", DMXChatRootUserID()]);
+    if (!bWeb) DMLog([NSString stringWithFormat:@"dm B row disabled: single XChat root component (now for %@)", DMXChatRootUserID()]);
 }
 
 // MARK: - Hook
@@ -445,7 +459,12 @@ static void DMAsk(long long userID, NSString* contextID, void (^asA)(void)) {
         DMLog([NSString stringWithFormat:@"blocked: B context for %@, no provable way to open XChat as B (root component now for %@)",
                                          targetID ?: @"?", DMXChatRootUserID()]);
         // Decided 7.3.151: in unified mode chat is A's only; B's is used after
-        // switching to B.
+        // switching to B. 7.3.218: B's web screen when it is on.
+        if (targetID && ![targetID isEqualToString:bID] && NFBUnifiedBDMWebEnabled()) {
+            DMLog([NSString stringWithFormat:@"B context for %@: B web screen", targetID]);
+            NFBUnifiedOpenBDMWeb(targetID);
+            return;
+        }
         NFBShowNotice([NSString stringWithFormat:@"쪽지는 %@ 계정으로 전환해서 보내주세요", DMBName()]);
         return;
     }

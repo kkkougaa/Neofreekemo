@@ -56,6 +56,8 @@ extern void NFBUnifiedNotificationsAvatarLaidOut(UIView* container);
 extern BOOL NFBUnifiedHomeViewIsB(void);
 extern NSInteger NFBUnifiedBLoadState(void);
 extern void NFBUnifiedRetryB(void);
+extern BOOL NFBUnifiedBDMWebEnabled(void);         // UnifiedBDMWeb.x
+extern BOOL NFBUnifiedOpenBDMWeb(NSString* recipientID);
 static void HSPlaceModeTag(void);
 static void HSRemoveModeTag(void);
 static void HSUpdateBDot(void);
@@ -260,6 +262,7 @@ static BOOL HSContainerIsHome(UIView* container, BOOL* found) {
 @interface NFBHomePairTarget : NSObject
 + (instancetype)shared;
 - (void)tapped:(UIButton*)button;
+- (void)longPressed:(UILongPressGestureRecognizer*)recognizer;
 @end
 
 @implementation NFBHomePairTarget
@@ -288,6 +291,15 @@ static BOOL HSContainerIsHome(UIView* container, BOOL* found) {
         ((void (*)(id, SEL))objc_msgSend)(avatarItem, tap);
     } @catch (__unused NSException* exception) {
     }
+}
+
+// 7.3.218: a long press on B's picture opens B's DMs on the web
+// (UnifiedBDMWeb.x), in a screen kept apart from A's.
+- (void)longPressed:(UILongPressGestureRecognizer*)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (!NFBUnifiedBDMWebEnabled()) return;
+    HSLog(@"pair: long press, B DM web");
+    NFBUnifiedOpenBDMWeb(nil);
 }
 
 @end
@@ -879,6 +891,10 @@ static BOOL HSPairEnsure(UIView* container, BOOL recheck) {
         picture.userInteractionEnabled = NO;
         [side addSubview:picture];
         [side addTarget:[NFBHomePairTarget shared] action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
+        UILongPressGestureRecognizer* hold = [[UILongPressGestureRecognizer alloc] initWithTarget:[NFBHomePairTarget shared]
+                                                                                           action:@selector(longPressed:)];
+        hold.minimumPressDuration = 0.45;
+        [side addGestureRecognizer:hold];
         ours = [[UIBarButtonItem alloc] initWithCustomView:side];
         gPairItem = ours;
         gPairPlacedAt = CFAbsoluteTimeGetCurrent();

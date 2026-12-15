@@ -670,6 +670,12 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_unified_exp"
                     },
                     @{
+                        @"key": @"kemo_unified_b_dm_web",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp"
+                    },
+                    @{
                         @"key": @"kemo_unified_split",
                         @"default": @NO,
                         @"type": @"toggle",

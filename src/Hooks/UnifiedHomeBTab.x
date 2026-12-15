@@ -136,10 +136,110 @@ static long long SelectedIndexOf(id segmented) {
     return ((long long (*)(id, SEL))objc_msgSend)(segmented, @selector(selectedIndex));
 }
 
+// MARK: - Equal widths
+
+// 7.3.222: the user: "추천 / 팔로우중 / 계정B 탭의 길이가 다 달라서 삼등분".
+// X's tab bar sizes each tab to its label unless its style says otherwise:
+// LegacySegmentedTabBarStyle.useEqualWidthTabsIfPossible (12.48 dump,
+// class-dump.yml). It is on while the B tab is in (on a copy of X's style,
+// see EqualCopyOf) and X's own style is put back when the tab goes.
+// "IfPossible": X falls back to label widths when a label does not fit its
+// share, so B's name is cut to fit (FitName).
+static const void* kXStyleKey = &kXStyleKey;    // on the bar: X's own style, while ours is in
+static const void* kOurStyleKey = &kOurStyleKey;  // on the bar: our copy with equal widths
+
+static id TabBarOf(id segmented) {
+    return Prop(segmented, @"tabBarView");
+}
+
+static BOOL StyleEqual(id style) {
+    SEL sel = NSSelectorFromString(@"useEqualWidthTabsIfPossible");
+    if (![style respondsToSelector:sel]) return NO;
+    return ((BOOL (*)(id, SEL))objc_msgSend)(style, sel);
+}
+
+// X's style may be shared with other tab bars (알림's 모두/멘션), so it is
+// never changed: the home bar gets a copy with equal widths on, and X's own
+// is put back when the B tab goes.
+static id EqualCopyOf(id style) {
+    Class styleClass = [style class];
+    SEL setter = NSSelectorFromString(@"setUseEqualWidthTabsIfPossible:");
+    id copy = [[styleClass alloc] init];
+    if (!copy || ![copy respondsToSelector:setter]) return nil;
+    @try {
+        for (NSString* key in @[ @"font", @"deselectedTextColor", @"selectedTextColor", @"accessoryColor", @"highlightBarColor",
+                                 @"highlightBarHeight", @"showsHighlightBar", @"minimumInterTabSpacing", @"iconSize" ]) {
+            [copy setValue:[style valueForKey:key] forKey:key];
+        }
+    } @catch (NSException* exception) {
+        BTabLog([NSString stringWithFormat:@"style copy threw %@", exception.name]);
+        return nil;
+    }
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(copy, setter, YES);
+    return copy;
+}
+
+static void ApplyEqualWidths(id container, BOOL on) {
+    id bar = TabBarOf(SegmentedOf(container));
+    SEL setStyle = NSSelectorFromString(@"setStyle:");
+    if (!bar || ![bar respondsToSelector:setStyle]) return;
+    id current = Prop(bar, @"style");
+    id xStyle = objc_getAssociatedObject(bar, kXStyleKey);
+    id ours = objc_getAssociatedObject(bar, kOurStyleKey);
+    if (!on) {
+        if (!xStyle) return;
+        objc_setAssociatedObject(bar, kXStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(bar, kOurStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (current == ours) ((void (*)(id, SEL, id))objc_msgSend)(bar, setStyle, xStyle);
+        BTabLog(@"equal tab widths off (X's own style back)");
+        return;
+    }
+    if (current && current == ours) return;  // already ours
+    if (!current || StyleEqual(current)) return;  // X already makes them equal
+    id copy = EqualCopyOf(current);
+    if (!copy) return;
+    objc_setAssociatedObject(bar, kXStyleKey, current, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(bar, kOurStyleKey, copy, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    @try {
+        ((void (*)(id, SEL, id))objc_msgSend)(bar, setStyle, copy);
+        BTabLog(@"equal tab widths on (copy of X's style)");
+    } @catch (NSException* exception) {
+        objc_setAssociatedObject(bar, kXStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(bar, kOurStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BTabLog([NSString stringWithFormat:@"setStyle threw %@", exception.name]);
+    }
+}
+
+// B's name cut with "…" until it fits one equal share of the bar.
+static NSString* FitName(NSString* name, id container, long long tabCount) {
+    id bar = TabBarOf(SegmentedOf(container));
+    id style = Prop(bar, @"style");
+    UIFont* font = Prop(style, @"font");
+    CGFloat width = [bar isKindOfClass:[UIView class]] ? ((UIView*)bar).bounds.size.width : 0;
+    if (width <= 0) width = [UIScreen mainScreen].bounds.size.width;
+    if (!font || tabCount <= 0) return name;
+    double spacing = 0;
+    if ([style respondsToSelector:NSSelectorFromString(@"minimumInterTabSpacing")]) {
+        spacing = ((double (*)(id, SEL))objc_msgSend)(style, NSSelectorFromString(@"minimumInterTabSpacing"));
+    }
+    CGFloat room = width / (CGFloat)tabCount - (CGFloat)spacing - 12;
+    if (room < 40) room = 40;
+    NSDictionary* attributes = @{NSFontAttributeName : font};
+    if ([name sizeWithAttributes:attributes].width <= room) return name;
+    NSString* cut = name;
+    while (cut.length > 1) {
+        NSRange last = [cut rangeOfComposedCharacterSequenceAtIndex:cut.length - 1];
+        cut = [cut substringToIndex:last.location];
+        NSString* tried = [cut stringByAppendingString:@"…"];
+        if ([tried sizeWithAttributes:attributes].width <= room) return tried;
+    }
+    return [cut stringByAppendingString:@"…"];
+}
+
 // MARK: - The B tab's descriptor
 
 // For You's descriptor with B's name as its label. nil: use For You's as it is.
-static id BDescriptorFrom(id forYou) {
+static id BDescriptorFrom(id forYou, id container) {
     Class descriptorClass = objc_getClass("_TtC10TFNUISwift19LegacyTabDescriptor");
     Class slotClass = objc_getClass("_TtC10TFNUISwift13LegacyTabSlot");
     if (!forYou || !descriptorClass || !slotClass) return nil;
@@ -153,6 +253,7 @@ static id BDescriptorFrom(id forYou) {
     NSString* name = NFBUnifiedBAccountName();  // 7.3.221: the account name, not the @ID
     if (name.length == 0) name = @"B";
     if (name.length > 14) name = [[name substringToIndex:13] stringByAppendingString:@"…"];
+    name = FitName(name, container, OwnCount(container) + 1);  // 7.3.222: fits one equal share
     @try {
         // 7.3.220: persistsWhenDeselected YES. With NO (7.3.219) the phone
         // showed the B tab's name only while the tab was selected.
@@ -231,6 +332,7 @@ static void Sync(id container) {
     }
     objc_setAssociatedObject(container, kInstalledKey, @(wanted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!wanted) objc_setAssociatedObject(container, kBPageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    ApplyEqualWidths(container, wanted);
     BTabLog(wanted ? @"B tab put in" : @"B tab taken out");
     @try {
         ((void (*)(id, SEL))objc_msgSend)(segmented, @selector(reloadData));
@@ -318,6 +420,13 @@ static void ScrollPageToTop(UIViewController* page) {
         BTabLog([NSString stringWithFormat:@"home asked for its tabs: X %lld, B tab %@", count, wanted ? @"in" : @"not wanted"]);
         if (wanted) MarkLive([UIApplication sharedApplication].applicationState == UIApplicationStateActive);
     }
+    // 7.3.222: equal widths, after X's reload (setStyle: lays the bar out again;
+    // never inside X's own data questions).
+    __weak id weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id container = weakSelf;
+        if (container) ApplyEqualWidths(container, Installed(container));
+    });
     return Installed(self) ? count + 1 : count;
 }
 
@@ -329,7 +438,7 @@ static void ScrollPageToTop(UIViewController* page) {
 - (id)segmentedViewController:(id)segmented descriptorAtIndex:(long long)index {
     if (IsB(self, index)) {
         id forYou = %orig(segmented, 0);
-        return BDescriptorFrom(forYou) ?: forYou;
+        return BDescriptorFrom(forYou, self) ?: forYou;
     }
     return %orig;
 }
@@ -427,9 +536,12 @@ NSString* NFBUnifiedBTabDebug(void) {
     for (id container in [gContainers allObjects]) {
         UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
         id segmented = SegmentedOf(container);
-        [out appendFormat:@"  home %p: installed %@, X tabs %lld, selected %lld, B page %@%@\n", container, Installed(container) ? @"yes" : @"no",
-                          OwnCount(container), SelectedIndexOf(segmented), page ? NSStringFromClass([page class]) : @"-",
-                          (page && objc_getAssociatedObject(page, kPlaceholderKey)) ? @" (fallback)" : @""];
+        id style = Prop(TabBarOf(segmented), @"style");
+        NSString* equal = style ? (StyleEqual(style) ? @"on" : @"off") : @"?";
+        [out appendFormat:@"  home %p: installed %@, X tabs %lld, selected %lld, B page %@%@, equal widths %@\n", container,
+                          Installed(container) ? @"yes" : @"no", OwnCount(container), SelectedIndexOf(segmented),
+                          page ? NSStringFromClass([page class]) : @"-",
+                          (page && objc_getAssociatedObject(page, kPlaceholderKey)) ? @" (fallback)" : @"", equal];
     }
     if (gContainers.count == 0) [out appendString:@"  home never asked for its tabs\n"];
     for (NSString* line in gBTabLog) [out appendFormat:@"  %@\n", line];

@@ -22,7 +22,6 @@ extern NSString* NFBTimelineFilterDebugText(void);
 extern NSString* NFBChatDebugText(void);
 extern NSString* NFBStringProbeText(void);
 extern NSString* NFBTimelineProbeText(void);
-extern NSString* NFBUnifiedProbeText(void);
 extern NSString* NFBUnifiedTimelineDebugText(void);
 extern NSString* NFBUnifiedHealthText(void);
 #import "Core/NFBStorage.h"
@@ -37,7 +36,6 @@ extern NSString* NFBUnifiedDMDebugText(void);
 extern NSString* NFBUnifiedHomeSignDebugText(void);
 extern NSString* NFBUnifiedHistoryDebugText(void);
 extern NSString* NFBUnifiedQuickSettingsDebugText(void);
-extern void NFBUnifiedProbeKick(void);
 extern NSString* NFBWebAccountsDebugText(void);
 extern NSString* NFBTweetSendDebugText(void);
 extern NSString* NFBLastCrashText(void);
@@ -923,7 +921,6 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     [out appendFormat:@"== UNIFIED HISTORY ==%c%@%c", 10, NFBUnifiedHistoryDebugText(), 10];
     [out appendFormat:@"== UNIFIED QUICK SETTINGS ==%c%@%c", 10, NFBUnifiedQuickSettingsDebugText(), 10];
     [out appendFormat:@"== UNIFIED NOTIFICATIONS ==%c%@%c", 10, NFBUnifiedNotificationsDebugText(), 10];
-    [out appendFormat:@"== UNIFIED TIMELINE PROBE ==%c%@%c", 10, NFBUnifiedProbeText(), 10];
     [out appendFormat:@"== TIMELINE REQUESTS ==%c%@%c", 10, NFBTimelineProbeText(), 10];
     [out appendFormat:@"== LAST CRASH ==%c%@%c", 10, NFBLastCrashText(), 10];
 

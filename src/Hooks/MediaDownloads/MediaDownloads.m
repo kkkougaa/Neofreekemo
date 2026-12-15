@@ -68,26 +68,6 @@ void DownloadVoiceMessage(NSURL* sourceURL) {
     [task resume];
 }
 
-NSArray* DMVideoEntities(UIView* attachmentView) {
-    NSMutableArray* entities = [NSMutableArray new];
-
-    EnumerateSubviewsRecursively(attachmentView, ^(UIView* view) {
-        if (![view respondsToSelector:@selector(inlineMediaInfos)]) {
-            return;
-        }
-
-        for (TFSTwitterMediaInfo* info in
-             [(_TtC21TweetMediaAttachments14MultiMediaView*)view inlineMediaInfos]) {
-            TFSTwitterEntityMedia* media = info.mediaEntity;
-            if (media.videoInfo.variants.count > 0) {
-                [entities addObject:media];
-            }
-        }
-    });
-
-    return [entities copy];
-}
-
 UILongPressGestureRecognizer* VoiceDownloadLongPressRecognizer(UIView* view) {
     return objc_getAssociatedObject(view, kVoiceDownloadLongPressKey);
 }

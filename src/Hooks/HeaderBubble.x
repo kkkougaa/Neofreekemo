@@ -597,29 +597,6 @@ void NFBShowBubbleWithIcon(NSString* text, NSString* icon) {
     });
 }
 
-void NFBShowBubble(NSString* text) {
-    NFBShowBubbleWithIcon(text, nil);
-}
-
-// MARK: Refresh marker
-
-static NSDate* gRefreshAt;
-static NSUInteger gRefreshGeneration;
-
-void NFBNoteRefreshStarted(void) {
-    gRefreshAt = [NSDate date];
-    gRefreshGeneration++;
-}
-
-// Which pull the current refresh belongs to (every pull gets its own number).
-NSUInteger NFBRefreshGeneration(void) {
-    return gRefreshGeneration;
-}
-
-BOOL NFBRefreshWasRecent(void) {
-    return gRefreshAt && -[gRefreshAt timeIntervalSinceNow] < 15;
-}
-
 // MARK: Tab bar badges
 
 static NSInteger FirstInteger(NSString* text) {
@@ -710,18 +687,6 @@ static NSString* gAccountKey;
 static NSString* gLastScanText;
 static NSString* gLogoShiftDebug;
 static NSString* gSpotifyLog;
-static NSMutableArray<NSString*>* gNewTweetsLog;
-
-// What the new-tweets counter decided on its last runs (shown in the shake dump).
-void NFBNewTweetsLog(NSString* line) {
-    if (!gNewTweetsLog) {
-        gNewTweetsLog = [NSMutableArray array];
-    }
-    [gNewTweetsLog addObject:line];
-    while (gNewTweetsLog.count > 8) {
-        [gNewTweetsLog removeObjectAtIndex:0];
-    }
-}
 
 static NSString* LyricsDebugLine(void);
 
@@ -738,9 +703,6 @@ NSString* NFBBubbleDebugText(void) {
     [out appendFormat:@"%@%c", LyricsDebugLine(), 10];
     [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
     [out appendFormat:@"account=%@ badgeLast=%@ lastScan=%@%c", gAccountKey, gBadgeLast, gLastScanText, 10];
-    for (NSString* line in gNewTweetsLog) {
-        [out appendFormat:@"newTweets: %@%c", line, 10];
-    }
     return out;
 }
 

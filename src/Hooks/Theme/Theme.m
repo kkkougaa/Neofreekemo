@@ -157,31 +157,6 @@ static void BHTLayoutLegacyTabLabel(T1TabView* tabView) {
 
 // MARK: - iPad sidebar logo theming
 
-void BHTApplySidebarIconTheme(UIViewController* sidebar) {
-    Ivar iconViewIvar =
-        class_getInstanceVariable(NSClassFromString(@"T1AppSplitSideBarViewController"), "_iconView");
-    if (!iconViewIvar) {
-        return;
-    }
-
-    UIImageView* iconView = object_getIvar(sidebar, iconViewIvar);
-    if (![iconView isKindOfClass:[UIImageView class]] || !iconView.image) {
-        return;
-    }
-
-    BOOL wantsAccent = [BHTSettings boolForKey:@"color_twitter_icon_in_top_bar"];
-    UIImageRenderingMode mode = wantsAccent ? UIImageRenderingModeAlwaysTemplate
-                                            : UIImageRenderingModeAlwaysOriginal;
-
-    if (iconView.image.renderingMode != mode) {
-        iconView.image = [iconView.image imageWithRenderingMode:mode];
-    }
-    if (wantsAccent) {
-        iconView.tintColor = CurrentAccentColor();
-    }
-    BHTMarkAccentTintedIcon(iconView, wantsAccent);
-}
-
 #pragma mark - Hook entry points
 
 UIColor* BHTThemePrimaryColor(id palette, UIColor* native) {

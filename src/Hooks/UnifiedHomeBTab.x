@@ -44,7 +44,6 @@
 #import "HookHelpers.h"
 
 extern BOOL NFBUnifiedIsActive(void);
-extern void NFBUnifiedSetHomeViewB(BOOL bOnly);
 extern NSString* NFBUnifiedBAccountName(void);
 extern void NFBShowNotice(NSString* text);
 extern UIViewController* NFBUnifiedMakeBHomePage(void);
@@ -97,17 +96,6 @@ static long long BIndex(id container) {
 
 static BOOL IsB(id container, long long index) {
     return Installed(container) && index == OwnCount(container);
-}
-
-// For UnifiedHomeSign.x. 7.3.218: the Following tab keeps its own view (and its
-// "A+B / B만" tag), so the tag is never hidden for the B tab.
-BOOL NFBUnifiedBTabShown(void) {
-    return NO;
-}
-
-// UnifiedTimeline.x calls this when the Following view changes; the B tab
-// does not depend on it any more.
-void NFBUnifiedBTabViewChanged(void) {
 }
 
 static void MarkLive(BOOL live) {

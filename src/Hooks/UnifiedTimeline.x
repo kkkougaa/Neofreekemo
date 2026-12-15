@@ -594,7 +594,6 @@ static void WatchBStream(BOOL forYou) {
     }
 }
 
-
 static void RefreshB(long long source, NSString* why) {
     id timeline = BTimeline();
     SEL refresh = NSSelectorFromString(@"refreshWithSource:completion:");
@@ -708,37 +707,15 @@ static id ControllerTimeline(id controller) {
     return ivar ? object_getIvar(controller, ivar) : nil;
 }
 
-static BOOL IsBPageController(id controller);
-
 static BOOL IsForYouController(id controller) {
     if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
-    if (IsBPageController(controller)) return NO;  // 7.3.218: the B tab's page
     id timeline = ControllerTimeline(controller);
     return timeline && [gForYouTimelines containsObject:timeline] && ![gFollowingTimelines containsObject:timeline];
-}
-
-// 7.3.218: the home "B" tab's own page (UnifiedHomeBTab.x). Its list is
-// always "B only", whatever the Following tab shows.
-static const void* kBPageKey = &kBPageKey;
-
-void NFBUnifiedMarkBPage(id page) {
-    if (page) objc_setAssociatedObject(page, kBPageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-static BOOL IsBPageController(id controller) {
-    if (![controller isKindOfClass:[UIViewController class]]) return NO;
-    UIViewController* cursor = controller;
-    for (int depth = 0; cursor && depth < 6; depth++) {
-        if (objc_getAssociatedObject(cursor, kBPageKey)) return YES;
-        cursor = cursor.parentViewController;
-    }
-    return NO;
 }
 
 static BOOL IsFollowingController(id controller) {
     if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
     if (![NSStringFromClass([controller class]) isEqualToString:@"THFHomeTimelineItemsViewController"]) return NO;
-    if (IsBPageController(controller)) return YES;
     id timeline = nil;
     Ivar ivar = class_getInstanceVariable([controller class], "_timeline");
     if (ivar) timeline = object_getIvar(controller, ivar);
@@ -2407,9 +2384,8 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
                 result = sections;
             }
         }
-    } else if (HomeView() == 2 || IsBPageController(controller)) {
+    } else if (HomeView() == 2) {
         // B only: built even before B's stream is there (A's tweets never show).
-        // 7.3.218: the B tab's page is always this.
         (void)BTimeline();
         @try {
             result = BOnlySections(controller, sections);
@@ -4458,8 +4434,6 @@ static void PlaceAccountChip(UIView* authorView, id account) {
     [authorView bringSubviewToFront:chip];
 }
 
-
-
 static const NSInteger kAvatarRingTag = 0x4E46524E;  // "NFRN"
 
 // 7.3.189 (the user, after ideas from other apps: a ring like Instagram's
@@ -5535,7 +5509,6 @@ NSString* NFBUnifiedHoldText(void) {
 }
 
 %hook TFNItemsDataViewController
-
 
 - (void)setSections:(NSArray*)sections restoreScrollPosition:(BOOL)restoreScrollPosition {
     NoteSectionSetter(self, @"setSections");
@@ -6881,9 +6854,7 @@ BOOL NFBUnifiedHomeOwnsLongPress(void) {
     return gHomeTouch != nil && UnifiedActive() && UnifiedHomeOnScreen();
 }
 
-extern void NFBUnifiedBTabViewChanged(void);  // UnifiedHomeBTab.x
-
-// 7.3.217: the long press and the B tab (UnifiedHomeBTab.x) both come here.
+// The long press on the home tab comes here (7.3.219: the B tab has its own page).
 static void SetHomeView(NSInteger next, BOOL notice, NSString* why) {
     if (next == HomeView()) return;
     [[NSUserDefaults standardUserDefaults] setInteger:next forKey:kHomeViewKey];
@@ -6898,7 +6869,6 @@ static void SetHomeView(NSInteger next, BOOL notice, NSString* why) {
         ShowNotice(text);
     }
     NFBUnifiedHomeSignViewChanged();
-    NFBUnifiedBTabViewChanged();
     // The Following tab's list made again from X's last sections; one not in a
     // window gets it when it is next shown.
     for (id controller in [gFollowingControllers allObjects]) {
@@ -6920,16 +6890,6 @@ static void SetHomeView(NSInteger next, BOOL notice, NSString* why) {
 static void CycleHomeView(void) {
     gHomeCycledAt = CFAbsoluteTimeGetCurrent();
     SetHomeView(HomeView() == 2 ? 0 : 2, YES, @"long press on the home tab");
-}
-
-// 7.3.217: UnifiedHomeBTab.x's tab right of Following.
-void NFBUnifiedSetHomeViewB(BOOL bOnly) {
-    if (![NSThread isMainThread] || !UnifiedActive()) return;
-    SetHomeView(bOnly ? 2 : 0, NO, bOnly ? @"B tab" : @"Following tab");
-}
-
-NSString* NFBUnifiedBDisplayName(void) {
-    return BName();
 }
 
 // 7.3.221: B's account name (the name shown on its profile, not the @ID),

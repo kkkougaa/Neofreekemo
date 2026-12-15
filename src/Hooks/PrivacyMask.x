@@ -27,10 +27,6 @@ static const void* kMaskOriginalKey = &kMaskOriginalKey;  // UILabel: X's own te
 static const void* kMaskFakeKey = &kMaskFakeKey;          // UILabel: the text we put there
 static const NSInteger kCoverTag = 0x4E4650;              // "NFP"
 
-BOOL NFBPrivacyMaskOn(void) {
-    return gMaskOn;
-}
-
 // 0: not a name label, 1: display name, 2: @handle.
 static int MaskKind(UILabel* label) {
     NSString* identifier = label.accessibilityIdentifier;

@@ -186,19 +186,6 @@ static void UPBlockNotice(NSString* text) {
     NFBShowBlockNotice(text);
 }
 
-static UIViewController* UPTopController(void) {
-    UIWindow* window = nil;
-    for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
-        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
-        for (UIWindow* candidate in ((UIWindowScene*)scene).windows) {
-            if (candidate.isKeyWindow) window = candidate;
-        }
-    }
-    UIViewController* top = window.rootViewController;
-    while (top.presentedViewController) top = top.presentedViewController;
-    return top;
-}
-
 // An account's picture: AccountBubbles.x keeps them by user ID; a letter in a
 // circle otherwise.
 static UIImage* UPAvatar(NSString* userID, NSString* letter, UIColor* color) {
@@ -379,29 +366,6 @@ static UIView* UPFindFollowButton(UIView* root) {
         }
     });
     return found;
-}
-
-static UIView* UPChip(NSString* userID, NSString* letter, UIColor* color, NSString* text) {
-    UIView* chip = [UIView new];
-    chip.backgroundColor = [UIColor secondarySystemFillColor];
-    chip.layer.cornerRadius = 11;
-    UIImageView* picture = [[UIImageView alloc] initWithFrame:CGRectMake(3, 3, 16, 16)];
-    picture.image = UPAvatar(userID, letter, color);
-    picture.contentMode = UIViewContentModeScaleAspectFill;
-    picture.clipsToBounds = YES;
-    picture.layer.cornerRadius = 8;
-    [chip addSubview:picture];
-    UILabel* label = [UILabel new];
-    label.text = text;
-    label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
-    label.textColor = [UIColor labelColor];
-    [label sizeToFit];
-    label.frame = CGRectMake(23, 0, CGRectGetWidth(label.bounds), 22);
-    [chip addSubview:label];
-    chip.frame = CGRectMake(0, 0, 23 + CGRectGetWidth(label.bounds) + 8, 22);
-    chip.isAccessibilityElement = YES;
-    chip.accessibilityLabel = text;
-    return chip;
 }
 
 static NSString* UPFollowText(UPFollow follow) {
@@ -920,12 +884,6 @@ static __weak UIView* gXAllowedButton;  // the button X's own action may run for
 static CFAbsoluteTime gXAllowedUntil;
 static long long gSheetUser;  // the user an unanswered sheet is about
 static CFAbsoluteTime gSheetAt;
-
-// For Confirmations.x (not wired yet): YES while X's own follow action is
-// running because the user picked that account in the sheet.
-BOOL NFBUnifiedFollowSheetChose(void) {
-    return gFollowSheetBypass;
-}
 
 static void UPAllowX(UIView* button) {
     gXAllowedButton = button;

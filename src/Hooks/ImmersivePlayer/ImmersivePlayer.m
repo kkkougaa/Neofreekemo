@@ -61,40 +61,6 @@ static BOOL cardStateBoolField(const uint8_t* state,
     return YES;
 }
 
-// Empty cases: regular = 0, repliesOpen = 1, repliesCompletelyOpen = 2,
-// controlsHidden = 3, scrubbing = 4, statusExpanded = 5.
-static BOOL progressLabelAlphaFromState(id pluginView, CGFloat* outAlpha) {
-    Ivar stateIvar = class_getInstanceVariable([pluginView class], "state");
-    if (!stateIvar) {
-        return NO;
-    }
-
-    uint8_t* state =
-        (uint8_t*)(__bridge void*)pluginView + ivar_getOffset(stateIvar);
-    uint64_t displayModeCase = *(uint64_t*)state;
-    uint8_t displayModeTag = state[8];
-
-    BOOL visible =
-        displayModeTag == 1 && (displayModeCase < 1 || displayModeCase > 3);
-
-    if (visible) {
-        BOOL panning = NO, chromeFaded = NO;
-        if (cardStateBoolField(state, CardStateFieldIsPanningBetweenCards,
-                               &panning) &&
-            panning) {
-            visible = NO;
-        } else if (cardStateBoolField(state,
-                                      CardStateFieldIsChromeFadedOutWhilePanning,
-                                      &chromeFaded) &&
-                   chromeFaded) {
-            visible = NO;
-        }
-    }
-
-    *outAlpha = visible ? 1.0 : 0.0;
-    return YES;
-}
-
 BOOL isImmersiveCardPan(id viewController,
                         UIGestureRecognizer* gesture) {
     Ivar panIvar =

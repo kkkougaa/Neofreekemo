@@ -168,23 +168,123 @@
     return ![entry[@"requiresVerticalBar"] boolValue] || [BHTManager deviceHasVerticalBar];
 }
 
+// A row shows only while every parent up its chain is on (7.3.224: a
+// grandchild no longer shows under a parent that is off).
+- (BOOL)parentChainIsOnForEntry:(NSDictionary*)entry {
+    NSString* parentKey = entry[@"parentKey"];
+    for (NSUInteger depth = 0; parentKey && depth < 8; depth++) {
+        // Fall back to the parent's default, not the child's, when unset.
+        if (![BHTSettings boolForKey:parentKey]) {
+            return NO;
+        }
+        parentKey = [BHTSettings settingForKey:parentKey][@"parentKey"];
+    }
+    return YES;
+}
+
 - (void)updateVisibleToggles {
     NSMutableArray* visible = [NSMutableArray array];
     for (NSDictionary* toggleData in self.toggles) {
         if (![self isEntryAvailable:toggleData]) {
             continue;
         }
-        NSString* parentKey = toggleData[@"parentKey"];
-        if (parentKey) {
-            // Fall back to the parent's default, not the child's, when unset.
-            if ([BHTSettings boolForKey:parentKey]) {
-                [visible addObject:toggleData];
-            }
-        } else {
+        if ([self parentChainIsOnForEntry:toggleData]) {
             [visible addObject:toggleData];
         }
     }
     self.visibleToggles = [visible copy];
+}
+
+#pragma mark - Requirements
+
+// "requires" in the registry: other settings (often on another page) that must
+// be on for this one to do anything. A required setting's own parents count.
+- (NSArray<NSString*>*)unmetRequirementsForEntry:(NSDictionary*)entry {
+    NSArray* required = entry[@"requires"];
+    if (![required isKindOfClass:[NSArray class]] || required.count == 0) {
+        return @[];
+    }
+    NSMutableOrderedSet<NSString*>* unmet = [NSMutableOrderedSet orderedSet];
+    for (NSString* key in required) {
+        NSMutableArray<NSString*>* chain = [NSMutableArray array];
+        NSString* current = key;
+        for (NSUInteger depth = 0; current && depth < 8; depth++) {
+            [chain insertObject:current atIndex:0];
+            current = [BHTSettings settingForKey:current][@"parentKey"];
+        }
+        for (NSString* chainKey in chain) {
+            if (![BHTSettings boolForKey:chainKey]) {
+                [unmet addObject:chainKey];
+            }
+        }
+    }
+    return unmet.array;
+}
+
+// "헤더 말풍선 › 스포티파이 알림" for a required key.
+- (NSString*)requirementNameForKey:(NSString*)key {
+    NSDictionary* entry = [BHTSettings settingForKey:key];
+    if (!entry) {
+        return key;
+    }
+    NSString* name = [self localizedTitleForEntry:entry];
+    NSString* parentKey = entry[@"parentKey"];
+    NSDictionary* parent = parentKey ? [BHTSettings settingForKey:parentKey] : nil;
+    if (parent) {
+        name = [NSString stringWithFormat:@"%@ › %@", [self localizedTitleForEntry:parent], name];
+    }
+    return name;
+}
+
+- (NSString*)requirementNoteForEntry:(NSDictionary*)entry {
+    NSArray<NSString*>* unmet = [self unmetRequirementsForEntry:entry];
+    if (unmet.count == 0) {
+        return nil;
+    }
+    NSMutableArray<NSString*>* names = [NSMutableArray array];
+    for (NSString* key in unmet) {
+        [names addObject:[self requirementNameForKey:key]];
+    }
+    NSString* format = [[BHTBundle sharedBundle] localizedStringForKey:@"SETTINGS_REQUIRES_NOTE"];
+    return [NSString stringWithFormat:format, [names componentsJoinedByString:@", "]];
+}
+
+// Offers to turn on what this row needs, from the row itself.
+- (void)offerRequirementsForEntry:(NSDictionary*)entry {
+    NSArray<NSString*>* unmet = [self unmetRequirementsForEntry:entry];
+    if (unmet.count == 0) {
+        return;
+    }
+    NSMutableArray<NSString*>* names = [NSMutableArray array];
+    for (NSString* key in unmet) {
+        [names addObject:[NSString stringWithFormat:@"• %@", [self requirementNameForKey:key]]];
+    }
+    BHTBundle* bundle = [BHTBundle sharedBundle];
+    UIAlertController* alert = [UIAlertController
+        alertControllerWithTitle:[bundle localizedStringForKey:@"SETTINGS_REQUIRES_ALERT_TITLE"]
+                         message:[names componentsJoinedByString:@"\n"]
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"SETTINGS_REQUIRES_LATER"]
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    __weak ModernSettingsPageViewController* weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"SETTINGS_REQUIRES_TURN_ON"]
+                                              style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction* action) {
+                                                NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+                                                for (NSString* key in unmet) {
+                                                    [defaults setBool:YES forKey:key];
+                                                }
+                                                ModernSettingsPageViewController* strongSelf = weakSelf;
+                                                if (!strongSelf) return;
+                                                if ([strongSelf isSearching]) {
+                                                    [strongSelf applySearchText:strongSelf.searchText];
+                                                } else {
+                                                    [strongSelf updateVisibleToggles];
+                                                }
+                                                [strongSelf.tableView reloadData];
+                                            }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 #pragma mark - UITableViewDataSource
@@ -281,6 +381,10 @@
         NSString* key = toggleData[@"key"];
         NSString* title = [self localizedTitleForEntry:toggleData];
         NSString* subtitle = [self localizedDetailForKey:key];
+        NSString* note = [self requirementNoteForEntry:toggleData];
+        if (note) {
+            subtitle = subtitle.length > 0 ? [NSString stringWithFormat:@"%@\n%@", subtitle, note] : note;
+        }
         [cell configureWithTitle:title subtitle:subtitle];
         BOOL isEnabled = [[[NSUserDefaults standardUserDefaults] objectForKey:key]
                               ?: toggleData[@"default"] boolValue];
@@ -298,6 +402,12 @@
 - (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSDictionary* data = self.visibleToggles[indexPath.row];
+    if ([self unmetRequirementsForEntry:data].count > 0 &&
+        ![data[@"type"] isEqualToString:@"button"] &&
+        ![data[@"type"] isEqualToString:@"compactButton"]) {
+        [self offerRequirementsForEntry:data];
+        return;
+    }
     if ([data[@"type"] isEqualToString:@"button"] ||
         [data[@"type"] isEqualToString:@"compactButton"]) {
         NSString* actionName = data[@"action"];
@@ -370,6 +480,10 @@
     if (key) {
         [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:key];
         [self updateAndAnimateChangesForKey:key];
+        NSDictionary* entry = [BHTSettings settingForKey:key];
+        if (sender.isOn && entry && [self unmetRequirementsForEntry:entry].count > 0) {
+            [self offerRequirementsForEntry:entry];
+        }
     }
 }
 
@@ -379,47 +493,47 @@
         // has already written its key, so there is nothing to animate here.
         return;
     }
-    NSArray* oldVisibleToggles = self.visibleToggles;
+    NSArray<NSDictionary*>* oldVisibleToggles = self.visibleToggles;
     [self updateVisibleToggles];
-    NSArray* newVisibleToggles = self.visibleToggles;
-    [self.tableView beginUpdates];
-    __block NSInteger toggleIndex = -1;
-    [oldVisibleToggles enumerateObjectsUsingBlock:^(NSDictionary* _Nonnull obj, NSUInteger idx,
-                                                    BOOL* _Nonnull stop) {
-        if ([obj[@"key"] isEqualToString:key]) {
-            toggleIndex = idx;
-            *stop = YES;
+    NSArray<NSDictionary*>* newVisibleToggles = self.visibleToggles;
+    // Both lists are ordered subsets of self.toggles, so rows are matched by
+    // identity: whatever left goes, whatever came goes in (any depth).
+    NSMutableArray<NSIndexPath*>* deleted = [NSMutableArray array];
+    NSMutableArray<NSIndexPath*>* inserted = [NSMutableArray array];
+    NSSet* oldSet = [NSSet setWithArray:oldVisibleToggles];
+    NSSet* newSet = [NSSet setWithArray:newVisibleToggles];
+    [oldVisibleToggles enumerateObjectsUsingBlock:^(NSDictionary* entry, NSUInteger idx, BOOL* stop) {
+        if (![newSet containsObject:entry]) {
+            [deleted addObject:[NSIndexPath indexPathForRow:idx inSection:0]];
         }
     }];
-    if (toggleIndex == -1) {
-        [self.tableView endUpdates];
+    [newVisibleToggles enumerateObjectsUsingBlock:^(NSDictionary* entry, NSUInteger idx, BOOL* stop) {
+        if (![oldSet containsObject:entry]) {
+            [inserted addObject:[NSIndexPath indexPathForRow:idx inSection:0]];
+        }
+    }];
+    if (deleted.count == 0 && inserted.count == 0) {
+        // Rows that name a requirement redraw their note; the switched row
+        // itself is left alone so its switch animation is not cut.
+        NSMutableArray<NSIndexPath*>* noted = [NSMutableArray array];
+        [newVisibleToggles enumerateObjectsUsingBlock:^(NSDictionary* entry, NSUInteger idx, BOOL* stop) {
+            if ([entry[@"requires"] count] > 0 && ![entry[@"key"] isEqualToString:key]) {
+                [noted addObject:[NSIndexPath indexPathForRow:idx inSection:0]];
+            }
+        }];
+        if (noted.count > 0 && newVisibleToggles.count == (NSUInteger)[self.tableView numberOfRowsInSection:0]) {
+            [self.tableView reloadRowsAtIndexPaths:noted withRowAnimation:UITableViewRowAnimationNone];
+        }
+        return;
+    }
+    if (oldVisibleToggles.count != (NSUInteger)[self.tableView numberOfRowsInSection:0]) {
         [self.tableView reloadData];
         return;
     }
-    NSMutableArray* children = [NSMutableArray array];
-    for (NSDictionary* toggleData in self.toggles) {
-        if ([toggleData[@"parentKey"] isEqualToString:key] && [self isEntryAvailable:toggleData]) {
-            [children addObject:toggleData];
-        }
-    }
-    if (children.count == 0) {
-        [self.tableView endUpdates];
-        return;
-    }
-    BOOL isAdding = newVisibleToggles.count > oldVisibleToggles.count;
-    // Children are registered directly after their parent, so their rows are contiguous below it.
-    NSMutableArray* indexPaths = [NSMutableArray array];
-    for (int i = 0; i < children.count; i++) {
-        [indexPaths addObject:[NSIndexPath indexPathForRow:toggleIndex + 1 + i inSection:0]];
-    }
-    if (isAdding) {
-        [self.tableView insertRowsAtIndexPaths:indexPaths
-                              withRowAnimation:UITableViewRowAnimationAutomatic];
-    } else {
-        [self.tableView deleteRowsAtIndexPaths:indexPaths
-                              withRowAnimation:UITableViewRowAnimationAutomatic];
-    }
-    [self.tableView endUpdates];
+    [self.tableView performBatchUpdates:^{
+        [self.tableView deleteRowsAtIndexPaths:deleted withRowAnimation:UITableViewRowAnimationAutomatic];
+        [self.tableView insertRowsAtIndexPaths:inserted withRowAnimation:UITableViewRowAnimationAutomatic];
+    } completion:nil];
 }
 
 @end

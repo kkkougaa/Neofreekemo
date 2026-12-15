@@ -42,6 +42,7 @@
         case KemoFilterListKindPatterns:
             return [BHTFilterRules patterns];
         case KemoFilterListKindUsers:
+            [BHTFilterRules removeExpiredUsers];
             return [BHTFilterRules users];
         case KemoFilterListKindKeywords:
         default:
@@ -175,9 +176,10 @@
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
-// "3시간 남음" for a temporary keyword, nil for one that stays.
+// "3시간 남음" for a temporary keyword or user, nil for one that stays.
 - (NSString*)remainingTextForKeyword:(NSString*)keyword {
-    NSDate* expiry = [BHTFilterRules expiryForKeyword:keyword];
+    NSDate* expiry = self.kind == KemoFilterListKindUsers ? [BHTFilterRules expiryForUser:keyword]
+                                                          : [BHTFilterRules expiryForKeyword:keyword];
     if (!expiry) {
         return nil;
     }
@@ -217,7 +219,7 @@
     NSString* entry = self.entries[indexPath.row];
     cell.textLabel.text = entry;
     cell.detailTextLabel.text =
-        self.kind == KemoFilterListKindKeywords ? [self remainingTextForKeyword:entry] : nil;
+        self.kind != KemoFilterListKindPatterns ? [self remainingTextForKeyword:entry] : nil;
     cell.selectionStyle =
         self.kind == KemoFilterListKindKeywords ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     return cell;

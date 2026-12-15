@@ -647,7 +647,7 @@
 "KEMO_UNIFIED_B_TAB_TITLE" = "B tab next to Following";
 "KEMO_UNIFIED_B_TAB_DETAIL" = "Adds a tab named after B at the end of the home tab bar, after Following or pinned lists. Like a pinned list, it has its own page, and that page always shows B only. Following stays as it is. If the app closes twice on this tab, it turns itself off.";
 "KEMO_UNIFIED_B_DM_WEB_TITLE" = "B DMs on the web";
-"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "Tap B's picture at the top right of the Messages tab to open B's DMs in a web screen without switching accounts. Picking B from a profile's message button starts a new message to that person as B. The screen is kept apart from A's sign-in, and B's web sign-in is cleared when it closes.";
+"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "Tap B's picture at the top right of the Messages tab to open B's DMs in a web screen without switching accounts. Picking B from a profile's message button starts a new message to that person as B. The screen is kept apart from A's sign-in, and with “Keep B's DM screen” off, B's web sign-in is cleared when it closes.";
 "KEMO_UNIFIED_SPLIT_TITLE" = "Side by side (bonus)";
 "KEMO_UNIFIED_SPLIT_DETAIL" = "Splits the notifications tab and the home Following tab into halves: A on the left, B on the right, in smaller text. What you do in a half goes out as that half's account.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "Always ask which account";
@@ -682,3 +682,21 @@
 /* 7.3.215: exact search switch */
 "KEMO_EXACT_SEARCH_TITLE" = "Quote search terms";
 "KEMO_EXACT_SEARCH_DETAIL" = "Searches go out in \"\" to find that exact phrase. To skip it once, start the search with ! (e.g. !cat photos).";
+
+// 7.3.224
+"SETTINGS_REQUIRES_NOTE" = "⚠︎ Needs %@ turned on first · tap this row to turn it on";
+"SETTINGS_REQUIRES_ALERT_TITLE" = "This only works with the settings below turned on. Turn them on too?";
+"SETTINGS_REQUIRES_TURN_ON" = "Turn on";
+"SETTINGS_REQUIRES_LATER" = "Later";
+"KEMO_UNIFIED_B_DM_KEEP_TITLE" = "Keep B's DM screen";
+"KEMO_UNIFIED_B_DM_KEEP_DETAIL" = "Closing B's DM web screen only hides it while the app runs, so it opens again at once, still signed in and where you left it. It stays apart from A's sign-in, and is cleared when the app quits, B changes or memory runs low.";
+"KEMO_FILTER_SNOOZE_TITLE" = "Pause the filter";
+"KEMO_FILTER_SNOOZE_OFF" = "Filter on";
+"KEMO_FILTER_SNOOZE_ON" = "Paused · %ld min left";
+"KEMO_FILTER_SNOOZE_MESSAGE" = "Keeps the lists and stops hiding for a while. Hidden posts show from the next refresh, and the filter comes back by itself.";
+"KEMO_FILTER_SNOOZE_10M" = "10 minutes";
+"KEMO_FILTER_SNOOZE_30M" = "30 minutes";
+"KEMO_FILTER_SNOOZE_1H" = "1 hour";
+"KEMO_FILTER_SNOOZE_END" = "Turn back on now";
+"KEMO_FILTER_QUICK_HIDE_USER" = "Hide @%@ for 24 hours";
+"KEMO_FILTER_QUICK_HIDE_DONE" = "Hiding @%@ for 24 hours (from the next refresh)";

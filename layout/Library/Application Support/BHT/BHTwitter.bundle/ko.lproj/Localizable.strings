@@ -635,7 +635,7 @@
 "KEMO_UNIFIED_B_TAB_TITLE" = "팔로우 중 옆 B 탭";
 "KEMO_UNIFIED_B_TAB_DETAIL" = "홈 탭 바의 맨 끝(팔로우 중이나 고정 리스트 다음)에 B 계정 이름 탭을 따로 둡니다. 리스트를 홈에 고정했을 때처럼 자기 페이지가 있고, 거기는 늘 B 계정 글만 보여 줍니다. 팔로우 중은 그대로입니다. 이 탭에서 앱이 두 번 꺼지면 스스로 꺼집니다.";
 "KEMO_UNIFIED_B_DM_WEB_TITLE" = "B 계정 DM 웹으로 보기";
-"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "메시지 탭 위쪽 오른쪽의 B 사진 버튼을 누르면 계정을 바꾸지 않고 B 계정 DM을 웹 화면으로 엽니다. 프로필의 쪽지 버튼에서 B를 고르면 그 사람에게 B로 새 쪽지를 씁니다. 이 화면은 A의 로그인과 따로 떨어져 있고, 닫으면 B 웹 로그인 정보도 지워집니다.";
+"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "메시지 탭 위쪽 오른쪽의 B 사진 버튼을 누르면 계정을 바꾸지 않고 B 계정 DM을 웹 화면으로 엽니다. 프로필의 쪽지 버튼에서 B를 고르면 그 사람에게 B로 새 쪽지를 씁니다. 이 화면은 A의 로그인과 따로 떨어져 있고, ‘B DM 화면 유지’를 끄면 닫을 때 B 웹 로그인 정보도 지워집니다.";
 "KEMO_UNIFIED_SPLIT_TITLE" = "반반 보기 (보너스)";
 "KEMO_UNIFIED_SPLIT_DETAIL" = "알림 탭과 홈 팔로잉을 좌우 반으로 나눠 왼쪽엔 A, 오른쪽엔 B를 같이 보여 줍니다. 글씨는 작아집니다. 각 칸에서 한 반응과 답글은 그 칸의 계정으로 나갑니다.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "항상 계정 묻기";
@@ -686,3 +686,21 @@
 /* 7.3.215: exact search switch */
 "KEMO_EXACT_SEARCH_TITLE" = "검색어를 따옴표로 묶기";
 "KEMO_EXACT_SEARCH_DETAIL" = "검색어를 \"\" 안에 넣어 정확히 그 문구로 찾아요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요 (예: !고양이 사진).";
+
+// 7.3.224
+"SETTINGS_REQUIRES_NOTE" = "⚠︎ 먼저 켜야 해요: %@ · 이 줄을 누르면 바로 켤 수 있어요";
+"SETTINGS_REQUIRES_ALERT_TITLE" = "이 기능은 아래 설정이 켜져 있어야 동작해요. 같이 켤까요?";
+"SETTINGS_REQUIRES_TURN_ON" = "같이 켜기";
+"SETTINGS_REQUIRES_LATER" = "나중에";
+"KEMO_UNIFIED_B_DM_KEEP_TITLE" = "B DM 화면 유지";
+"KEMO_UNIFIED_B_DM_KEEP_DETAIL" = "B DM 웹 화면을 닫아도 앱이 켜져 있는 동안은 숨겨 두었다가 다시 열 때 바로 보여 줍니다. 로그인과 읽던 자리가 그대로 남습니다. A의 로그인과는 계속 따로 떨어져 있고, 앱을 끄거나 B를 바꾸거나 메모리가 모자라면 지워집니다.";
+"KEMO_FILTER_SNOOZE_TITLE" = "필터 잠깐 끄기";
+"KEMO_FILTER_SNOOZE_OFF" = "필터 켜짐";
+"KEMO_FILTER_SNOOZE_ON" = "꺼 둠 · %ld분 남음";
+"KEMO_FILTER_SNOOZE_MESSAGE" = "목록은 그대로 두고 잠깐 동안만 숨기지 않아요. 숨겼던 게시물은 다음 새로고침부터 보이고, 시간이 지나면 저절로 다시 켜져요.";
+"KEMO_FILTER_SNOOZE_10M" = "10분";
+"KEMO_FILTER_SNOOZE_30M" = "30분";
+"KEMO_FILTER_SNOOZE_1H" = "1시간";
+"KEMO_FILTER_SNOOZE_END" = "지금 다시 켜기";
+"KEMO_FILTER_QUICK_HIDE_USER" = "@%@ 24시간 숨기기";
+"KEMO_FILTER_QUICK_HIDE_DONE" = "@%@ 님을 24시간 숨겨요 (다음 새로고침부터)";

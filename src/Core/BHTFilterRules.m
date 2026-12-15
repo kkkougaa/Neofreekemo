@@ -10,6 +10,9 @@ static NSString* const kFilterPatternsKey = @"kemo_filter_patterns";
 static NSString* const kFilterUsersKey = @"kemo_filter_users";
 // keyword -> NSNumber (seconds since 1970) for the temporary keywords only.
 static NSString* const kFilterKeywordExpiryKey = @"kemo_filter_keyword_expiry";
+// username -> NSNumber (seconds since 1970) for the temporary users only.
+static NSString* const kFilterUserExpiryKey = @"kemo_filter_user_expiry";
+static NSString* const kFilterSnoozeKey = @"kemo_filter_snooze_until";
 
 @implementation BHTFilterRules
 
@@ -98,12 +101,110 @@ static BOOL KeywordIsExpired(NSString* keyword, NSDictionary<NSString*, NSNumber
     [self setList:patterns forKey:kFilterPatternsKey];
 }
 
++ (NSDictionary<NSString*, NSNumber*>*)userExpiries {
+    NSDictionary* expiries = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kFilterUserExpiryKey];
+    return [expiries isKindOfClass:[NSDictionary class]] ? expiries : @{};
+}
+
 + (NSArray<NSString*>*)users {
-    return [self listForKey:kFilterUsersKey];
+    NSArray<NSString*>* stored = [self listForKey:kFilterUsersKey];
+    NSDictionary<NSString*, NSNumber*>* expiries = [self userExpiries];
+    if (expiries.count == 0) {
+        return stored;
+    }
+    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+    NSMutableArray<NSString*>* active = [NSMutableArray arrayWithCapacity:stored.count];
+    for (NSString* user in stored) {
+        if (!KeywordIsExpired(user, expiries, now)) {
+            [active addObject:user];
+        }
+    }
+    return active;
 }
 
 + (void)setUsers:(NSArray<NSString*>*)users {
     [self setList:users forKey:kFilterUsersKey];
+    NSMutableDictionary* expiries = [[self userExpiries] mutableCopy];
+    for (NSString* user in expiries.allKeys) {
+        if (![users containsObject:user]) {
+            [expiries removeObjectForKey:user];
+        }
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:expiries forKey:kFilterUserExpiryKey];
+}
+
++ (NSDate*)expiryForUser:(NSString*)username {
+    NSNumber* until = [self userExpiries][username];
+    return [until isKindOfClass:[NSNumber class]] ? [NSDate dateWithTimeIntervalSince1970:until.doubleValue] : nil;
+}
+
++ (void)setExpiry:(NSDate*)expiry forUser:(NSString*)username {
+    if (username.length == 0) {
+        return;
+    }
+    NSMutableDictionary* expiries = [[self userExpiries] mutableCopy];
+    if (expiry) {
+        expiries[username] = @(expiry.timeIntervalSince1970);
+    } else {
+        [expiries removeObjectForKey:username];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:expiries forKey:kFilterUserExpiryKey];
+}
+
++ (void)removeExpiredUsers {
+    if ([self userExpiries].count == 0) {
+        return;
+    }
+    NSArray<NSString*>* stored = [self listForKey:kFilterUsersKey];
+    NSArray<NSString*>* active = [self users];
+    if (active.count != stored.count) {
+        [self setUsers:active];
+    }
+}
+
++ (BOOL)addTemporaryUser:(NSString*)username duration:(NSTimeInterval)seconds {
+    NSString* name = [username stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([name hasPrefix:@"@"]) {
+        name = [name substringFromIndex:1];
+    }
+    if (name.length == 0) {
+        return NO;
+    }
+    [self removeExpiredUsers];
+    NSArray<NSString*>* stored = [self listForKey:kFilterUsersKey];
+    for (NSString* existing in stored) {
+        if ([existing caseInsensitiveCompare:name] == NSOrderedSame) {
+            // A user hidden for good stays hidden for good.
+            if ([self expiryForUser:existing]) {
+                [self setExpiry:[NSDate dateWithTimeIntervalSinceNow:seconds] forUser:existing];
+            }
+            return YES;
+        }
+    }
+    [self setUsers:[stored arrayByAddingObject:name]];
+    [self setExpiry:[NSDate dateWithTimeIntervalSinceNow:seconds] forUser:name];
+    return YES;
+}
+
++ (NSDate*)snoozedUntil {
+    double until = [[NSUserDefaults standardUserDefaults] doubleForKey:kFilterSnoozeKey];
+    if (until <= [NSDate date].timeIntervalSince1970) {
+        return nil;
+    }
+    return [NSDate dateWithTimeIntervalSince1970:until];
+}
+
++ (void)snoozeForDuration:(NSTimeInterval)seconds {
+    [[NSUserDefaults standardUserDefaults] setDouble:[NSDate date].timeIntervalSince1970 + seconds
+                                              forKey:kFilterSnoozeKey];
+}
+
++ (void)endSnooze {
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:kFilterSnoozeKey];
+}
+
++ (BOOL)isSnoozed {
+    return [self snoozedUntil] != nil;
 }
 
 + (BOOL)hasRules {

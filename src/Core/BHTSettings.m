@@ -156,6 +156,13 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                       @"default": @NO},
                     @{
                         @"type": @"compactButton",
+                        @"key": @"kemo_filter_snooze",
+                        @"titleKey": @"KEMO_FILTER_SNOOZE_TITLE",
+                        @"action": @"toggleFilterSnooze:",
+                        @"parentKey": @"kemo_custom_filter"
+                    },
+                    @{
+                        @"type": @"compactButton",
                         @"key": @"kemo_filter_keywords_button",
                         @"titleKey": @"KEMO_FILTER_KEYWORDS_TITLE",
                         @"action": @"openFilterKeywords:",
@@ -676,6 +683,13 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_unified_exp"
                     },
                     @{
+                        @"key": @"kemo_unified_b_dm_keep",
+                        @"default": @YES,
+                        @"type": @"toggle",
+                        @"parentKey": @"kemo_unified_exp",
+                        @"requires": @[ @"kemo_unified_b_dm_web" ]
+                    },
+                    @{
                         @"key": @"kemo_unified_split",
                         @"default": @NO,
                         @"type": @"toggle",
@@ -926,7 +940,8 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"key": @"kemo_clicker_spotify",
                         @"parentKey": @"kemo_clicker",
                         @"default": @YES,
-                        @"type": @"toggle"
+                        @"type": @"toggle",
+                        @"requires": @[ @"kemo_bubble_spotify" ]
                     },
                     @{
                         @"key": @"kemo_clicker_music_beat",

@@ -11,6 +11,8 @@
 #import "Core/BHTBundle.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/Pages/KemoFilterListViewController.h"
+#import "Settings/ModernSettingsCells.h"
+#import "Core/BHTFilterRules.h"
 
 extern void applyHideCustomTimelinesSetting(void);
 
@@ -33,6 +35,77 @@ static NSString* const kCustomRefreshPopSound = @"custom_refresh_pop_sound";
     if ([key isEqualToString:@"hide_custom_timelines"]) {
         applyHideCustomTimelinesSetting();
     }
+}
+
+#pragma mark - Filter pause (7.3.224)
+
+- (NSString*)text:(NSString*)key {
+    return [[BHTBundle sharedBundle] localizedStringForKey:key];
+}
+
+- (NSString*)filterSnoozeSubtitle {
+    NSDate* until = [BHTFilterRules snoozedUntil];
+    if (!until) {
+        return [self text:@"KEMO_FILTER_SNOOZE_OFF"];
+    }
+    long minutes = (long)MAX(1, ceil(until.timeIntervalSinceNow / 60));
+    return [NSString stringWithFormat:[self text:@"KEMO_FILTER_SNOOZE_ON"], minutes];
+}
+
+- (UITableViewCell*)tableView:(UITableView*)tableView cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+    UITableViewCell* cell = [super tableView:tableView cellForRowAtIndexPath:indexPath];
+    NSDictionary* entry = indexPath.row < (NSInteger)self.visibleToggles.count ? self.visibleToggles[indexPath.row] : nil;
+    if ([entry[@"key"] isEqualToString:@"kemo_filter_snooze"] &&
+        [cell isKindOfClass:[ModernSettingsCompactButtonCell class]]) {
+        [(ModernSettingsCompactButtonCell*)cell configureWithTitle:[self text:@"KEMO_FILTER_SNOOZE_TITLE"]
+                                                          subtitle:[self filterSnoozeSubtitle]];
+    }
+    return cell;
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];
+}
+
+// Pauses the whole custom filter for a while, without touching its lists.
+- (void)toggleFilterSnooze:(NSDictionary*)sender {
+    UIAlertController* sheet =
+        [UIAlertController alertControllerWithTitle:[self text:@"KEMO_FILTER_SNOOZE_TITLE"]
+                                            message:[self text:@"KEMO_FILTER_SNOOZE_MESSAGE"]
+                                     preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak TimelinesSettingsViewController* weakSelf = self;
+    if ([BHTFilterRules isSnoozed]) {
+        [sheet addAction:[UIAlertAction actionWithTitle:[self text:@"KEMO_FILTER_SNOOZE_END"]
+                                                  style:UIAlertActionStyleDestructive
+                                                handler:^(UIAlertAction* action) {
+                                                    [BHTFilterRules endSnooze];
+                                                    [weakSelf.tableView reloadData];
+                                                }]];
+    }
+    NSArray<NSArray*>* choices = @[
+        @[ @"KEMO_FILTER_SNOOZE_10M", @(10 * 60) ],
+        @[ @"KEMO_FILTER_SNOOZE_30M", @(30 * 60) ],
+        @[ @"KEMO_FILTER_SNOOZE_1H", @(60 * 60) ],
+    ];
+    for (NSArray* choice in choices) {
+        NSTimeInterval seconds = [choice[1] doubleValue];
+        [sheet addAction:[UIAlertAction actionWithTitle:[self text:choice[0]]
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction* action) {
+                                                    [BHTFilterRules snoozeForDuration:seconds];
+                                                    [weakSelf.tableView reloadData];
+                                                }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:[self text:@"CANCEL_ACTION_LABEL"]
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    UIPopoverPresentationController* popover = sheet.popoverPresentationController;
+    if (popover) {
+        popover.sourceView = self.view;
+        popover.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)openFilterKeywords:(NSDictionary*)sender {

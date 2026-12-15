@@ -23,6 +23,12 @@
 //  (UnifiedBDMInboxButton.x; the long press on home is gone), and the B row of the profile DM sheet (UnifiedDM.x),
 //  which opens a new message to that person. Setting: kemo_unified_b_dm_web.
 //
+//  7.3.224: with kemo_unified_b_dm_keep on, closing the screen only hides it.
+//  The same controller (and so the same non-persistent store, still apart from
+//  A's) is kept while the app runs and shown again on the next open, so B stays
+//  signed in and the page does not load again. It is thrown away when B changes,
+//  the setting goes off, memory runs low, or its web content process died.
+//
 
 #import "HookHelpers.h"
 #import "../Core/NFBHaptics.h"
@@ -34,7 +40,11 @@ static NSString* const kBDMWebSetting = @"kemo_unified_b_dm_web";
 static const void* kBDMWebKey = &kBDMWebKey;
 static const void* kBDMUnsafeKey = &kBDMUnsafeKey;
 static const void* kBDMSeparateKey = &kBDMSeparateKey;  // updateConfiguration: left a separate store
+static NSString* const kBDMKeepSetting = @"kemo_unified_b_dm_keep";
 static NSMutableArray<NSString*>* gBDMLog;
+// The kept screen and the B account ID it was made for.
+static UINavigationController* gBDMKeptNav;
+static NSString* gBDMKeptOwner;
 
 static void BDMLog(NSString* line) {
     if (!gBDMLog) gBDMLog = [NSMutableArray array];
@@ -51,6 +61,57 @@ BOOL NFBUnifiedBDMWebEnabled(void) {
 
 static BOOL BDMIsOurs(id controller) {
     return controller && objc_getAssociatedObject(controller, kBDMWebKey) != nil;
+}
+
+static NSString* BDMCurrentBID(void) {
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"kemo_unified_b_id"];
+}
+
+static void BDMDropKept(NSString* reason) {
+    if (!gBDMKeptNav) return;
+    UINavigationController* nav = gBDMKeptNav;
+    gBDMKeptNav = nil;
+    gBDMKeptOwner = nil;
+    if (nav.presentingViewController) {
+        [nav.presentingViewController dismissViewControllerAnimated:NO completion:nil];
+    }
+    BDMLog([NSString stringWithFormat:@"kept screen dropped: %@", reason]);
+}
+
+static WKWebView* BDMWebViewOf(UIViewController* controller) {
+    if (![controller respondsToSelector:@selector(webView)]) return nil;
+    id webView = [(T1WebViewController*)controller webView];
+    return [webView isKindOfClass:[WKWebView class]] ? webView : nil;
+}
+
+// The kept screen, only while it is still safe and still B's.
+static UINavigationController* BDMUsableKept(void) {
+    if (!gBDMKeptNav) return nil;
+    if (![BHTSettings boolForKey:kBDMKeepSetting]) {
+        BDMDropKept(@"setting off");
+        return nil;
+    }
+    NSString* bID = BDMCurrentBID();
+    if (bID.length == 0 || ![bID isEqualToString:gBDMKeptOwner]) {
+        BDMDropKept(@"B changed");
+        return nil;
+    }
+    UIViewController* web = gBDMKeptNav.viewControllers.firstObject;
+    if (!BDMIsOurs(web) || objc_getAssociatedObject(web, kBDMUnsafeKey)) {
+        BDMDropKept(@"not a safe B screen");
+        return nil;
+    }
+    WKWebView* webView = BDMWebViewOf(web);
+    if (!webView || webView.configuration.websiteDataStore.isPersistent) {
+        BDMDropKept(@"web view missing or on the shared store");
+        return nil;
+    }
+    // A dead web content process leaves an empty page with no URL.
+    if (!webView.URL) {
+        BDMDropKept(@"page gone");
+        return nil;
+    }
+    return gBDMKeptNav;
 }
 
 // recipientID nil: B's message list. Otherwise a new message to that user.
@@ -96,6 +157,26 @@ BOOL NFBUnifiedOpenBDMWeb(NSString* recipientID) {
         return NO;
     }
 
+    UINavigationController* kept = BDMUsableKept();
+    if (kept) {
+        UIViewController* keptWeb = kept.viewControllers.firstObject;
+        if (recipientID.length > 0) {
+            if (kept.viewControllers.count > 1) [kept popToRootViewControllerAnimated:NO];
+            [BDMWebViewOf(keptWeb) loadRequest:[NSURLRequest requestWithURL:url]];
+        }
+        if (kept.presentingViewController) {
+            BDMLog(@"kept screen already showing");
+            return YES;
+        }
+        if (presenter == kept || presenter.navigationController == kept) {
+            return YES;
+        }
+        NFBHapticTap();
+        [presenter presentViewController:kept animated:YES completion:nil];
+        BDMLog([NSString stringWithFormat:@"kept screen shown again (%@)", recipientID.length ? @"compose" : @"as left"]);
+        return YES;
+    }
+
     T1WebViewController* web = [webClass alloc];
     // Mark before init: the configuration can be asked for during init.
     objc_setAssociatedObject(web, kBDMWebKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -118,6 +199,24 @@ BOOL NFBUnifiedOpenBDMWeb(NSString* recipientID) {
                             : UINavigationController.class;
     UINavigationController* nav = [[navClass alloc] initWithRootViewController:web];
     nav.modalPresentationStyle = UIModalPresentationFullScreen;
+    if ([BHTSettings boolForKey:kBDMKeepSetting] && BDMCurrentBID().length > 0) {
+        BDMDropKept(@"replaced");
+        gBDMKeptNav = nav;
+        gBDMKeptOwner = BDMCurrentBID();
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            [[NSNotificationCenter defaultCenter]
+                addObserverForName:UIApplicationDidReceiveMemoryWarningNotification
+                            object:nil
+                             queue:nil
+                        usingBlock:^(NSNotification* note) {
+                            dispatch_async(dispatch_get_main_queue(), ^{
+                                // A screen on show stays; a hidden one goes.
+                                if (gBDMKeptNav && !gBDMKeptNav.presentingViewController) BDMDropKept(@"memory warning");
+                            });
+                        }];
+        });
+    }
     NFBHapticTap();
     [presenter presentViewController:nav animated:YES completion:nil];
     BDMLog([NSString stringWithFormat:@"opened %@ as B (%@)", recipientID.length ? @"compose" : @"messages",
@@ -127,8 +226,11 @@ BOOL NFBUnifiedOpenBDMWeb(NSString* recipientID) {
 
 NSString* NFBUnifiedBDMWebDebugText(void) {
     NSMutableString* out = [NSMutableString string];
-    [out appendFormat:@"B DM web: setting %@, pair %@\n", [BHTSettings boolForKey:kBDMWebSetting] ? @"on" : @"off",
-                      NFBUnifiedDockPair(NULL, NULL) ? @"yes" : @"no"];
+    [out appendFormat:@"B DM web: setting %@, pair %@, keep %@, kept %@\n",
+                      [BHTSettings boolForKey:kBDMWebSetting] ? @"on" : @"off",
+                      NFBUnifiedDockPair(NULL, NULL) ? @"yes" : @"no",
+                      [BHTSettings boolForKey:kBDMKeepSetting] ? @"on" : @"off",
+                      gBDMKeptNav ? (gBDMKeptNav.presentingViewController ? @"showing" : @"hidden") : @"none"];
     for (NSString* line in gBDMLog) [out appendFormat:@"%@\n", line];
     return out;
 }
@@ -179,6 +281,10 @@ NSString* NFBUnifiedBDMWebDebugText(void) {
         return;
     }
     objc_setAssociatedObject(self, kBDMUnsafeKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (gBDMKeptNav && gBDMKeptNav.viewControllers.firstObject == (UIViewController*)self) {
+        gBDMKeptNav = nil;
+        gBDMKeptOwner = nil;
+    }
     BDMLog([NSString stringWithFormat:@"check failed: %@ on the shared store, closing", webView ? @"web view" : @"no web view"]);
 }
 

@@ -100,7 +100,7 @@
     context.hidePaidTweets = [BHTSettings boolForKey:@"hide_paid_tweets"] && !openedTweetFromProfile;
     context.hideCustomFilter = [BHTSettings boolForKey:@"kemo_custom_filter"] &&
                                !openedTweetFromProfile && !context.inProfile &&
-                               [BHTFilterRules hasRules];
+                               ![BHTFilterRules isSnoozed] && [BHTFilterRules hasRules];
     context.filterRulesHash = context.hideCustomFilter ? [BHTFilterRules rulesHash] : 0;
 
     return context;

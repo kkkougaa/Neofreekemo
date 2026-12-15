@@ -30,8 +30,26 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<NSString*>*)patterns;
 + (void)setPatterns:(NSArray<NSString*>*)patterns;
 
+// The usernames in force now (a temporary one whose time is up is left out).
 + (NSArray<NSString*>*)users;
 + (void)setUsers:(NSArray<NSString*>*)users;
+
+// Temporary users, like the temporary keywords (7.3.224: the tweet share
+// sheet's "hide for 24 hours").
++ (nullable NSDate*)expiryForUser:(NSString*)username;
++ (void)setExpiry:(nullable NSDate*)expiry forUser:(NSString*)username;
++ (void)removeExpiredUsers;
+
+// Adds the user (no "@") for the given time, or keeps one already listed and
+// only gives it the new time if it had one. Returns NO for an empty name.
++ (BOOL)addTemporaryUser:(NSString*)username duration:(NSTimeInterval)seconds;
+
+// A pause of the whole filter (7.3.224): while it lasts, nothing is hidden by
+// it. Not part of the settings backup.
++ (nullable NSDate*)snoozedUntil;
++ (void)snoozeForDuration:(NSTimeInterval)seconds;
++ (void)endSnooze;
++ (BOOL)isSnoozed;
 
 + (BOOL)hasRules;
 

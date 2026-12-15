@@ -6842,19 +6842,24 @@ BOOL NFBUnifiedHomeOwnsLongPress(void) {
     return gHomeTouch != nil && UnifiedActive() && UnifiedHomeOnScreen();
 }
 
-static void CycleHomeView(void) {
-    gHomeCycledAt = CFAbsoluteTimeGetCurrent();
-    NSInteger next = HomeView() == 2 ? 0 : 2;
+extern void NFBUnifiedBTabViewChanged(void);  // UnifiedHomeBTab.x
+
+// 7.3.217: the long press and the B tab (UnifiedHomeBTab.x) both come here.
+static void SetHomeView(NSInteger next, BOOL notice, NSString* why) {
+    if (next == HomeView()) return;
     [[NSUserDefaults standardUserDefaults] setInteger:next forKey:kHomeViewKey];
-    NSString* text = next == 0 ? [NSString stringWithFormat:@"홈 팔로잉: %@ + %@ 통합으로 보기", AName(), BName()]
-                               : [NSString stringWithFormat:@"홈 팔로잉: %@만 보기", BName()];
     NSDateFormatter* formatter = [NSDateFormatter new];
     formatter.dateFormat = @"HH:mm:ss";
-    gHomeViewNote = [NSString stringWithFormat:@"%@ -> %ld", [formatter stringFromDate:[NSDate date]], (long)next];
-    UnifiedLog([NSString stringWithFormat:@"home view -> %ld (long press on the home tab)", (long)next]);
-    NFBHapticCommit();
-    ShowNotice(text);
+    gHomeViewNote = [NSString stringWithFormat:@"%@ -> %ld (%@)", [formatter stringFromDate:[NSDate date]], (long)next, why];
+    UnifiedLog([NSString stringWithFormat:@"home view -> %ld (%@)", (long)next, why]);
+    if (notice) {
+        NSString* text = next == 0 ? [NSString stringWithFormat:@"홈 팔로잉: %@ + %@ 통합으로 보기", AName(), BName()]
+                                   : [NSString stringWithFormat:@"홈 팔로잉: %@만 보기", BName()];
+        NFBHapticCommit();
+        ShowNotice(text);
+    }
     NFBUnifiedHomeSignViewChanged();
+    NFBUnifiedBTabViewChanged();
     // The Following tab's list made again from X's last sections; one not in a
     // window gets it when it is next shown.
     for (id controller in [gFollowingControllers allObjects]) {
@@ -6871,6 +6876,21 @@ static void CycleHomeView(void) {
             if (list) [list setContentOffset:CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top) animated:NO];
         });
     }
+}
+
+static void CycleHomeView(void) {
+    gHomeCycledAt = CFAbsoluteTimeGetCurrent();
+    SetHomeView(HomeView() == 2 ? 0 : 2, YES, @"long press on the home tab");
+}
+
+// 7.3.217: UnifiedHomeBTab.x's tab right of Following.
+void NFBUnifiedSetHomeViewB(BOOL bOnly) {
+    if (![NSThread isMainThread] || !UnifiedActive()) return;
+    SetHomeView(bOnly ? 2 : 0, NO, bOnly ? @"B tab" : @"Following tab");
+}
+
+NSString* NFBUnifiedBDisplayName(void) {
+    return BName();
 }
 
 static void HomeLongPressCheck(NSUInteger serial) {

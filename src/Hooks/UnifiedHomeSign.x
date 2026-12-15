@@ -648,11 +648,19 @@ static void HSRemoveModeTag(void) {
     [[gModeTagButton viewWithTag:kModeTagTag] removeFromSuperview];
 }
 
+extern BOOL NFBUnifiedBTabShown(void);  // UnifiedHomeBTab.x
+
 static void HSPlaceModeTag(void) {
     UIView* container = gPairContainer;
     UIWindow* window = container.window;
     UIView* button = gModeTagButton;
     BOOL active = NFBUnifiedIsActive() && gPairItem && window;
+    // 7.3.217: the B tab right of Following already says which view is on.
+    if (active && NFBUnifiedBTabShown()) {
+        [[button viewWithTag:kModeTagTag] removeFromSuperview];
+        gModeTagNote = @"B tab shown: no tag";
+        return;
+    }
     if (!active) {
         [[button viewWithTag:kModeTagTag] removeFromSuperview];
         gModeTagNote = @"not active";

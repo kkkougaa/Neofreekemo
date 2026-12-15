@@ -1,7 +1,6 @@
 #import "WebCreateTweet.h"
 #import "../HookHelpers.h"
 #import "DeferredResume.h"
-#import "TweetResponse.h"
 
 %hook T1WebViewController
 - (id)initWithRootURL:(NSURL*)rootURL
@@ -217,7 +216,7 @@ NSString* NFBTweetSendDebugText(void) {
     } @catch (__unused NSException* exception) {
         answer = data;
     }
-    return %orig(request, response, source, BHTAdaptWebTweetResponse(answer, request.URL), temporarySavedFile);
+    return %orig(request, response, source, answer, temporarySavedFile);
 }
 
 %end

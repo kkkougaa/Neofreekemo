@@ -56,6 +56,7 @@
 @end
 
 @interface TFNActionItem : NSObject
+@property (nonatomic, copy) NSString* title;
 + (instancetype)cancelActionItemWithAction:(void (^)(void))arg1;
 + (instancetype)cancelActionItemWithTitle:(NSString*)arg1;
 + (instancetype)actionItemWithTitle:(NSString*)arg1 action:(void (^)(void))arg2;

@@ -71,7 +71,7 @@ static void BTabLog(NSString* line) {
     NSDateFormatter* formatter = [NSDateFormatter new];
     formatter.dateFormat = @"HH:mm:ss";
     [gBTabLog addObject:[NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:[NSDate date]], line]];
-    while (gBTabLog.count > 12) [gBTabLog removeObjectAtIndex:0];
+    while (gBTabLog.count > 30) [gBTabLog removeObjectAtIndex:0];
 }
 
 // MARK: - State
@@ -253,7 +253,13 @@ static id BDescriptorFrom(id forYou, id container) {
         id descriptor = [descriptorClass alloc];
         descriptor = ((id (*)(id, SEL, id, id, id, id, id, id, id, id))objc_msgSend)(descriptor, initSel, nil, slot, nil, nil, name,
                                                                                       selected, deselected, bar);
-        BTabLog([NSString stringWithFormat:@"B tab label: %@", Prop(descriptor, @"firstLabelText") ?: @"?"]);
+        // 7.3.227: once per name (the 7.3.226 dump was twelve of these and nothing else).
+        static NSString* lastLogged;
+        NSString* shown = Prop(descriptor, @"firstLabelText") ?: @"?";
+        if (![shown isEqual:lastLogged]) {
+            lastLogged = shown;
+            BTabLog([NSString stringWithFormat:@"B tab label: %@", shown]);
+        }
         return descriptor;
     } @catch (NSException* exception) {
         BTabLog([NSString stringWithFormat:@"descriptor threw %@", exception.name]);
@@ -392,6 +398,75 @@ static void ScrollPageToTop(UIViewController* page) {
     if (list) [list setContentOffset:CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top) animated:YES];
 }
 
+// MARK: - A page that went missing (7.3.227)
+//
+// The user: "추천 타임라인이 사라질때가 있어". The 7.3.226 shake dump had the
+// segmented controller on index 0 (추천) while X's paging held only two pages,
+// the Following page and the B page, and no tweet of For You anywhere: the
+// selected page was not on screen. X's paging (LegacyPagingViewController,
+// a collection view of pages) is Swift, so why it lost the page is not seen
+// from here. After every selection the selected page is looked at; when it is
+// not in the window, the segmented controller reloads (the same reload the B
+// tab goes in and out with) and selects the index again. Logged for the dump.
+
+static CFAbsoluteTime gLastRecovery;
+static NSUInteger gRecoveries;
+
+static UIViewController* SelectedPageOf(id segmented) {
+    id page = Prop(segmented, @"selectedViewController");
+    return [page isKindOfClass:[UIViewController class]] ? page : nil;
+}
+
+static BOOL PageShown(UIViewController* page) {
+    UIView* view = page.viewIfLoaded;
+    if (!view.window || view.hidden) return NO;
+    CGRect inWindow = [view convertRect:view.bounds toView:nil];
+    return CGRectIntersectsRect(CGRectInset(inWindow, 20, 20), view.window.bounds);
+}
+
+static void CheckSelectedPageSoon(id container, NSString* why) {
+    __weak id weakContainer = container;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strongContainer = weakContainer;
+        id segmented = SegmentedOf(strongContainer);
+        if (!segmented || ![strongContainer isKindOfClass:[UIViewController class]]) return;
+        if (!((UIViewController*)strongContainer).viewIfLoaded.window) return;  // home not on screen
+        long long index = SelectedIndexOf(segmented);
+        UIViewController* page = SelectedPageOf(segmented);
+        if (index < 0 || PageShown(page)) return;
+        NSString* what = [NSString stringWithFormat:@"page %lld (%@) not on screen after %@: %@", index,
+                                                    page ? NSStringFromClass([page class]) : @"none", why,
+                                                    page.viewIfLoaded ? (page.viewIfLoaded.window ? @"off to the side" : @"not in the window")
+                                                                      : @"view never loaded"];
+        if (CFAbsoluteTimeGetCurrent() - gLastRecovery < 5) {
+            BTabLog([what stringByAppendingString:@"; already put back a moment ago, left alone"]);
+            return;
+        }
+        gLastRecovery = CFAbsoluteTimeGetCurrent();
+        gRecoveries++;
+        BTabLog([what stringByAppendingString:@"; reloading the tabs"]);
+        @try {
+            if ([segmented respondsToSelector:@selector(reloadData)]) {
+                ((void (*)(id, SEL))objc_msgSend)(segmented, @selector(reloadData));
+            }
+            if ([segmented respondsToSelector:@selector(setSelectedIndex:animated:)]) {
+                ((void (*)(id, SEL, long long, BOOL))objc_msgSend)(segmented, @selector(setSelectedIndex:animated:), index, NO);
+            } else if ([segmented respondsToSelector:@selector(setSelectedIndex:)]) {
+                ((void (*)(id, SEL, long long))objc_msgSend)(segmented, @selector(setSelectedIndex:), index);
+            }
+        } @catch (NSException* exception) {
+            BTabLog([NSString stringWithFormat:@"putting the page back threw %@", exception.name]);
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            id again = SegmentedOf(weakContainer);
+            UIViewController* now = SelectedPageOf(again);
+            BTabLog([NSString stringWithFormat:@"after the reload: index %lld, page %@ %@", SelectedIndexOf(again),
+                                               now ? NSStringFromClass([now class]) : @"none", PageShown(now) ? @"on screen" : @"STILL missing"]);
+        });
+    });
+}
+
 // MARK: - Hooks
 
 %hook _TtC32TwitterHomeFeatureImplementation35HomeTimelineContainerViewController
@@ -478,13 +553,19 @@ static void ScrollPageToTop(UIViewController* page) {
                   previousIndex:(long long)previous
                         trigger:(long long)trigger {
     if (IsB(self, index)) {
-        BTabLog([NSString stringWithFormat:@"B page shown (trigger %lld)", trigger]);
+        BTabLog([NSString stringWithFormat:@"B page shown (from %lld, trigger %lld)", previous, trigger]);
         WakeBPage(self);
+        CheckSelectedPageSoon(self, @"selecting B");
         return;
+    }
+    if (Installed(self)) {
+        BTabLog([NSString stringWithFormat:@"tab %lld shown (from %lld, trigger %lld, page %@)", index, previous, trigger,
+                                           page ? NSStringFromClass([page class]) : @"none"]);
     }
     // X only ever hears of its own tabs: coming from B counts as from Following.
     if (IsB(self, previous)) previous = kFollowingIndex;
     %orig(segmented, page, index, previous, trigger);
+    if (Installed(self)) CheckSelectedPageSoon(self, [NSString stringWithFormat:@"selecting tab %lld", index]);
 }
 
 - (void)segmentedViewController:(id)segmented didScrollToFractionalIndex:(double)fraction {
@@ -518,6 +599,7 @@ static void BTabLaunchCheck(void) {
 
 NSString* NFBUnifiedBTabDebug(void) {
     NSMutableString* out = [NSMutableString string];
+    [out appendFormat:@"missing page put back: %lu time(s)\n", (unsigned long)gRecoveries];
     [out appendFormat:@"B tab: setting %@, wanted %@, strikes %ld, auto-off %@\n", [BHTSettings boolForKey:kBTabSetting] ? @"on" : @"off",
                       BTabWanted() ? @"yes" : @"no", (long)[[NSUserDefaults standardUserDefaults] integerForKey:kBTabStrikesKey],
                       gAutoTurnedOff ? @"yes" : @"no"];

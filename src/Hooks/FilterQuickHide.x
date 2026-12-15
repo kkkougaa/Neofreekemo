@@ -29,6 +29,8 @@
 #import "Core/BHTFilterRules.h"
 
 extern void NFBShowNotice(NSString* text);
+extern TFNActionItem* NFBVideoDownloadActionItem(id status);
+extern NSArray* NFBWithVideoDownloadItem(NSArray* origItems, id status);
 
 @interface TFNExpandingButtonItem : NSObject
 - (instancetype)initWithIconImageName:(NSString*)imageName category:(unsigned long long)category;
@@ -50,9 +52,13 @@ static NSString* const kMuteItemID = @"nfb_mute_keyword";
 static NSString* gQHShareNote = @"share sheet never asked";
 static NSString* gQHCaretNote = @"… menu never asked";
 static NSString* gQHFabNote = @"tweet button never seen";
+static NSString* gQHBuilderNote = @"share sheet builder never asked";
+static NSString* gQHActionsNote = @"t1_actionItemsForStatus never asked";
+static NSString* gQHFanNote = @"no expanding button seen";
 
 NSString* NFBFilterQuickHideDebug(void) {
-    return [NSString stringWithFormat:@"… menu: %@\nshare: %@\nfab: %@", gQHCaretNote, gQHShareNote, gQHFabNote];
+    return [NSString stringWithFormat:@"… menu: %@\n… menu (public list): %@\nshare: %@\nshare builder: %@\nfab: %@\nexpanding buttons: %@",
+                                      gQHCaretNote, gQHActionsNote, gQHShareNote, gQHBuilderNote, gQHFabNote, gQHFanNote];
 }
 
 // The filter only hides once it is on, so adding from outside the settings
@@ -165,6 +171,12 @@ static NSArray* QHWithHideItem(NSArray* origItems, NSString* username, id accoun
         *note = @"TFNActionItem nil";
         return origItems;
     }
+    for (id existing in origItems) {
+        if ([existing isKindOfClass:objc_getClass("TFNActionItem")] && [((TFNActionItem*)existing).title isEqual:title]) {
+            *note = [NSString stringWithFormat:@"already there for @%@", username];
+            return origItems;
+        }
+    }
     NSMutableArray* newItems = [origItems mutableCopy];
     [newItems addObject:hideItem];
     *note = [NSString stringWithFormat:@"added for @%@ after %lu items", username, (unsigned long)origItems.count];
@@ -199,12 +211,146 @@ static NSArray* QHWithHideItem(NSArray* origItems, NSString* username, id accoun
                      scribeComponent:(__unsafe_unretained id)scribeComponent
                     shareLinkSession:(__unsafe_unretained id)shareLinkSession
                            doneBlock:(__unsafe_unretained id)doneBlock {
-    NSArray* origItems = %orig;
+    NSArray* origItems = NFBWithVideoDownloadItem(%orig, status);
     if (![BHTSettings boolForKey:@"kemo_quick_hide_user"] || !status) return origItems;
     NSString* note = nil;
     NSArray* items = QHWithHideItem(origItems, QHAuthorUsername(status), account, &note);
     gQHShareNote = note;
     return items;
+}
+%end
+
+// 7.3.227: the "…" menu's whole list (12.48 dump: public form). The 7.3.226
+// dump showed the private user-actions form never asked; whichever of the two
+// X uses adds the item, once (QHWithHideItem looks for its title).
+%hook UIViewController
+- (id)t1_actionItemsForStatus:(id)status account:(id)account source:(id)source options:(unsigned long long)options {
+    id origItems = %orig;
+    if (![BHTSettings boolForKey:@"kemo_quick_hide_user"] || !status) {
+        gQHActionsNote = @"asked (switch off or no tweet)";
+        return origItems;
+    }
+    NSString* note = nil;
+    id items = QHWithHideItem(origItems, QHAuthorUsername(status), account, &note);
+    gQHActionsNote = note;
+    return items;
+}
+%end
+
+// MARK: - The share sheet (12.48)
+//
+// 7.3.227: X 12.48 builds its share sheet with +[T1ShareSheetBuilder
+// buildShareSheetWithCustomActions:…] / buildXChatShareSheetWithAccount:…
+// (12.48 dump) and the 7.3.226 dump showed the _t1_actionItemsForStatus: forms
+// never asked, so the video download item and "기간 뮤트하기" were never on it.
+// The items go into the first of the item lists that already holds X's own
+// TFNActionItems (never into a list of something else: Swift reads it typed).
+
+static NSString* QHClassesOf(id list) {
+    if (![list isKindOfClass:[NSArray class]]) return list ? NSStringFromClass([list class]) : @"nil";
+    if ([list count] == 0) return @"empty";
+    return [NSString stringWithFormat:@"%lu %@", (unsigned long)[list count], NSStringFromClass([[list firstObject] class])];
+}
+
+static BOOL QHAllActionItems(id list) {
+    if (![list isKindOfClass:[NSArray class]] || [list count] == 0) return NO;
+    Class itemClass = objc_getClass("TFNActionItem");
+    for (id item in list) {
+        if (![item isKindOfClass:itemClass]) return NO;
+    }
+    return YES;
+}
+
+static NSArray* QHAppendOnce(NSArray* list, TFNActionItem* item) {
+    if (!item) return list;
+    for (TFNActionItem* existing in list) {
+        if ([existing.title isEqual:item.title]) return list;
+    }
+    return [list arrayByAddingObject:item];
+}
+
+// Our items for this tweet into *lists[0] or the next list that can take them.
+static void QHAddShareItems(NSArray* __strong* lists[], NSUInteger count, id status, id account, NSString* form) {
+    NSMutableString* note = [NSMutableString stringWithFormat:@"%@:", form];
+    for (NSUInteger i = 0; i < count; i++) [note appendFormat:@" [%@]", QHClassesOf(*lists[i])];
+    NSUInteger target = NSNotFound;
+    for (NSUInteger i = 0; i < count && target == NSNotFound; i++) {
+        if (QHAllActionItems(*lists[i])) target = i;
+    }
+    if (!status) {
+        [note appendString:@" | no tweet"];
+    } else if (target == NSNotFound) {
+        [note appendString:@" | no list of TFNActionItems, left alone"];
+    } else {
+        NSArray* list = *lists[target];
+        NSUInteger before = list.count;
+        list = QHAppendOnce(list, NFBVideoDownloadActionItem(status));
+        BOOL video = list.count > before;
+        if ([BHTSettings boolForKey:@"kemo_quick_hide_user"]) {
+            NSString* hideNote = nil;
+            list = QHWithHideItem(list, QHAuthorUsername(status), account, &hideNote);
+            gQHShareNote = hideNote;
+        }
+        *lists[target] = list;
+        [note appendFormat:@" | into list %lu: video %@, now %lu", (unsigned long)target, video ? @"added" : @"no", (unsigned long)list.count];
+    }
+    gQHBuilderNote = note;
+}
+
+%hook T1ShareSheetBuilder
++ (id)buildXChatShareSheetWithAccount:(id)account
+                                 link:(id)link
+                            shareable:(id)shareable
+                               status:(id)status
+                          actionItems:(NSArray*)actionItems
+          useAlternateBackgroundColor:(BOOL)alternate
+                      didDismissBlock:(id)didDismiss {
+    @try {
+        NSArray* __strong* lists[] = {&actionItems};
+        QHAddShareItems(lists, 1, status, account, @"xchat");
+    } @catch (NSException* exception) {
+        gQHBuilderNote = [NSString stringWithFormat:@"xchat threw %@", exception.name];
+    }
+    return %orig(account, link, shareable, status, actionItems, alternate, didDismiss);
+}
+
++ (id)buildShareSheetWithCustomActions:(NSArray*)customActions
+                          inAppActions:(NSArray*)inAppActions
+                    offPlatformActions:(NSArray*)offPlatformActions
+                               account:(id)account
+                                  link:(id)link
+                             shareable:(id)shareable
+                                status:(id)status
+           useAlternateBackgroundColor:(BOOL)alternate
+                       didDismissBlock:(id)didDismiss {
+    @try {
+        NSArray* __strong* lists[] = {&customActions, &inAppActions};
+        QHAddShareItems(lists, 2, status, account, @"custom");
+    } @catch (NSException* exception) {
+        gQHBuilderNote = [NSString stringWithFormat:@"custom threw %@", exception.name];
+    }
+    return %orig(customActions, inAppActions, offPlatformActions, account, link, shareable, status, alternate, didDismiss);
+}
+
++ (id)buildShareSheetWithCustomActions:(NSArray*)customActions
+                          inAppActions:(NSArray*)inAppActions
+                    offPlatformActions:(NSArray*)offPlatformActions
+                               account:(id)account
+                                  link:(id)link
+                             shareable:(id)shareable
+                                status:(id)status
+                       previewProvider:(id)previewProvider
+                           actionItems:(NSArray*)actionItems
+           useAlternateBackgroundColor:(BOOL)alternate
+                       didDismissBlock:(id)didDismiss {
+    @try {
+        NSArray* __strong* lists[] = {&customActions, &actionItems, &inAppActions};
+        QHAddShareItems(lists, 3, status, account, @"custom+items");
+    } @catch (NSException* exception) {
+        gQHBuilderNote = [NSString stringWithFormat:@"custom+items threw %@", exception.name];
+    }
+    return %orig(customActions, inAppActions, offPlatformActions, account, link, shareable, status, previewProvider, actionItems,
+                 alternate, didDismiss);
 }
 %end
 
@@ -285,8 +431,17 @@ static BOOL QHHasMuteItem(NSArray* items) {
 }
 
 static NSArray* QHWithMuteItem(UIView* button, NSArray* items) {
-    if (![BHTSettings boolForKey:@"kemo_fab_mute_keyword"] || ![items isKindOfClass:[NSArray class]] ||
-        QHHasMuteItem(items) || !QHIsTweetButtonFan(button)) {
+    if (![BHTSettings boolForKey:@"kemo_fab_mute_keyword"] || ![items isKindOfClass:[NSArray class]] || QHHasMuteItem(items)) {
+        return items;
+    }
+    if (!QHIsTweetButtonFan(button)) {
+        // 7.3.227: the 7.3.226 dump never saw the tweet button; where the fans X does make live.
+        NSMutableString* chain = [NSMutableString stringWithFormat:@"%lu items in", (unsigned long)items.count];
+        NSUInteger depth = 0;
+        for (UIView* cursor = button.superview; cursor && depth < 4; cursor = cursor.superview, depth++) {
+            [chain appendFormat:@" < %@", NSStringFromClass([cursor class])];
+        }
+        gQHFanNote = chain;
         return items;
     }
     if (items.count < 2) {

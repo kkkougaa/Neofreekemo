@@ -136,6 +136,57 @@
 
 // MARK: - Tweet video download
 
+// 7.3.227: the item is made here and put on the share sheet from two places:
+// the old _t1_actionItemsForStatus: forms below, and (X 12.48, which builds
+// its share sheet with +[T1ShareSheetBuilder buildShareSheetWith…]) the
+// builder hook in FilterQuickHide.x. The shake dump of 7.3.226 showed X never
+// asked the old forms, so the item had gone from the share sheet.
+static DownloadInlineButton* gVideoDownloader;
+
+static NSArray* VideoMediaOf(id status) {
+    if (![status respondsToSelector:@selector(entities)]) return nil;
+    id entities = [status entities];
+    if (![entities respondsToSelector:@selector(media)]) return nil;
+    NSArray* media = [entities media];
+    if (![media isKindOfClass:[NSArray class]]) return nil;
+    // mediaType 2 = GIF, 3 = video
+    for (TFSTwitterEntityMedia* entity in media) {
+        if ([entity isKindOfClass:%c(TFSTwitterEntityMedia)] && (entity.mediaType == 2 || entity.mediaType == 3)) return media;
+    }
+    return nil;
+}
+
+// nil when the setting is off or the tweet (or the tweet it reposts) has no video or GIF.
+TFNActionItem* NFBVideoDownloadActionItem(id status) {
+    if (![BHTSettings boolForKey:@"download_videos"] || !status) return nil;
+    NSArray* media = VideoMediaOf(status);
+    SEL representedSel = NSSelectorFromString(@"representedStatus");
+    if (!media && [status respondsToSelector:representedSel]) {
+        id represented = ((id (*)(id, SEL))objc_msgSend)(status, representedSel);
+        if (represented && represented != status) media = VideoMediaOf(represented);
+    }
+    if (!media) return nil;
+    return [%c(TFNActionItem) actionItemWithTitle:[[BHTBundle sharedBundle] localizedStringForKey:@"DOWNLOAD_VIDEOS_TITLE"]
+                                       imageName:@"arrow_down_circle_stroke"
+                                          action:^{
+                                              if (!gVideoDownloader) gVideoDownloader = [%c(DownloadInlineButton) new];
+                                              [gVideoDownloader presentDownloadOptionsForMediaEntities:media];
+                                          }];
+}
+
+// Before the last item (X's cancel), once.
+NSArray* NFBWithVideoDownloadItem(NSArray* origItems, id status) {
+    TFNActionItem* item = NFBVideoDownloadActionItem(status);
+    if (!item) return origItems;
+    NSString* title = item.title;
+    for (id existing in origItems) {
+        if ([existing isKindOfClass:%c(TFNActionItem)] && [((TFNActionItem*)existing).title isEqual:title]) return origItems;
+    }
+    NSMutableArray* newItems = [origItems isKindOfClass:[NSArray class]] ? [origItems mutableCopy] : [NSMutableArray array];
+    [newItems insertObject:item atIndex:newItems.count > 0 ? newItems.count - 1 : 0];
+    return newItems;
+}
+
 // _t1_actionItemsForStatus:... is a category method on UIViewController, so the
 // hook has to land on the base class to cover every share/action sheet.
 %hook UIViewController
@@ -147,44 +198,6 @@
                              options:(NSUInteger)options
                      scribeComponent:(__unsafe_unretained id)scribeComponent
                            doneBlock:(__unsafe_unretained id)doneBlock {
-    NSArray* origItems = %orig;
-
-    if (![BHTSettings boolForKey:@"download_videos"] ||
-        ![status respondsToSelector:@selector(entities)]) {
-        return origItems;
-    }
-
-    NSArray* mediaEntities = [[status entities] media];
-    BOOL hasVideo = NO;
-    // mediaType 2 = GIF, 3 = video
-    for (TFSTwitterEntityMedia* media in mediaEntities) {
-        if ([media isKindOfClass:%c(TFSTwitterEntityMedia)] &&
-            (media.mediaType == 2 || media.mediaType == 3)) {
-            hasVideo = YES;
-            break;
-        }
-    }
-    if (!hasVideo) {
-        return origItems;
-    }
-
-    static char downloaderKey;
-    DownloadInlineButton* downloader = objc_getAssociatedObject(self, &downloaderKey);
-    if (!downloader) {
-        downloader = [%c(DownloadInlineButton) new];
-        objc_setAssociatedObject(self, &downloaderKey, downloader, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-
-    TFNActionItem* downloadItem = [%c(TFNActionItem)
-        actionItemWithTitle:[[BHTBundle sharedBundle] localizedStringForKey:@"DOWNLOAD_VIDEOS_TITLE"]
-                  imageName:@"arrow_down_circle_stroke"
-                     action:^{
-                         [downloader presentDownloadOptionsForMediaEntities:mediaEntities];
-                     }];
-
-    NSMutableArray* newItems = origItems ? [origItems mutableCopy] : [NSMutableArray array];
-    NSUInteger insertIndex = newItems.count > 0 ? newItems.count - 1 : 0;
-    [newItems insertObject:downloadItem atIndex:insertIndex];
-    return newItems;
+    return NFBWithVideoDownloadItem(%orig, status);
 }
 %end

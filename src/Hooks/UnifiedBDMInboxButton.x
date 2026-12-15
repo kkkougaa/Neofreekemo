@@ -27,6 +27,8 @@ extern UIColor* NFBUnifiedBColor(void);
 
 static const void* kInboxItemKey = &kInboxItemKey;  // on the inbox screen: our item
 static const void* kInboxCheckedKey = &kInboxCheckedKey;
+static const void* kInboxRetryKey = &kInboxRetryKey;      // a retry is already waiting
+static const void* kInboxWaitBKey = &kInboxWaitBKey;      // retries spent waiting for B
 static NSString* gInboxNote = @"never seen";
 
 @interface NFBBDMInboxTarget : NSObject
@@ -94,6 +96,25 @@ static UIBarButtonItem* MakeItem(void) {
     return item;
 }
 
+static void EnsureInboxItem(UIViewController* controller);
+
+// 7.3.225: the user saw the B button missing until the side drawer was opened
+// and closed. A put-back skipped by the once-a-second limit (or a B not yet
+// loaded) waited for the next layout pass, and on a still screen none came.
+// Now such a skip asks again by itself once the second is up.
+static void ScheduleInboxRetry(UIViewController* root, NSTimeInterval delay) {
+    if (!root || objc_getAssociatedObject(root, kInboxRetryKey)) return;
+    objc_setAssociatedObject(root, kInboxRetryKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIViewController* weakRoot = root;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0.05, delay) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController* strongRoot = weakRoot;
+        if (!strongRoot) return;
+        objc_setAssociatedObject(strongRoot, kInboxRetryKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!strongRoot.viewIfLoaded.window) return;  // not on screen; viewWillAppear covers the return
+        EnsureInboxItem(strongRoot);
+    });
+}
+
 static void EnsureInboxItem(UIViewController* controller) {
     if (![NSThread isMainThread]) return;
     UIViewController* root = InboxRoot(controller);
@@ -104,6 +125,14 @@ static void EnsureInboxItem(UIViewController* controller) {
     BOOL enabled = NFBUnifiedBDMWebEnabled();
     if (enabled && ours && [items containsObject:ours]) return;  // the usual case, every layout pass
     BOOL wanted = enabled && NFBUnifiedVerifiedB() != nil;
+    if (enabled && !wanted) {
+        // B may still be loading: look again a few times.
+        NSInteger tries = [objc_getAssociatedObject(root, kInboxWaitBKey) integerValue];
+        if (tries < 10) {
+            objc_setAssociatedObject(root, kInboxWaitBKey, @(tries + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            ScheduleInboxRetry(root, 1.0);
+        }
+    }
     if (!wanted) {
         if (ours && [items containsObject:ours]) {
             NSMutableArray* kept = [items mutableCopy];
@@ -117,7 +146,10 @@ static void EnsureInboxItem(UIViewController* controller) {
     // X sets its own items again now and then; put ours back, at most once a second.
     NSNumber* last = objc_getAssociatedObject(root, kInboxCheckedKey);
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-    if (last && now - last.doubleValue < 1.0) return;
+    if (last && now - last.doubleValue < 1.0) {
+        ScheduleInboxRetry(root, 1.0 - (now - last.doubleValue) + 0.05);
+        return;
+    }
     objc_setAssociatedObject(root, kInboxCheckedKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!ours) {
         ours = MakeItem();
@@ -127,6 +159,9 @@ static void EnsureInboxItem(UIViewController* controller) {
     [withOurs addObject:ours];  // the last right item stands leftmost of X's right-hand buttons
     @try {
         navigationItem.rightBarButtonItems = withOurs;
+        // X may set its own items again right after (while the screen appears);
+        // look once more after that.
+        ScheduleInboxRetry(root, 1.1);
         gInboxNote = [NSString stringWithFormat:@"on %@ (%lu of X's buttons beside it)", NSStringFromClass([root class]), (unsigned long)items.count];
     } @catch (NSException* exception) {
         gInboxNote = [NSString stringWithFormat:@"putting it on threw %@", exception.name];
@@ -142,6 +177,11 @@ NSString* NFBUnifiedBDMInboxDebug(void) {
     %orig;
     EnsureInboxItem((UIViewController*)self);
 }
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    objc_setAssociatedObject((UIViewController*)self, kInboxWaitBKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    EnsureInboxItem((UIViewController*)self);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     EnsureInboxItem((UIViewController*)self);
@@ -151,6 +191,11 @@ NSString* NFBUnifiedBDMInboxDebug(void) {
 %hook _TtC7DMInbox19InboxViewController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
+    EnsureInboxItem((UIViewController*)self);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    objc_setAssociatedObject((UIViewController*)self, kInboxWaitBKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     EnsureInboxItem((UIViewController*)self);
 }
 - (void)viewDidLayoutSubviews {

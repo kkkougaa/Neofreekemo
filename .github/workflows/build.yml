@@ -13,9 +13,9 @@ on:
         default: "15.0"
         required: true
       decrypted_ipa_url:
-        description: "Direct URL of an X IPA"
+        description: "Direct URL of an X IPA (empty = the one in resources/x-ipa-url.txt)"
         default: ""
-        required: true
+        required: false
         type: string
       deploy_format:
         description: "Deployment format"
@@ -55,6 +55,11 @@ on:
         type: boolean
       release_suffix:
         description: "(Optional) Test build: suffix for the release tag (e.g. x12.43), published as a prerelease"
+        default: ""
+        required: false
+        type: string
+      altsource_note:
+        description: "(Optional) What changed, shown in SideStore. A normal release updates resources/AltSource.json by itself"
         default: ""
         required: false
         type: string
@@ -141,6 +146,10 @@ jobs:
         if: inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'adhoc' || inputs.deploy_format == 'trollstore'
         id: x_version
         run: |
+          # 7.3.217: no URL given = the last one used, kept in resources/x-ipa-url.txt.
+          if [ -z "$IPA_URL" ]; then IPA_URL=$(head -n1 main/resources/x-ipa-url.txt | tr -d '[:space:]'); fi
+          if [ -z "$IPA_URL" ]; then echo "error: no X IPA URL (input empty and resources/x-ipa-url.txt empty)"; exit 1; fi
+          echo "IPA_URL=$IPA_URL"
           wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
           unzip -q main/packages/com.atebits.Tweetie2.ipa -d main/tmp
           X_VERSION=$(grep -A 1 '<key>CFBundleShortVersionString</key>' main/tmp/Payload/Twitter.app/Info.plist |
@@ -242,3 +251,32 @@ jobs:
           draft: false
           prerelease: ${{ inputs.deploy_format == 'adhoc' || inputs.release_suffix != '' }}
           make_latest: ${{ inputs.deploy_format != 'adhoc' && inputs.release_suffix == '' }}
+
+      # 7.3.217: a normal SideStore release (not ad-hoc, not a test) points
+      # resources/AltSource.json at itself, as CLAUDE.md step 5 describes.
+      - name: Update AltSource
+        if: ${{ inputs.create_release && inputs.deploy_format == 'sideloaded' && inputs.release_suffix == '' && inputs.commit_id == '' }}
+        run: |
+          cd ${{ github.workspace }}/main
+          TAG="v${{ steps.tweak_info.outputs.version }}"
+          FILE="packages/${{ steps.package_name.outputs.package }}"
+          SIZE=$(stat -f%z "$FILE")
+          PUBLISHED=$(gh release view "$TAG" --json publishedAt --jq .publishedAt)
+          URL=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".ipa")) | .url' | head -n1)
+          if [ -z "$URL" ]; then URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$FILE")"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "${{ github.ref_name }}"
+            git reset -q --hard "origin/${{ github.ref_name }}"
+            python3 scripts/update_altsource.py "${{ steps.tweak_info.outputs.version }}" "$PUBLISHED" "$URL" "$SIZE" "$NOTE"
+            if git diff --quiet -- resources/AltSource.json; then echo "AltSource already up to date"; exit 0; fi
+            git commit -q -m "AltSource: add ${{ steps.tweak_info.outputs.version }}" -- resources/AltSource.json
+            if git push -q origin "HEAD:${{ github.ref_name }}"; then exit 0; fi
+            sleep 5
+          done
+          echo "error: could not push the AltSource update"
+          exit 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTE: ${{ inputs.altsource_note }}

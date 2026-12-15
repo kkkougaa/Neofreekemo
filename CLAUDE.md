@@ -19,9 +19,10 @@
    - `create_release=true`
    - `sdk_version=26.5`
    - `target_version=15.0`
-   - `decrypted_ipa_url`: 직전 실행 로그의 `IPA_URL`
+   - `decrypted_ipa_url`: 비워 둔다. 비우면 `resources/x-ipa-url.txt`의 주소를 쓴다(7.3.217). X 버전을 바꿀 때만 새 주소를 넣고, 그 파일도 새 주소로 고쳐 커밋한다.
+   - `altsource_note`: SideStore에 보일 바뀐 점(한국어 한두 문장).
 4. 빌드가 성공하면 `v7.3.x` 릴리스와 IPA가 생긴다. 실패하면 로그의 `error:` 줄을 보고 고친 뒤 다시 실행한다.
-5. `resources/AltSource.json`을 고치고 `AltSource: add 7.3.x`로 커밋, 푸시한다.
+5. 7.3.217부터는 빌드의 마지막 단계(**Update AltSource**, `scripts/update_altsource.py`)가 `resources/AltSource.json`을 고쳐 `AltSource: add 7.3.x`로 커밋, 푸시한다. 그 단계가 실패했을 때만 아래대로 손으로 고친다. 끝나면 `git pull`로 받아 둔다.
    - `subtitle`을 새 버전으로 바꾼다.
    - `versions` 배열은 새 항목 **하나만** 남긴다(예전 버전은 지운다): `version`, `buildVersion`(패치 번호), `date`(릴리스 published_at), `downloadURL`, `size`(릴리스 IPA 크기), `minOSVersion: 15.0`, `localizedDescription`.
    - 앱의 맨 위 칸 `version`, `versionDate`, `versionDescription`, `downloadURL`, `size`도 같은 값으로 바꾼다.

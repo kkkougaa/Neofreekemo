@@ -154,7 +154,9 @@ static id BDescriptorFrom(id forYou) {
     if (name.length == 0) name = @"B";
     if (name.length > 14) name = [[name substringToIndex:13] stringByAppendingString:@"…"];
     @try {
-        id slot = ((id (*)(id, SEL, id, BOOL))objc_msgSend)(slotClass, labelSel, name, NO);
+        // 7.3.220: persistsWhenDeselected YES. With NO (7.3.219) the phone
+        // showed the B tab's name only while the tab was selected.
+        id slot = ((id (*)(id, SEL, id, BOOL))objc_msgSend)(slotClass, labelSel, name, YES);
         if (!slot) return nil;
         UIColor* selected = Prop(forYou, @"selectedColor") ?: [UIColor labelColor];
         UIColor* deselected = Prop(forYou, @"deselectedColor") ?: [UIColor secondaryLabelColor];

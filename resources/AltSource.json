@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.224",
+  "subtitle": "NeoFreeBird version 7.3.225",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.224",
+      "subtitle": "NeoFreeBird version 7.3.225",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.224",
-          "buildVersion": "224",
-          "date": "2026-12-15T09:27:11Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.224/NeoFreeBird-Twitter-sideloaded_7.3.224_12.48.ipa",
-          "size": 273630623,
+          "version": "7.3.225",
+          "buildVersion": "225",
+          "date": "2026-12-15T09:57:17Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.225/NeoFreeBird-Twitter-sideloaded_7.3.225_12.48.ipa",
+          "size": 273630871,
           "minOSVersion": "15.0",
-          "localizedDescription": "B DM 화면을 닫아도 앱이 켜져 있는 동안 유지돼요. 설정에 선행 조건 안내와 바로 켜기, 필터 잠깐 끄기, 트윗 공유 메뉴의 24시간 숨기기가 생겼어요."
+          "localizedDescription": "메시지 탭 위의 B 버튼이 가끔 안 보이던 문제를 고쳤어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.224",
-      "versionDate": "2026-12-15T09:27:11Z",
-      "versionDescription": "B DM 화면을 닫아도 앱이 켜져 있는 동안 유지돼요. 설정에 선행 조건 안내와 바로 켜기, 필터 잠깐 끄기, 트윗 공유 메뉴의 24시간 숨기기가 생겼어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.224/NeoFreeBird-Twitter-sideloaded_7.3.224_12.48.ipa",
-      "size": 273630623
+      "version": "7.3.225",
+      "versionDate": "2026-12-15T09:57:17Z",
+      "versionDescription": "메시지 탭 위의 B 버튼이 가끔 안 보이던 문제를 고쳤어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.225/NeoFreeBird-Twitter-sideloaded_7.3.225_12.48.ipa",
+      "size": 273630871
     }
   ]
 }

@@ -48,6 +48,8 @@
 "HIDE_WHO_TO_FOLLOW_DETAIL" = "팔로우 추천을 제거합니다.";
 "HIDE_TIMELINE_PROMPTS_TITLE" = "타임라인 프롬프트 제거";
 "HIDE_TIMELINE_PROMPTS_DETAIL" = "'연락처 추가' 같은 배너를 제거합니다.";
+"DEFAULT_FOLLOWING_TITLE" = "'팔로잉'으로 시작";
+"DEFAULT_FOLLOWING_DETAIL" = "앱을 켜면 '추천' 대신 항상 '팔로잉'을 열어요.";
 "HIDE_SPACES_TITLE" = "스페이스 바 숨기기";
 "HIDE_CUSTOM_TIMELINES_TITLE" = "사용자 지정 타임라인 숨기기";
 "HIDE_CUSTOM_TIMELINES_DETAIL" = "홈 타임라인 탭에서 추가 버튼을 제거합니다.";
@@ -295,7 +297,8 @@
 "PHONE_OR_EMAIL_OR_USERNAME_LABEL" = "전화번호, 이메일 또는 사용자 아이디";
 "PASSWORD_LABEL" = "비밀번호";
 "LOG_IN_ACTION_LABEL" = "로그인";
-"LOG_IN_TITLE" = "로그인";
+"LOG_IN_TITLE" = "X에 로그인";
+"WEB_LOGIN_RETRY" = "계정을 추가하지 못했어요. 다시 시도하는 중…";
 "LEGACY_LOGIN_CLASSES_MISSING_MESSAGE" = "로그인 클래스가 누락되었습니다.";
 "LEGACY_LOGIN_BUILD_COMMAND_FAILED_MESSAGE" = "명령을 생성할 수 없습니다.";
 "LEGACY_LOGIN_CRASH_AVOIDED_TITLE" = "충돌 방지됨";

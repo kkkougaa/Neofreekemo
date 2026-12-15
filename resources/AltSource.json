@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.215",
+  "subtitle": "NeoFreeBird version 7.3.216",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.215",
-          "buildVersion": "215",
-          "date": "2026-12-14T06:58:56Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.215/NeoFreeBird-Twitter-sideloaded_7.3.215_12.48.ipa",
-          "size": 273612201,
+          "version": "7.3.216",
+          "buildVersion": "216",
+          "date": "2026-12-15T05:48:45Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.216/NeoFreeBird-Twitter-sideloaded_7.3.216_12.48.ipa",
+          "size": 273617426,
           "minOSVersion": "15.0",
-          "localizedDescription": "검색어를 따옴표로 묶는 기능을 설정 > 검색 및 탐색하기에서 끌 수 있어요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요."
+          "localizedDescription": "원본 네오프리버드의 트윗 보내기 고침이 들어갔어요. 로그인은 홈이 뜨면 저절로 끝나고, 앱을 켜면 '팔로잉'으로 시작해요(설정에서 끌 수 있어요). 장바구니에서 애플 로그인 창이 반복해서 뜨던 것도 막았어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.215",
-      "versionDate": "2026-12-14T06:58:56Z",
-      "versionDescription": "검색어를 따옴표로 묶는 기능을 설정 > 검색 및 탐색하기에서 끌 수 있어요. 한 번만 빼고 싶으면 검색어 앞에 !를 붙이세요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.215/NeoFreeBird-Twitter-sideloaded_7.3.215_12.48.ipa",
-      "size": 273612201
+      "version": "7.3.216",
+      "versionDate": "2026-12-15T05:48:45Z",
+      "versionDescription": "원본 네오프리버드의 트윗 보내기 고침이 들어갔어요. 로그인은 홈이 뜨면 저절로 끝나고, 앱을 켜면 '팔로잉'으로 시작해요(설정에서 끌 수 있어요). 장바구니에서 애플 로그인 창이 반복해서 뜨던 것도 막았어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.216/NeoFreeBird-Twitter-sideloaded_7.3.216_12.48.ipa",
+      "size": 273617426
     }
   ]
 }

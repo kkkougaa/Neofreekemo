@@ -40,9 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)setExpiry:(nullable NSDate*)expiry forUser:(NSString*)username;
 + (void)removeExpiredUsers;
 
-// Adds the user (no "@") for the given time, or keeps one already listed and
-// only gives it the new time if it had one. Returns NO for an empty name.
-+ (BOOL)addTemporaryUser:(NSString*)username duration:(NSTimeInterval)seconds;
+// Adds the user (no "@") for the given time (0: until removed). One already
+// listed for good stays for good; a temporary one gets the new time.
++ (BOOL)addUser:(NSString*)username duration:(NSTimeInterval)seconds;
 
 // A pause of the whole filter (7.3.224): while it lasts, nothing is hidden by
 // it. Not part of the settings backup.

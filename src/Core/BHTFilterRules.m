@@ -162,7 +162,7 @@ static BOOL KeywordIsExpired(NSString* keyword, NSDictionary<NSString*, NSNumber
     }
 }
 
-+ (BOOL)addTemporaryUser:(NSString*)username duration:(NSTimeInterval)seconds {
++ (BOOL)addUser:(NSString*)username duration:(NSTimeInterval)seconds {
     NSString* name = [username stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if ([name hasPrefix:@"@"]) {
         name = [name substringFromIndex:1];
@@ -176,13 +176,13 @@ static BOOL KeywordIsExpired(NSString* keyword, NSDictionary<NSString*, NSNumber
         if ([existing caseInsensitiveCompare:name] == NSOrderedSame) {
             // A user hidden for good stays hidden for good.
             if ([self expiryForUser:existing]) {
-                [self setExpiry:[NSDate dateWithTimeIntervalSinceNow:seconds] forUser:existing];
+                [self setExpiry:seconds > 0 ? [NSDate dateWithTimeIntervalSinceNow:seconds] : nil forUser:existing];
             }
             return YES;
         }
     }
     [self setUsers:[stored arrayByAddingObject:name]];
-    [self setExpiry:[NSDate dateWithTimeIntervalSinceNow:seconds] forUser:name];
+    [self setExpiry:seconds > 0 ? [NSDate dateWithTimeIntervalSinceNow:seconds] : nil forUser:name];
     return YES;
 }
 

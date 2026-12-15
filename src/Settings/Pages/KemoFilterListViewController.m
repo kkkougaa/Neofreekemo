@@ -126,7 +126,7 @@
                                      [strongSelf.entries addObject:entry];
                                      [strongSelf save];
                                      [strongSelf.tableView reloadData];
-                                     if (strongSelf.kind == KemoFilterListKindKeywords) {
+                                     if (strongSelf.kind != KemoFilterListKindPatterns) {
                                          [strongSelf promptDurationForKeyword:entry sourceRow:nil];
                                      }
                                  }]];
@@ -156,7 +156,11 @@
                                                   style:UIAlertActionStyleDefault
                                                 handler:^(UIAlertAction* action) {
                                                     NSDate* expiry = seconds > 0 ? [NSDate dateWithTimeIntervalSinceNow:seconds] : nil;
-                                                    [BHTFilterRules setExpiry:expiry forKeyword:keyword];
+                                                    if (weakSelf.kind == KemoFilterListKindUsers) {
+                                                        [BHTFilterRules setExpiry:expiry forUser:keyword];
+                                                    } else {
+                                                        [BHTFilterRules setExpiry:expiry forKeyword:keyword];
+                                                    }
                                                     [weakSelf.tableView reloadData];
                                                 }]];
     }
@@ -221,18 +225,21 @@
     cell.detailTextLabel.text =
         self.kind != KemoFilterListKindPatterns ? [self remainingTextForKeyword:entry] : nil;
     cell.selectionStyle =
-        self.kind == KemoFilterListKindKeywords ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+        self.kind != KemoFilterListKindPatterns ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     return cell;
 }
 
 - (NSString*)tableView:(UITableView*)tableView titleForFooterInSection:(NSInteger)section {
+    if (self.kind == KemoFilterListKindUsers) {
+        return [self localized:@"KEMO_FILTER_USERS_FOOTER"];
+    }
     return self.kind == KemoFilterListKindKeywords ? [self localized:@"KEMO_FILTER_KEYWORDS_FOOTER"] : nil;
 }
 
 // A tap on a keyword picks a new time for it.
 - (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (self.kind != KemoFilterListKindKeywords || indexPath.row >= (NSInteger)self.entries.count) {
+    if (self.kind == KemoFilterListKindPatterns || indexPath.row >= (NSInteger)self.entries.count) {
         return;
     }
     [self promptDurationForKeyword:self.entries[indexPath.row] sourceRow:indexPath];

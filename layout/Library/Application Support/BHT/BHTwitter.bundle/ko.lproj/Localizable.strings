@@ -702,5 +702,30 @@
 "KEMO_FILTER_SNOOZE_30M" = "30분";
 "KEMO_FILTER_SNOOZE_1H" = "1시간";
 "KEMO_FILTER_SNOOZE_END" = "지금 다시 켜기";
-"KEMO_FILTER_QUICK_HIDE_USER" = "@%@ 24시간 숨기기";
-"KEMO_FILTER_QUICK_HIDE_DONE" = "@%@ 님을 24시간 숨겨요 (다음 새로고침부터)";
+"KEMO_FILTER_QUICK_HIDE_USER" = "@%@ 기간 뮤트하기";
+"KEMO_FILTER_QUICK_HIDE_DONE" = "@%@ 님을 %@ 뮤트했어요 (다음 새로고침부터)";
+
+// 7.3.226
+"KEMO_FAB_MUTE_KEYWORD_TITLE" = "트윗 버튼에 뮤트 키워드 추가";
+"KEMO_FAB_MUTE_KEYWORD_DETAIL" = "트윗 버튼을 꾹 눌러 펼치면 위에 눈 아이콘이 하나 더 생깁니다. 누르면 뮤트할 키워드를 바로 넣을 수 있어요. 넣은 키워드는 필터 키워드 목록에 들어가고, 커스텀 타임라인 필터가 꺼져 있으면 같이 켭니다.";
+"KEMO_FILTER_TURNED_ON_SUFFIX" = " · 커스텀 필터도 켰어요";
+"KEMO_FILTER_QUICK_MUTE_TITLE" = "뮤트 키워드 추가";
+"KEMO_FILTER_QUICK_MUTE_MESSAGE" = "이 단어가 들어간 게시물을 타임라인에서 숨겨요. 다음 새로고침부터 적용돼요.";
+"KEMO_FILTER_QUICK_MUTE_PLACEHOLDER" = "키워드";
+"KEMO_FILTER_QUICK_MUTE_DAY" = "24시간 숨기기";
+"KEMO_FILTER_QUICK_MUTE_FOREVER" = "계속 숨기기";
+"KEMO_FILTER_QUICK_MUTE_DONE" = "‘%@’ 뮤트했어요";
+"KEMO_FILTER_QUICK_MUTE_DONE_DAY" = "‘%@’ 24시간 뮤트했어요";
+"KEMO_FILTER_USERS_FOOTER" = "유저를 추가할 때 숨길 기간(1시간, 하루, 일주일, 한 달, 계속)을 고를 수 있어요. 기간이 끝나면 목록에서 저절로 빠져요. 유저를 누르면 기간을 바꿀 수 있어요. 트윗 공유 메뉴의 \"24시간 숨기기\"로도 넣을 수 있어요.";
+
+// 7.3.226
+"KEMO_FILTER_QUICK_HIDE_SHEET_TITLE" = "@%@ 기간 뮤트하기";
+"KEMO_FILTER_QUICK_HIDE_SHEET_MESSAGE" = "고른 기간 동안 이 사람의 게시물을 타임라인에서 숨기고, 기간이 끝나면 저절로 풀려요. X 쪽 뮤트는 건드리지 않아요.";
+"KEMO_MUTE_FOR_1H" = "1시간";
+"KEMO_MUTE_FOR_3H" = "3시간";
+"KEMO_MUTE_FOR_12H" = "12시간";
+"KEMO_MUTE_FOR_24H" = "24시간";
+"KEMO_MUTE_FOR_WEEK" = "일주일";
+"KEMO_MUTE_FOR_MONTH" = "1달";
+"KEMO_QUICK_HIDE_USER_TITLE" = "트윗 메뉴에 기간 뮤트";
+"KEMO_QUICK_HIDE_USER_DETAIL" = "트윗의 ··· 메뉴(와 공유 메뉴)에 \"@유저 기간 뮤트하기\"가 생깁니다. 1시간·3시간·12시간·24시간·일주일·1달 중에 고르면 그동안만 그 사람 게시물을 숨겨요. 필터 유저 목록에 들어가고, 커스텀 타임라인 필터가 꺼져 있으면 같이 켭니다.";

@@ -182,6 +182,16 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"action": @"openFilterUsers:",
                         @"parentKey": @"kemo_custom_filter"
                     },
+                    @{
+                        @"key": @"kemo_fab_mute_keyword",
+                        @"default": @YES,
+                        @"type": @"toggle"
+                    },
+                    @{
+                        @"key": @"kemo_quick_hide_user",
+                        @"default": @YES,
+                        @"type": @"toggle"
+                    },
                     @{@"key": @"hide_verified_tweets",
                       @"default": @NO},
                     @{@"key": @"hide_video_history",

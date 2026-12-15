@@ -37,6 +37,7 @@ extern NSString* NFBUnifiedHomeSignDebugText(void);
 extern NSString* NFBUnifiedBTabDebug(void);
 extern NSString* NFBUnifiedBDMInboxDebug(void);
 extern NSString* NFBUnifiedBDMWebDebugText(void);
+extern NSString* NFBFilterQuickHideDebug(void);
 extern NSString* NFBUnifiedHistoryDebugText(void);
 extern NSString* NFBUnifiedQuickSettingsDebugText(void);
 extern NSString* NFBWebAccountsDebugText(void);
@@ -924,6 +925,7 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     [out appendFormat:@"== HOME B TAB ==%c%@%c", 10, NFBUnifiedBTabDebug(), 10];
     [out appendFormat:@"== B DM WEB ==%c%@%c", 10, NFBUnifiedBDMWebDebugText(), 10];
     [out appendFormat:@"== B DM INBOX BUTTON ==%c%@%c", 10, NFBUnifiedBDMInboxDebug(), 10];
+    [out appendFormat:@"== QUICK HIDE / MUTE ==%c%@%c", 10, NFBFilterQuickHideDebug(), 10];
     [out appendFormat:@"== UNIFIED HISTORY ==%c%@%c", 10, NFBUnifiedHistoryDebugText(), 10];
     [out appendFormat:@"== UNIFIED QUICK SETTINGS ==%c%@%c", 10, NFBUnifiedQuickSettingsDebugText(), 10];
     [out appendFormat:@"== UNIFIED NOTIFICATIONS ==%c%@%c", 10, NFBUnifiedNotificationsDebugText(), 10];

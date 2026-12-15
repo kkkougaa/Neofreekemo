@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.217",
+  "subtitle": "NeoFreeBird version 7.3.218",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.217",
+      "subtitle": "NeoFreeBird version 7.3.218",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.217",
-          "buildVersion": "217",
-          "date": "2026-12-15T06:17:07Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.217/NeoFreeBird-Twitter-sideloaded_7.3.217_12.48.ipa",
-          "size": 273610237,
+          "version": "7.3.218",
+          "buildVersion": "218",
+          "date": "2026-12-15T06:52:44Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.218/NeoFreeBird-Twitter-sideloaded_7.3.218_12.48.ipa",
+          "size": 273612662,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드에서 홈 '팔로우 중' 오른쪽에 B 계정 탭이 생겼어요. 누르면 B 계정만, 팔로우 중을 누르면 A+B를 섞어 보여 줘요. 홈 버튼 꾹 누르기도 그대로예요."
+          "localizedDescription": "B 탭을 진짜 탭으로(자기 페이지), B 전용 맨 위 더 보기 정리, B DM 웹 화면"
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.217",
-      "versionDate": "2026-12-15T06:17:07Z",
-      "versionDescription": "통합 모드에서 홈 '팔로우 중' 오른쪽에 B 계정 탭이 생겼어요. 누르면 B 계정만, 팔로우 중을 누르면 A+B를 섞어 보여 줘요. 홈 버튼 꾹 누르기도 그대로예요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.217/NeoFreeBird-Twitter-sideloaded_7.3.217_12.48.ipa",
-      "size": 273610237
+      "version": "7.3.218",
+      "versionDate": "2026-12-15T06:52:44Z",
+      "versionDescription": "B 탭을 진짜 탭으로(자기 페이지), B 전용 맨 위 더 보기 정리, B DM 웹 화면",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.218/NeoFreeBird-Twitter-sideloaded_7.3.218_12.48.ipa",
+      "size": 273612662
     }
   ]
 }

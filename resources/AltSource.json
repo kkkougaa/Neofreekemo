@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.216",
+  "subtitle": "NeoFreeBird version 7.3.217",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.211",
+      "subtitle": "NeoFreeBird version 7.3.217",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.216",
-          "buildVersion": "216",
-          "date": "2026-12-15T05:48:45Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.216/NeoFreeBird-Twitter-sideloaded_7.3.216_12.48.ipa",
-          "size": 273617426,
+          "version": "7.3.217",
+          "buildVersion": "217",
+          "date": "2026-12-15T06:17:07Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.217/NeoFreeBird-Twitter-sideloaded_7.3.217_12.48.ipa",
+          "size": 273610237,
           "minOSVersion": "15.0",
-          "localizedDescription": "원본 네오프리버드의 트윗 보내기 고침이 들어갔어요. 로그인은 홈이 뜨면 저절로 끝나고, 앱을 켜면 '팔로잉'으로 시작해요(설정에서 끌 수 있어요). 장바구니에서 애플 로그인 창이 반복해서 뜨던 것도 막았어요."
+          "localizedDescription": "통합 모드에서 홈 '팔로우 중' 오른쪽에 B 계정 탭이 생겼어요. 누르면 B 계정만, 팔로우 중을 누르면 A+B를 섞어 보여 줘요. 홈 버튼 꾹 누르기도 그대로예요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.216",
-      "versionDate": "2026-12-15T05:48:45Z",
-      "versionDescription": "원본 네오프리버드의 트윗 보내기 고침이 들어갔어요. 로그인은 홈이 뜨면 저절로 끝나고, 앱을 켜면 '팔로잉'으로 시작해요(설정에서 끌 수 있어요). 장바구니에서 애플 로그인 창이 반복해서 뜨던 것도 막았어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.216/NeoFreeBird-Twitter-sideloaded_7.3.216_12.48.ipa",
-      "size": 273617426
+      "version": "7.3.217",
+      "versionDate": "2026-12-15T06:17:07Z",
+      "versionDescription": "통합 모드에서 홈 '팔로우 중' 오른쪽에 B 계정 탭이 생겼어요. 누르면 B 계정만, 팔로우 중을 누르면 A+B를 섞어 보여 줘요. 홈 버튼 꾹 누르기도 그대로예요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.217/NeoFreeBird-Twitter-sideloaded_7.3.217_12.48.ipa",
+      "size": 273610237
     }
   ]
 }

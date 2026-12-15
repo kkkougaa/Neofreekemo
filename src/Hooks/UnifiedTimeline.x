@@ -7073,6 +7073,38 @@ static void HomeSplitWake(UIViewController* list) {
     }
 }
 
+// 7.3.219: the home "B" tab's own page (UnifiedHomeBTab.x): a Following list
+// of X's own for B on B's own timeline, made the way 반반 보기 makes its B
+// half. It is not the Following page: nothing is merged into it, it never
+// switches the Following tab, and it is a screen of B's (reactions, replies
+// and tweets from it go as B). nil when B is not verified or X makes no list.
+UIViewController* NFBUnifiedMakeBHomePage(void) {
+    id b = VerifiedB();
+    id timeline = BTimeline();
+    UIViewController* page = (b && timeline) ? MakeHomePane(b, timeline) : nil;
+    UnifiedLog([NSString stringWithFormat:@"B tab: page %@ (B %d, timeline %d)", page ? @"made" : @"not made", b != nil, timeline != nil]);
+    if (!page) return nil;
+    if (!gBScreens) gBScreens = [NSHashTable weakObjectsHashTable];
+    [gBScreens addObject:page];
+    objc_setAssociatedObject(page, kBScreenOwnerKey, AccountUserID(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return page;
+}
+
+// The B user ID a B tab page was made for; nil for any other controller.
+NSString* NFBUnifiedBHomePageOwner(UIViewController* page) {
+    return page ? objc_getAssociatedObject(page, kBScreenOwnerKey) : nil;
+}
+
+// The saved B's user ID while B is verified, else nil.
+NSString* NFBUnifiedVerifiedBID(void) {
+    return AccountUserID(VerifiedB());
+}
+
+// Tells the B tab's list it is the one in front, and to bring itself up to date.
+void NFBUnifiedWakeHomeList(UIViewController* list) {
+    HomeSplitWake(list);
+}
+
 // How many rows a half shows (for the dump): its collection view's items.
 static NSInteger HomeSplitRows(UIViewController* list) {
     UIView* view = list.viewIfLoaded;

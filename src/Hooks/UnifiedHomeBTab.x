@@ -5,9 +5,11 @@
 //  7.3.218: while the A/B unified mode is active, the home tab bar has a real
 //  tab of its own for B, the way a pinned list gets one ("추천 | 팔로우 중 |
 //  B"). The user: "리스트 홈화면에 추가했을 때 처럼 아예 탭을 추가해달라고".
-//  It has its own page, reached by a tap or a swipe, and that page's list is
-//  always "B only" (UnifiedTimeline.x, NFBUnifiedMarkBPage). The Following tab
-//  keeps its own view (mixed, or "B only" by the long press on the home tab).
+//  It has its own page, reached by a tap or a swipe: 7.3.219, a Following
+//  list of X's own for B on B's own timeline, made the way 반반 보기 makes
+//  its B half (UnifiedTimeline.x, NFBUnifiedMakeBHomePage). The Following tab
+//  keeps its own view (mixed, or "B only" by the long press on the home tab)
+//  and is never switched from here.
 //
 //  Why 7.3.217's tab never showed (shake dump: no bar ever seen): it answered
 //  the tab bar's questions on LegacySegmentedViewController, but the tab bar
@@ -30,10 +32,10 @@
 //  inserts and deletes of pinned lists keep their indexes. X's own code is
 //  never asked about the B index: every question about it is answered here.
 //
-//  The B page is a second Following page: X's container is asked for its
-//  Following page once more. If X hands back the very same controller (it
-//  keeps one), that cannot be shown twice, so the B page is then an empty
-//  page that turns Following to "B only" and goes there.
+//  7.3.218 asked X's container for its Following page once more; on the
+//  phone X handed back its one Following page, so the tab fell back to a page
+//  that switched Following to "B only" (the user: not a switch, a page). That
+//  fallback is gone: when B's list cannot be made, the page says so.
 //
 //  Safety net: a run that ends without going to the background while the B
 //  tab is up counts once; after two such runs in a row the tab turns itself
@@ -45,7 +47,10 @@ extern BOOL NFBUnifiedIsActive(void);
 extern void NFBUnifiedSetHomeViewB(BOOL bOnly);
 extern NSString* NFBUnifiedBDisplayName(void);
 extern void NFBShowNotice(NSString* text);
-extern void NFBUnifiedMarkBPage(id page);
+extern UIViewController* NFBUnifiedMakeBHomePage(void);
+extern NSString* NFBUnifiedBHomePageOwner(UIViewController* page);
+extern NSString* NFBUnifiedVerifiedBID(void);
+extern void NFBUnifiedWakeHomeList(UIViewController* list);
 
 static NSString* const kBTabSetting = @"kemo_unified_b_tab";
 static NSString* const kBTabLiveKey = @"kemo_unified_b_tab_live";
@@ -55,18 +60,12 @@ static const long long kFollowingIndex = 1;
 static const void* kInstalledKey = &kInstalledKey;      // on the container: @YES / @NO, what it was loaded with
 static const void* kOwnCountKey = &kOwnCountKey;        // on the container: X's own tab count
 static const void* kBPageKey = &kBPageKey;              // on the container: the B page (strong)
-static const void* kFollowPageKey = &kFollowPageKey;    // on the container: X's Following page (weak box)
-static const void* kPlaceholderKey = &kPlaceholderKey;  // on a B page that is only the fallback
+static const void* kPlaceholderKey = &kPlaceholderKey;  // on a B page that could not be B's list
+static const void* kPlaceholderBKey = &kPlaceholderBKey;  // on that page: the B it was for
 
 static NSHashTable* gContainers;  // home containers this file has seen
 static BOOL gAutoTurnedOff;
 static NSMutableArray<NSString*>* gBTabLog;
-
-@interface NFBBTabWeakBox : NSObject
-@property (nonatomic, weak) id object;
-@end
-@implementation NFBBTabWeakBox
-@end
 
 static void BTabLog(NSString* line) {
     if (!gBTabLog) gBTabLog = [NSMutableArray array];
@@ -144,12 +143,9 @@ static id BDescriptorFrom(id forYou) {
     Class descriptorClass = objc_getClass("_TtC10TFNUISwift19LegacyTabDescriptor");
     Class slotClass = objc_getClass("_TtC10TFNUISwift13LegacyTabSlot");
     if (!forYou || !descriptorClass || !slotClass) return nil;
-    id main = Prop(forYou, @"leadingMain");
-    // Only For You's usual shape: the label alone, in leadingMain.
-    if (!main || Prop(forYou, @"trailingMain") || Prop(forYou, @"leadingAccessory") || Prop(forYou, @"trailingAccessory")) {
-        BTabLog(@"For You's descriptor has another shape; B tab shows For You's label");
-        return nil;
-    }
+    // 7.3.218 gave up when For You's descriptor held more than its label, and
+    // the phone showed "추천" on the B tab. Now the B tab's descriptor is its
+    // own: B's name alone, with For You's colours (12.48 dump: props).
     SEL labelSel = NSSelectorFromString(@"label:persistsWhenDeselected:");
     SEL initSel = NSSelectorFromString(
         @"initWithLeadingAccessory:leadingMain:trailingMain:trailingAccessory:tabAccessibilityLabel:selectedColor:deselectedColor:highlightBarColor:");
@@ -160,10 +156,13 @@ static id BDescriptorFrom(id forYou) {
     @try {
         id slot = ((id (*)(id, SEL, id, BOOL))objc_msgSend)(slotClass, labelSel, name, NO);
         if (!slot) return nil;
+        UIColor* selected = Prop(forYou, @"selectedColor") ?: [UIColor labelColor];
+        UIColor* deselected = Prop(forYou, @"deselectedColor") ?: [UIColor secondaryLabelColor];
+        UIColor* bar = Prop(forYou, @"highlightBarColor") ?: [UIColor systemBlueColor];
         id descriptor = [descriptorClass alloc];
-        descriptor = ((id (*)(id, SEL, id, id, id, id, id, id, id, id))objc_msgSend)(
-            descriptor, initSel, nil, slot, nil, nil, name, Prop(forYou, @"selectedColor"), Prop(forYou, @"deselectedColor"),
-            Prop(forYou, @"highlightBarColor"));
+        descriptor = ((id (*)(id, SEL, id, id, id, id, id, id, id, id))objc_msgSend)(descriptor, initSel, nil, slot, nil, nil, name,
+                                                                                      selected, deselected, bar);
+        BTabLog([NSString stringWithFormat:@"B tab label: %@", Prop(descriptor, @"firstLabelText") ?: @"?"]);
         return descriptor;
     } @catch (NSException* exception) {
         BTabLog([NSString stringWithFormat:@"descriptor threw %@", exception.name]);
@@ -180,6 +179,19 @@ static id BDescriptorFrom(id forYou) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor clearColor];
+    UILabel* label = [UILabel new];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.numberOfLines = 0;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.textColor = [UIColor secondaryLabelColor];
+    label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    label.text = @"B 계정 타임라인을 만들지 못했어요.\n흔들어서 나오는 덤프를 보내 주세요.";
+    [self.view addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [label.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:32],
+        [label.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-32],
+    ]];
 }
 @end
 
@@ -189,8 +201,26 @@ static id BDescriptorFrom(id forYou) {
 static void Sync(id container) {
     if (!objc_getAssociatedObject(container, kInstalledKey)) return;
     BOOL wanted = BTabWanted() && OwnCount(container) >= 2;
-    if (wanted == Installed(container)) return;
     id segmented = SegmentedOf(container);
+    if (wanted && Installed(container)) {
+        // B changed (or the page was the "could not" page and B is back): a new page.
+        UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
+        NSString* bID = NFBUnifiedVerifiedBID();
+        NSString* pageB = objc_getAssociatedObject(page, kPlaceholderKey) ? objc_getAssociatedObject(page, kPlaceholderBKey)
+                                                                          : NFBUnifiedBHomePageOwner(page);
+        BOOL stale = page && bID.length > 0 && ![pageB isEqualToString:bID];
+        if (!stale || ![segmented respondsToSelector:@selector(reloadData)]) return;
+        if (SelectedIndexOf(segmented) == BIndex(container)) return;  // not under the user's eyes
+        objc_setAssociatedObject(container, kBPageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BTabLog(@"B page dropped (B changed); made again on the next visit");
+        @try {
+            ((void (*)(id, SEL))objc_msgSend)(segmented, @selector(reloadData));
+        } @catch (NSException* exception) {
+            BTabLog([NSString stringWithFormat:@"reload threw %@", exception.name]);
+        }
+        return;
+    }
+    if (wanted == Installed(container)) return;
     if (!segmented || ![segmented respondsToSelector:@selector(reloadData)]) return;
     // Never leave the selection on a tab that is going away.
     if (!wanted && SelectedIndexOf(segmented) == BIndex(container) &&
@@ -223,35 +253,41 @@ static void SyncAllSoon(void) {
     });
 }
 
-// The B page: X's Following page made once more, or the fallback.
-static UIViewController* BPage(id container, id (^xPage)(long long)) {
+// The B page: B's own Following list, or a page that says it could not be made.
+static UIViewController* BPage(id container) {
     UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
     if (page) return page;
-    UIViewController* following = ((NFBBTabWeakBox*)objc_getAssociatedObject(container, kFollowPageKey)).object;
-    id made = nil;
     @try {
-        made = xPage(kFollowingIndex);
-        if (made && !following) {
-            // Not seen yet: does X keep one Following page and hand it back?
-            id again = xPage(kFollowingIndex);
-            if (again == made) following = made;
-        }
+        page = NFBUnifiedMakeBHomePage();
     } @catch (NSException* exception) {
-        BTabLog([NSString stringWithFormat:@"asking for a Following page threw %@", exception.name]);
-        made = nil;
+        BTabLog([NSString stringWithFormat:@"making B's list threw %@", exception.name]);
+        page = nil;
     }
-    if ([made isKindOfClass:[UIViewController class]] && made != following && !((UIViewController*)made).parentViewController) {
-        page = made;
-        BTabLog([NSString stringWithFormat:@"B page: a second %@", NSStringFromClass([made class])]);
+    if (page) {
+        BTabLog([NSString stringWithFormat:@"B page: B's own %@", NSStringFromClass([page class])]);
     } else {
         page = [NFBBTabPlaceholderController new];
         objc_setAssociatedObject(page, kPlaceholderKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        BTabLog(made ? @"B page: X gave its one Following page back; fallback (goes to Following, B only)"
-                     : @"B page: X gave no page; fallback (goes to Following, B only)");
+        objc_setAssociatedObject(page, kPlaceholderBKey, NFBUnifiedVerifiedBID() ?: @"", OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BTabLog(@"B page: B's list could not be made; the page says so");
     }
-    NFBUnifiedMarkBPage(page);
     objc_setAssociatedObject(container, kBPageKey, page, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return page;
+}
+
+// X tells its own pages they are in front from its didSelect; the B page is
+// told here, and again once its view and stream have loaded.
+static void WakeBPage(id container) {
+    UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
+    if (!page || objc_getAssociatedObject(page, kPlaceholderKey)) return;
+    NFBUnifiedWakeHomeList(page);
+    for (NSNumber* delay in @[ @0.5, @2.0 ]) {
+        __weak UIViewController* weakPage = page;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            UIViewController* later = weakPage;
+            if (later.viewIfLoaded.window) NFBUnifiedWakeHomeList(later);
+        });
+    }
 }
 
 static void ScrollPageToTop(UIViewController* page) {
@@ -262,18 +298,6 @@ static void ScrollPageToTop(UIViewController* page) {
         if (!list && ([view isKindOfClass:[UITableView class]] || [view isKindOfClass:[UICollectionView class]])) list = (UIScrollView*)view;
     });
     if (list) [list setContentOffset:CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top) animated:YES];
-}
-
-// The fallback page was reached: Following, as "B only".
-static void LeaveFallback(id container) {
-    UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
-    if (!page || !objc_getAssociatedObject(page, kPlaceholderKey)) return;
-    NFBUnifiedSetHomeViewB(YES);
-    id segmented = SegmentedOf(container);
-    if ([segmented respondsToSelector:@selector(setSelectedIndex:animated:)]) {
-        ((void (*)(id, SEL, long long, BOOL))objc_msgSend)(segmented, @selector(setSelectedIndex:animated:), kFollowingIndex, YES);
-    }
-    BTabLog(@"fallback page reached: Following, B only");
 }
 
 // MARK: - Hooks
@@ -296,18 +320,8 @@ static void LeaveFallback(id container) {
 }
 
 - (id)segmentedViewController:(id)segmented pageViewControllerAtIndex:(long long)index {
-    if (IsB(self, index)) {
-        return BPage(self, ^id(long long i) {
-            return %orig(segmented, i);
-        });
-    }
-    id page = %orig;
-    if (index == kFollowingIndex && [page isKindOfClass:[UIViewController class]] && page != objc_getAssociatedObject(self, kBPageKey)) {
-        NFBBTabWeakBox* box = [NFBBTabWeakBox new];
-        box.object = page;
-        objc_setAssociatedObject(self, kFollowPageKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return page;
+    if (IsB(self, index)) return BPage(self);
+    return %orig;
 }
 
 - (id)segmentedViewController:(id)segmented descriptorAtIndex:(long long)index {
@@ -366,11 +380,7 @@ static void LeaveFallback(id container) {
                         trigger:(long long)trigger {
     if (IsB(self, index)) {
         BTabLog([NSString stringWithFormat:@"B page shown (trigger %lld)", trigger]);
-        __weak id weakSelf = self;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            id container = weakSelf;
-            if (container) LeaveFallback(container);
-        });
+        WakeBPage(self);
         return;
     }
     // X only ever hears of its own tabs: coming from B counts as from Following.

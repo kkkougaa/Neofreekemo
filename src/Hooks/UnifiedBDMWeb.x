@@ -19,8 +19,8 @@
 //  - Links inside it stay in the web view, so nothing hands a messages link
 //    to X's native chat (which is A's).
 //
-//  Entry points: a long press on B's picture next to the home avatar
-//  (UnifiedHomeSign.x), and the B row of the profile DM sheet (UnifiedDM.x),
+//  Entry points: 7.3.219, B's picture on the Messages tab's top bar
+//  (UnifiedBDMInboxButton.x; the long press on home is gone), and the B row of the profile DM sheet (UnifiedDM.x),
 //  which opens a new message to that person. Setting: kemo_unified_b_dm_web.
 //
 

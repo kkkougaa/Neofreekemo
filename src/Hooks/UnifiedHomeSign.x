@@ -891,10 +891,6 @@ static BOOL HSPairEnsure(UIView* container, BOOL recheck) {
         picture.userInteractionEnabled = NO;
         [side addSubview:picture];
         [side addTarget:[NFBHomePairTarget shared] action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
-        UILongPressGestureRecognizer* hold = [[UILongPressGestureRecognizer alloc] initWithTarget:[NFBHomePairTarget shared]
-                                                                                           action:@selector(longPressed:)];
-        hold.minimumPressDuration = 0.45;
-        [side addGestureRecognizer:hold];
         ours = [[UIBarButtonItem alloc] initWithCustomView:side];
         gPairItem = ours;
         gPairPlacedAt = CFAbsoluteTimeGetCurrent();

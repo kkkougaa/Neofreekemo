@@ -647,7 +647,7 @@
 "KEMO_UNIFIED_B_TAB_TITLE" = "B tab next to Following";
 "KEMO_UNIFIED_B_TAB_DETAIL" = "Adds a tab named after B at the end of the home tab bar, after Following or pinned lists. Like a pinned list, it has its own page, and that page always shows B only. Following stays as it is. If the app closes twice on this tab, it turns itself off.";
 "KEMO_UNIFIED_B_DM_WEB_TITLE" = "B DMs on the web";
-"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "Long press B's picture at the top of home to open B's DMs in a web screen without switching accounts. Picking B from a profile's message button starts a new message to that person as B. The screen is kept apart from A's sign-in, and B's web sign-in is cleared when it closes.";
+"KEMO_UNIFIED_B_DM_WEB_DETAIL" = "Tap B's picture at the top right of the Messages tab to open B's DMs in a web screen without switching accounts. Picking B from a profile's message button starts a new message to that person as B. The screen is kept apart from A's sign-in, and B's web sign-in is cleared when it closes.";
 "KEMO_UNIFIED_SPLIT_TITLE" = "Side by side (bonus)";
 "KEMO_UNIFIED_SPLIT_DETAIL" = "Splits the notifications tab and the home Following tab into halves: A on the left, B on the right, in smaller text. What you do in a half goes out as that half's account.";
 "KEMO_UNIFIED_ALWAYS_ASK_TITLE" = "Always ask which account";

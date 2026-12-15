@@ -6932,6 +6932,21 @@ NSString* NFBUnifiedBDisplayName(void) {
     return BName();
 }
 
+// 7.3.221: B's account name (the name shown on its profile, not the @ID),
+// read the way AccountBubbles.x reads it; the @ID when there is none.
+NSString* NFBUnifiedBAccountName(void) {
+    id account = VerifiedB() ?: gBAccount;
+    id user = Getter(account, @"user");
+    for (id source in @[ user ?: [NSNull null], account ?: [NSNull null] ]) {
+        if (source == [NSNull null]) continue;
+        for (NSString* name in @[ @"fullName", @"displayFullName", @"name" ]) {
+            id value = Getter(source, name);
+            if ([value isKindOfClass:[NSString class]] && [value length] > 0) return value;
+        }
+    }
+    return BName();
+}
+
 static void HomeLongPressCheck(NSUInteger serial) {
     UITouch* touch = gHomeTouch;
     if (!touch || serial != gHomeTouchSerial) return;

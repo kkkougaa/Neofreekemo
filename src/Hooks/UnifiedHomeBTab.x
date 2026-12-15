@@ -45,7 +45,7 @@
 
 extern BOOL NFBUnifiedIsActive(void);
 extern void NFBUnifiedSetHomeViewB(BOOL bOnly);
-extern NSString* NFBUnifiedBDisplayName(void);
+extern NSString* NFBUnifiedBAccountName(void);
 extern void NFBShowNotice(NSString* text);
 extern UIViewController* NFBUnifiedMakeBHomePage(void);
 extern NSString* NFBUnifiedBHomePageOwner(UIViewController* page);
@@ -150,7 +150,7 @@ static id BDescriptorFrom(id forYou) {
     SEL initSel = NSSelectorFromString(
         @"initWithLeadingAccessory:leadingMain:trailingMain:trailingAccessory:tabAccessibilityLabel:selectedColor:deselectedColor:highlightBarColor:");
     if (![slotClass respondsToSelector:labelSel] || ![descriptorClass instancesRespondToSelector:initSel]) return nil;
-    NSString* name = NFBUnifiedBDisplayName();
+    NSString* name = NFBUnifiedBAccountName();  // 7.3.221: the account name, not the @ID
     if (name.length == 0) name = @"B";
     if (name.length > 14) name = [[name substringToIndex:13] stringByAppendingString:@"…"];
     @try {

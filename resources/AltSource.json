@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.225",
+  "subtitle": "NeoFreeBird version 7.3.226",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.225",
+      "subtitle": "NeoFreeBird version 7.3.226",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.225",
-          "buildVersion": "225",
-          "date": "2026-12-15T09:57:17Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.225/NeoFreeBird-Twitter-sideloaded_7.3.225_12.48.ipa",
-          "size": 273630871,
+          "version": "7.3.226",
+          "buildVersion": "226",
+          "date": "2026-12-15T10:08:14Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.226/NeoFreeBird-Twitter-sideloaded_7.3.226_12.48.ipa",
+          "size": 273638780,
           "minOSVersion": "15.0",
-          "localizedDescription": "메시지 탭 위의 B 버튼이 가끔 안 보이던 문제를 고쳤어요."
+          "localizedDescription": "트윗 ··· 메뉴에서 유저를 1시간~1달 기간 뮤트할 수 있어요. 트윗 버튼을 꾹 누르면 뮤트 키워드 추가 아이콘이 생겨요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.225",
-      "versionDate": "2026-12-15T09:57:17Z",
-      "versionDescription": "메시지 탭 위의 B 버튼이 가끔 안 보이던 문제를 고쳤어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.225/NeoFreeBird-Twitter-sideloaded_7.3.225_12.48.ipa",
-      "size": 273630871
+      "version": "7.3.226",
+      "versionDate": "2026-12-15T10:08:14Z",
+      "versionDescription": "트윗 ··· 메뉴에서 유저를 1시간~1달 기간 뮤트할 수 있어요. 트윗 버튼을 꾹 누르면 뮤트 키워드 추가 아이콘이 생겨요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.226/NeoFreeBird-Twitter-sideloaded_7.3.226_12.48.ipa",
+      "size": 273638780
     }
   ]
 }

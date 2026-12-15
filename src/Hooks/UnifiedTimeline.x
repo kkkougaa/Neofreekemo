@@ -708,15 +708,37 @@ static id ControllerTimeline(id controller) {
     return ivar ? object_getIvar(controller, ivar) : nil;
 }
 
+static BOOL IsBPageController(id controller);
+
 static BOOL IsForYouController(id controller) {
     if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
+    if (IsBPageController(controller)) return NO;  // 7.3.218: the B tab's page
     id timeline = ControllerTimeline(controller);
     return timeline && [gForYouTimelines containsObject:timeline] && ![gFollowingTimelines containsObject:timeline];
+}
+
+// 7.3.218: the home "B" tab's own page (UnifiedHomeBTab.x). Its list is
+// always "B only", whatever the Following tab shows.
+static const void* kBPageKey = &kBPageKey;
+
+void NFBUnifiedMarkBPage(id page) {
+    if (page) objc_setAssociatedObject(page, kBPageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL IsBPageController(id controller) {
+    if (![controller isKindOfClass:[UIViewController class]]) return NO;
+    UIViewController* cursor = controller;
+    for (int depth = 0; cursor && depth < 6; depth++) {
+        if (objc_getAssociatedObject(cursor, kBPageKey)) return YES;
+        cursor = cursor.parentViewController;
+    }
+    return NO;
 }
 
 static BOOL IsFollowingController(id controller) {
     if (IsSplitPane(controller)) return NO;  // 7.3.200: a half of 반반 보기
     if (![NSStringFromClass([controller class]) isEqualToString:@"THFHomeTimelineItemsViewController"]) return NO;
+    if (IsBPageController(controller)) return YES;
     id timeline = nil;
     Ivar ivar = class_getInstanceVariable([controller class], "_timeline");
     if (ivar) timeline = object_getIvar(controller, ivar);
@@ -2187,7 +2209,7 @@ static BOOL ItemHasStatus(id item) {
 static NSArray* BOnlySections(id controller, NSArray* sections) {
     NSMutableDictionary* record = objc_getAssociatedObject(controller, kRecordKey);
     record[@"viewB"] = @YES;
-    NSUInteger target = NSNotFound, best = 0;
+    NSUInteger target = NSNotFound, best = 0, sectionsWithTweets = 0;
     for (NSUInteger i = 0; i < sections.count; i++) {
         if (![sections[i] isKindOfClass:[NSArray class]]) continue;
         NSUInteger count = 0;
@@ -2199,13 +2221,14 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
                 [gAModuleShapes addObject:RowShape(item)];
             }
         }
+        if (count > 0) sectionsWithTweets++;
         if (count > best) {
             best = count;
             target = i;
         }
     }
     NSMutableArray* result = [NSMutableArray arrayWithCapacity:sections.count];
-    NSUInteger aDropped = 0, aKept = 0;
+    NSUInteger aDropped = 0, aKept = 0, aPiecesDropped = 0;
     NSMutableArray* lead = [NSMutableArray array];
     NSMutableArray* tail = [NSMutableArray array];
     for (NSUInteger i = 0; i < sections.count; i++) {
@@ -2228,9 +2251,23 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
                 else [tail addObject:item];
             }
         } else {
+            // 7.3.218 (the user: B only shows lots of "더 보기" at the top). A
+            // section that holds A's tweets is one of A's conversation modules;
+            // its other rows ("이 스레드 표시", "더 많은 답글 보기") belong to
+            // those tweets and go with them. Only a section with no tweet in it
+            // at all (a cursor, a loader) stays.
+            BOOL hasStatus = NO;
+            for (id item in section) {
+                if (ItemHasStatus(item)) {
+                    hasStatus = YES;
+                    break;
+                }
+            }
             for (id item in section) {
                 if (ItemHasStatus(item)) {
                     aDropped++;
+                } else if (hasStatus) {
+                    aPiecesDropped++;
                 } else {
                     [kept addObject:item];
                 }
@@ -2332,9 +2369,10 @@ static NSArray* BOnlySections(id controller, NSArray* sections) {
         RefreshB(101, @"B only, B's stream empty");
     }
     gLastMerge = [NSString stringWithFormat:@"B only: B statuses=%lu modules=%lu skipped=%lu (their tweets alone %lu) promoted=%lu | "
-                                            @"A rows left out=%lu, A's non-tweet rows kept=%lu",
+                                            @"A rows left out=%lu, A's non-tweet rows kept=%lu, A's module pieces left out=%lu | sections %lu (tweets in %lu)",
                                             (unsigned long)bStatuses, (unsigned long)bModules, (unsigned long)bSkipped, (unsigned long)bAlone,
-                                            (unsigned long)promoted, (unsigned long)aDropped, (unsigned long)aKept];
+                                            (unsigned long)promoted, (unsigned long)aDropped, (unsigned long)aKept, (unsigned long)aPiecesDropped,
+                                            (unsigned long)sections.count, (unsigned long)sectionsWithTweets];
     return result;
 }
 
@@ -2369,8 +2407,9 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
                 result = sections;
             }
         }
-    } else if (HomeView() == 2) {
+    } else if (HomeView() == 2 || IsBPageController(controller)) {
         // B only: built even before B's stream is there (A's tweets never show).
+        // 7.3.218: the B tab's page is always this.
         (void)BTimeline();
         @try {
             result = BOnlySections(controller, sections);

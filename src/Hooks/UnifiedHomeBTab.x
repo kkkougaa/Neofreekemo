@@ -2,40 +2,38 @@
 //  UnifiedHomeBTab.x
 //  NeoFreeBird
 //
-//  7.3.217: while the A/B unified mode is active, the home tab bar gets one
-//  more tab, named after B, after Following ("추천 | 팔로우 중 | B"). The user:
-//  "팔로우중 오른쪽에 아예 탭이 하나 더 생겨서 거기에서 B계정만 보는 방식".
+//  7.3.218: while the A/B unified mode is active, the home tab bar has a real
+//  tab of its own for B, the way a pinned list gets one ("추천 | 팔로우 중 |
+//  B"). The user: "리스트 홈화면에 추가했을 때 처럼 아예 탭을 추가해달라고".
+//  It has its own page, reached by a tap or a swipe, and that page's list is
+//  always "B only" (UnifiedTimeline.x, NFBUnifiedMarkBPage). The Following tab
+//  keeps its own view (mixed, or "B only" by the long press on the home tab).
 //
-//  The B tab has no page of its own. A tap on it turns the Following page to
-//  "B only" (UnifiedTimeline.x's kHomeViewKey 2, the same view as the long
-//  press on the home pill, which stays) and goes to the Following page; a tap
-//  on Following goes back to "A and B mixed". While "B only" is on, the bar's
-//  underline and the tab colours show the B tab as the selected one.
+//  Why 7.3.217's tab never showed (shake dump: no bar ever seen): it answered
+//  the tab bar's questions on LegacySegmentedViewController, but the tab bar
+//  asks those through a Swift-only protocol (LegacySegmentedTabBarView's
+//  dataSource ivar has no Objective-C type), which a hook never sees. X 12.48
+//  (class-dump.yml): the segmented controller's own dataSource and delegate
+//  are typed with Objective-C protocols, so what it asks the home container
+//  goes through objc_msgSend and can be answered here:
+//    _TtC32TwitterHomeFeatureImplementation35HomeTimelineContainerViewController
+//      numberOfTabsIn:, segmentedViewController:pageViewControllerAtIndex:,
+//      …:descriptorAtIndex:, …:isUnreadIndicatorTabAtIndex:,
+//      …:isPrewarmableTabAtIndex:, …:menuForTabAtIndex:,
+//      …:shouldSelectViewControllerAtIndex:, …:didTapTabAtIndex:,
+//      …:didLongPressAtIndex:, …:willSelectViewController:atIndex:indexChanged:,
+//      …:didSelectViewController:atIndex:previousIndex:trigger:,
+//      …:didScrollToFractionalIndex:.
+//  This is the same place X's pinned lists come from.
 //
-//  X 12.48 (class-dump.yml):
-//    _TtC10TFNUISwift29LegacySegmentedViewController, the tab bar's data source
-//    and delegate: numberOfTabsIn:, tabBarView:descriptorAtIndex:,
-//    tabBarView:tabGroupAtIndex:, tabBarView:menuForTabAtIndex:,
-//    tabBarView:isUnreadIndicatorTabAt:, tabBarView:shouldSelectTabAt:,
-//    tabBarView:didSelectTabAt:, tabBarView:didLongPressTabAt:,
-//    fractionalSelectedIndex, selectedIndex, setSelectedIndex:animated:,
-//    reloadTabBar, dataSource, tabBarView.
-//    _TtC10TFNUISwift25LegacySegmentedTabBarView: a UICollectionView inside,
-//    collectionView:didSelectItemAtIndexPath:, collectionView:cellForItemAtIndexPath:.
-//    _TtC10TFNUISwift31LegacySegmentedHighlightBarView: the underline.
-//    _TtC10TFNUISwift19LegacyTabDescriptor initWithLeadingAccessory:leadingMain:
-//    trailingMain:trailingAccessory:tabAccessibilityLabel:selectedColor:
-//    deselectedColor:highlightBarColor:, its colour properties;
-//    _TtC10TFNUISwift13LegacyTabSlot +label:persistsWhenDeselected:.
+//  The B tab is always the last one (index = X's own count), so X's own
+//  inserts and deletes of pinned lists keep their indexes. X's own code is
+//  never asked about the B index: every question about it is answered here.
 //
-//  Calls from the view controller to the tab bar are Swift calls that a hook
-//  does not see, so the bar is only told about the extra tab through its data
-//  source; the underline and the colours are put right after X sets them.
-//
-//  The B tab is always the last tab (index = X's own tab count): X's own
-//  inserts and deletes of pinned-list tabs then stay consistent with it. With
-//  no pinned lists shown it is right after Following. A bar keeps the tab
-//  count it was loaded with until this file reloads it (Sync).
+//  The B page is a second Following page: X's container is asked for its
+//  Following page once more. If X hands back the very same controller (it
+//  keeps one), that cannot be shown twice, so the B page is then an empty
+//  page that turns Following to "B only" and goes there.
 //
 //  Safety net: a run that ends without going to the background while the B
 //  tab is up counts once; after two such runs in a row the tab turns itself
@@ -44,80 +42,73 @@
 #import "HookHelpers.h"
 
 extern BOOL NFBUnifiedIsActive(void);
-extern BOOL NFBUnifiedHomeViewIsB(void);
 extern void NFBUnifiedSetHomeViewB(BOOL bOnly);
 extern NSString* NFBUnifiedBDisplayName(void);
 extern void NFBShowNotice(NSString* text);
-extern void NFBUnifiedHomeSignViewChanged(void);
+extern void NFBUnifiedMarkBPage(id page);
 
 static NSString* const kBTabSetting = @"kemo_unified_b_tab";
 static NSString* const kBTabLiveKey = @"kemo_unified_b_tab_live";
 static NSString* const kBTabStrikesKey = @"kemo_unified_b_tab_strikes";
+static const long long kFollowingIndex = 1;
 
-static const void* kInstalledKey = &kInstalledKey;   // on the bar: @YES / @NO, the count it was loaded with
-static const void* kOwnCountKey = &kOwnCountKey;     // on the bar: X's own tab count
-static const void* kOwnerKey = &kOwnerKey;           // on the bar: its view controller (weak box)
-static const void* kRawFrameKey = &kRawFrameKey;     // on the underline: the frame X last gave it
+static const void* kInstalledKey = &kInstalledKey;      // on the container: @YES / @NO, what it was loaded with
+static const void* kOwnCountKey = &kOwnCountKey;        // on the container: X's own tab count
+static const void* kBPageKey = &kBPageKey;              // on the container: the B page (strong)
+static const void* kFollowPageKey = &kFollowPageKey;    // on the container: X's Following page (weak box)
+static const void* kPlaceholderKey = &kPlaceholderKey;  // on a B page that is only the fallback
 
-static NSHashTable* gBars;  // home tab bars this file has seen
+static NSHashTable* gContainers;  // home containers this file has seen
 static BOOL gAutoTurnedOff;
-static NSString* gBTabNote = @"-";
+static NSMutableArray<NSString*>* gBTabLog;
 
-@interface NFBWeakBox : NSObject
+@interface NFBBTabWeakBox : NSObject
 @property (nonatomic, weak) id object;
 @end
-@implementation NFBWeakBox
+@implementation NFBBTabWeakBox
 @end
+
+static void BTabLog(NSString* line) {
+    if (!gBTabLog) gBTabLog = [NSMutableArray array];
+    NSDateFormatter* formatter = [NSDateFormatter new];
+    formatter.dateFormat = @"HH:mm:ss";
+    [gBTabLog addObject:[NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:[NSDate date]], line]];
+    while (gBTabLog.count > 12) [gBTabLog removeObjectAtIndex:0];
+}
 
 // MARK: - State
 
-static BOOL IsHomeSegmented(id segmented) {
-    if (![segmented respondsToSelector:@selector(dataSource)]) return NO;
-    id source = ((id (*)(id, SEL))objc_msgSend)(segmented, @selector(dataSource));
-    Class home = objc_getClass("_TtC32TwitterHomeFeatureImplementation35HomeTimelineContainerViewController");
-    return home && [source isKindOfClass:home];
-}
-
 static BOOL BTabWanted(void) {
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     if (![BHTSettings boolForKey:kBTabSetting]) return NO;
-    if ([[defaults objectForKey:@"kemo_unified_split"] boolValue]) return NO;  // 반반 보기 owns the Following page
+    if ([[[NSUserDefaults standardUserDefaults] objectForKey:@"kemo_unified_split"] boolValue]) return NO;  // 반반 보기 owns the Following page
     return NFBUnifiedIsActive();
 }
 
-static BOOL BarInstalled(id bar) {
-    return bar && [objc_getAssociatedObject(bar, kInstalledKey) boolValue];
+static BOOL Installed(id container) {
+    return container && [objc_getAssociatedObject(container, kInstalledKey) boolValue];
 }
 
-static NSInteger OwnCount(id bar) {
-    return [objc_getAssociatedObject(bar, kOwnCountKey) integerValue];
+static long long OwnCount(id container) {
+    return [objc_getAssociatedObject(container, kOwnCountKey) longLongValue];
 }
 
-static NSInteger BIndex(id bar) {
-    return BarInstalled(bar) ? OwnCount(bar) : NSNotFound;
+static long long BIndex(id container) {
+    return Installed(container) ? OwnCount(container) : -1;
 }
 
-static id OwnerOf(id bar) {
-    return ((NFBWeakBox*)objc_getAssociatedObject(bar, kOwnerKey)).object;
+static BOOL IsB(id container, long long index) {
+    return Installed(container) && index == OwnCount(container);
 }
 
-static id BarOf(id segmented) {
-    if (![segmented respondsToSelector:@selector(tabBarView)]) return nil;
-    return ((id (*)(id, SEL))objc_msgSend)(segmented, @selector(tabBarView));
-}
-
-// Showing "B only" in a bar that has the B tab.
-static BOOL ShowsB(id bar) {
-    return BarInstalled(bar) && NFBUnifiedHomeViewIsB();
-}
-
-// For UnifiedHomeSign.x: the "A+B / B만" tag is not needed while the tab says it.
+// For UnifiedHomeSign.x. 7.3.218: the Following tab keeps its own view (and its
+// "A+B / B만" tag), so the tag is never hidden for the B tab.
 BOOL NFBUnifiedBTabShown(void) {
-    if (![NSThread isMainThread]) return NO;
-    for (UIView* bar in [gBars allObjects]) {
-        if (bar.window && BarInstalled(bar)) return YES;
-    }
     return NO;
+}
+
+// UnifiedTimeline.x calls this when the Following view changes; the B tab
+// does not depend on it any more.
+void NFBUnifiedBTabViewChanged(void) {
 }
 
 static void MarkLive(BOOL live) {
@@ -126,30 +117,37 @@ static void MarkLive(BOOL live) {
     [defaults setBool:live forKey:kBTabLiveKey];
 }
 
-// MARK: - The B tab's descriptor
-
-static UIColor* gSelectedColor;
-static UIColor* gDeselectedColor;
-
 static id Prop(id object, NSString* name) {
     SEL sel = NSSelectorFromString(name);
     if (!object || ![object respondsToSelector:sel]) return nil;
     return ((id (*)(id, SEL))objc_msgSend)(object, sel);
 }
 
+static id SegmentedOf(id container) {
+    if ([container isKindOfClass:[UIViewController class]]) {
+        for (UIViewController* child in ((UIViewController*)container).childViewControllers) {
+            if ([NSStringFromClass([child class]) hasSuffix:@"LegacySegmentedViewController"]) return child;
+        }
+    }
+    return nil;
+}
+
+static long long SelectedIndexOf(id segmented) {
+    if (![segmented respondsToSelector:@selector(selectedIndex)]) return -1;
+    return ((long long (*)(id, SEL))objc_msgSend)(segmented, @selector(selectedIndex));
+}
+
+// MARK: - The B tab's descriptor
+
 // For You's descriptor with B's name as its label. nil: use For You's as it is.
 static id BDescriptorFrom(id forYou) {
     Class descriptorClass = objc_getClass("_TtC10TFNUISwift19LegacyTabDescriptor");
     Class slotClass = objc_getClass("_TtC10TFNUISwift13LegacyTabSlot");
     if (!forYou || !descriptorClass || !slotClass) return nil;
-    UIColor* selected = Prop(forYou, @"selectedColor");
-    UIColor* deselected = Prop(forYou, @"deselectedColor");
-    if ([selected isKindOfClass:[UIColor class]]) gSelectedColor = selected;
-    if ([deselected isKindOfClass:[UIColor class]]) gDeselectedColor = deselected;
     id main = Prop(forYou, @"leadingMain");
     // Only For You's usual shape: the label alone, in leadingMain.
     if (!main || Prop(forYou, @"trailingMain") || Prop(forYou, @"leadingAccessory") || Prop(forYou, @"trailingAccessory")) {
-        gBTabNote = @"For You's descriptor has another shape; B tab shows For You's label";
+        BTabLog(@"For You's descriptor has another shape; B tab shows For You's label");
         return nil;
     }
     SEL labelSel = NSSelectorFromString(@"label:persistsWhenDeselected:");
@@ -164,183 +162,50 @@ static id BDescriptorFrom(id forYou) {
         if (!slot) return nil;
         id descriptor = [descriptorClass alloc];
         descriptor = ((id (*)(id, SEL, id, id, id, id, id, id, id, id))objc_msgSend)(
-            descriptor, initSel, nil, slot, nil, nil, name, selected, deselected, Prop(forYou, @"highlightBarColor"));
-        NSString* check = Prop(descriptor, @"firstLabelText");
-        if (check && ![check isEqualToString:name]) {
-            gBTabNote = [NSString stringWithFormat:@"made descriptor reads \"%@\"", check];
-        }
+            descriptor, initSel, nil, slot, nil, nil, name, Prop(forYou, @"selectedColor"), Prop(forYou, @"deselectedColor"),
+            Prop(forYou, @"highlightBarColor"));
         return descriptor;
     } @catch (NSException* exception) {
-        gBTabNote = [NSString stringWithFormat:@"descriptor threw %@", exception.name];
+        BTabLog([NSString stringWithFormat:@"descriptor threw %@", exception.name]);
         return nil;
     }
 }
 
-// MARK: - Underline and colours
+// MARK: - The fallback page
 
-static UICollectionView* CollectionOf(UIView* bar) {
-    __block UICollectionView* found = nil;
-    EnumerateSubviewsRecursively(bar, ^(UIView* view) {
-        if (!found && [view isKindOfClass:[UICollectionView class]]) found = (UICollectionView*)view;
-    });
-    return found;
+@interface NFBBTabPlaceholderController : UIViewController
+@end
+
+@implementation NFBBTabPlaceholderController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor clearColor];
 }
-
-static UIView* UnderlineOf(UIView* bar) {
-    __block UIView* found = nil;
-    EnumerateSubviewsRecursively(bar, ^(UIView* view) {
-        if (!found && [NSStringFromClass([view class]) hasSuffix:@"LegacySegmentedHighlightBarView"]) found = view;
-    });
-    return found;
-}
-
-static UIView* BarAbove(UIView* view) {
-    for (UIView* cursor = view.superview; cursor; cursor = cursor.superview) {
-        if ([NSStringFromClass([cursor class]) hasSuffix:@"LegacySegmentedTabBarView"]) return cursor;
-    }
-    return nil;
-}
-
-// Where X's own fractional index f sits once "B only" puts Following's place at
-// the B tab: page 1 is drawn at the B tab, every other page where it is.
-static CGFloat VisualIndex(id bar, CGFloat f) {
-    NSInteger b = BIndex(bar);
-    if (b == NSNotFound || !NFBUnifiedHomeViewIsB()) return f;
-    NSInteger low = (NSInteger)floor(f);
-    NSInteger high = (NSInteger)ceil(f);
-    CGFloat t = f - low;
-    CGFloat pLow = low == 1 ? b : low;
-    CGFloat pHigh = high == 1 ? b : high;
-    return pLow + (pHigh - pLow) * t;
-}
-
-static CGFloat FractionalOf(id segmented) {
-    if (![segmented respondsToSelector:@selector(fractionalSelectedIndex)]) return 0;
-    return ((double (*)(id, SEL))objc_msgSend)(segmented, @selector(fractionalSelectedIndex));
-}
-
-// Cell i's frame in `space`, or CGRectNull.
-static CGRect CellFrame(UICollectionView* list, NSInteger i, UIView* space) {
-    if (!list || i < 0 || i >= [list numberOfItemsInSection:0]) return CGRectNull;
-    UICollectionViewLayoutAttributes* attributes =
-        [list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]];
-    if (!attributes) return CGRectNull;
-    return [list convertRect:attributes.frame toView:space];
-}
-
-static BOOL Lerp(UICollectionView* list, CGFloat x, UIView* space, CGFloat* mid, CGFloat* width) {
-    NSInteger low = (NSInteger)floor(x);
-    NSInteger high = (NSInteger)ceil(x);
-    CGRect a = CellFrame(list, low, space);
-    CGRect b = CellFrame(list, high, space);
-    if (CGRectIsNull(a) || CGRectIsNull(b)) return NO;
-    CGFloat t = x - low;
-    *mid = CGRectGetMidX(a) + (CGRectGetMidX(b) - CGRectGetMidX(a)) * t;
-    *width = a.size.width + (b.size.width - a.size.width) * t;
-    return YES;
-}
-
-// X put the underline at `frame` for its own index; move it to the B tab's.
-static CGRect MappedUnderline(UIView* underline, CGRect frame) {
-    UIView* bar = BarAbove(underline);
-    if (!ShowsB(bar) || !underline.superview) return frame;
-    id segmented = OwnerOf(bar);
-    if (!segmented) return frame;
-    CGFloat f = FractionalOf(segmented);
-    CGFloat v = VisualIndex(bar, f);
-    if (fabs(v - f) < 0.001) return frame;
-    UICollectionView* list = CollectionOf(bar);
-    CGFloat fromMid, fromWidth, toMid, toWidth;
-    if (!Lerp(list, f, underline.superview, &fromMid, &fromWidth) || !Lerp(list, v, underline.superview, &toMid, &toWidth)) {
-        return frame;
-    }
-    CGFloat extra = frame.size.width - fromWidth;  // X's underline against the cell's width
-    CGFloat width = MAX(4, toWidth + extra);
-    CGFloat offset = CGRectGetMidX(frame) - fromMid;
-    frame.origin.x = toMid + offset - width / 2;
-    frame.size.width = width;
-    return frame;
-}
-
-static UIColor* Blend(UIColor* a, UIColor* b, CGFloat t, UITraitCollection* traits) {
-    if (traits) {
-        a = [a resolvedColorWithTraitCollection:traits];
-        b = [b resolvedColorWithTraitCollection:traits];
-    }
-    CGFloat ar, ag, ab, aa, br, bg, bb, ba;
-    if (![a getRed:&ar green:&ag blue:&ab alpha:&aa] || ![b getRed:&br green:&bg blue:&bb alpha:&ba]) return t < 0.5 ? a : b;
-    return [UIColor colorWithRed:ar + (br - ar) * t green:ag + (bg - ag) * t blue:ab + (bb - ab) * t alpha:aa + (ba - aa) * t];
-}
-
-static void ColorCells(UIView* bar) {
-    id segmented = OwnerOf(bar);
-    UICollectionView* list = CollectionOf(bar);
-    if (!segmented || !list || !gSelectedColor || !gDeselectedColor) return;
-    CGFloat v = VisualIndex(bar, FractionalOf(segmented));
-    NSInteger count = [list numberOfItemsInSection:0];
-    for (NSInteger i = 0; i < count; i++) {
-        UICollectionViewCell* cell = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]];
-        if (!cell) continue;
-        CGFloat lit = MAX(0, 1 - fabs(v - i));
-        UIColor* color = Blend(gDeselectedColor, gSelectedColor, lit, bar.traitCollection);
-        EnumerateSubviewsRecursively(cell.contentView, ^(UIView* view) {
-            if ([view isKindOfClass:[UILabel class]]) ((UILabel*)view).textColor = color;
-        });
-    }
-}
-
-// The underline and the colours as "B only" wants them. Mixed: X's own.
-static void Refresh(UIView* bar, BOOL animated) {
-    if (!BarInstalled(bar)) return;
-    UIView* underline = UnderlineOf(bar);
-    NSValue* raw = objc_getAssociatedObject(underline, kRawFrameKey);
-    if (underline && raw) {
-        void (^move)(void) = ^{
-            [underline setFrame:raw.CGRectValue];  // goes through MappedUnderline
-        };
-        if (animated) {
-            [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:move completion:nil];
-        } else {
-            move();
-        }
-    }
-    // Mixed after "B only": X does not colour the tabs again by itself.
-    ColorCells(bar);
-}
-
-static BOOL gRefreshQueued;
-
-static void RefreshAllSoon(void) {
-    if (gRefreshQueued) return;
-    gRefreshQueued = YES;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        gRefreshQueued = NO;
-        @try {
-            for (UIView* bar in [gBars allObjects]) {
-                if (bar.window && BarInstalled(bar)) ColorCells(bar);
-            }
-        } @catch (__unused NSException* exception) {
-        }
-    });
-}
+@end
 
 // MARK: - Putting the tab in and taking it out
 
-// The bar's tab count changes only here, with X's own reload of the bar.
-static void Sync(id segmented) {
-    UIView* bar = BarOf(segmented);
-    if (!bar || !objc_getAssociatedObject(bar, kInstalledKey)) return;
-    BOOL wanted = BTabWanted();
-    if (wanted == BarInstalled(bar)) return;
-    if (![segmented respondsToSelector:@selector(reloadTabBar)]) return;
-    objc_setAssociatedObject(bar, kInstalledKey, @(wanted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    gBTabNote = wanted ? @"B tab put in" : @"B tab taken out";
-    ((void (*)(id, SEL))objc_msgSend)(segmented, @selector(reloadTabBar));
+// The tab count changes only here, with X's own reload.
+static void Sync(id container) {
+    if (!objc_getAssociatedObject(container, kInstalledKey)) return;
+    BOOL wanted = BTabWanted() && OwnCount(container) >= 2;
+    if (wanted == Installed(container)) return;
+    id segmented = SegmentedOf(container);
+    if (!segmented || ![segmented respondsToSelector:@selector(reloadData)]) return;
+    // Never leave the selection on a tab that is going away.
+    if (!wanted && SelectedIndexOf(segmented) == BIndex(container) &&
+        [segmented respondsToSelector:@selector(setSelectedIndex:animated:)]) {
+        ((void (*)(id, SEL, long long, BOOL))objc_msgSend)(segmented, @selector(setSelectedIndex:animated:), kFollowingIndex, NO);
+    }
+    objc_setAssociatedObject(container, kInstalledKey, @(wanted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!wanted) objc_setAssociatedObject(container, kBPageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BTabLog(wanted ? @"B tab put in" : @"B tab taken out");
+    @try {
+        ((void (*)(id, SEL))objc_msgSend)(segmented, @selector(reloadData));
+    } @catch (NSException* exception) {
+        BTabLog([NSString stringWithFormat:@"reload threw %@", exception.name]);
+    }
     MarkLive(wanted && [UIApplication sharedApplication].applicationState == UIApplicationStateActive);
-    dispatch_async(dispatch_get_main_queue(), ^{
-        Refresh(bar, NO);
-        NFBUnifiedHomeSignViewChanged();  // the "A+B / B만" tag goes or comes back
-    });
 }
 
 static BOOL gSyncQueued;
@@ -351,183 +216,174 @@ static void SyncAllSoon(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         gSyncQueued = NO;
         @try {
-            for (UIView* bar in [gBars allObjects]) {
-                id segmented = OwnerOf(bar);
-                if (segmented) Sync(segmented);
-            }
+            for (id container in [gContainers allObjects]) Sync(container);
         } @catch (NSException* exception) {
-            gBTabNote = [NSString stringWithFormat:@"sync threw %@", exception.name];
+            BTabLog([NSString stringWithFormat:@"sync threw %@", exception.name]);
         }
     });
 }
 
-// UnifiedTimeline.x: the home view changed (long press or a tab).
-void NFBUnifiedBTabViewChanged(void) {
-    if (![NSThread isMainThread]) return;
-    for (UIView* bar in [gBars allObjects]) {
-        if (bar.window && BarInstalled(bar)) Refresh(bar, YES);
+// The B page: X's Following page made once more, or the fallback.
+static UIViewController* BPage(id container, id (^xPage)(long long)) {
+    UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
+    if (page) return page;
+    UIViewController* following = ((NFBBTabWeakBox*)objc_getAssociatedObject(container, kFollowPageKey)).object;
+    id made = nil;
+    @try {
+        made = xPage(kFollowingIndex);
+        if (made && !following) {
+            // Not seen yet: does X keep one Following page and hand it back?
+            id again = xPage(kFollowingIndex);
+            if (again == made) following = made;
+        }
+    } @catch (NSException* exception) {
+        BTabLog([NSString stringWithFormat:@"asking for a Following page threw %@", exception.name]);
+        made = nil;
     }
+    if ([made isKindOfClass:[UIViewController class]] && made != following && !((UIViewController*)made).parentViewController) {
+        page = made;
+        BTabLog([NSString stringWithFormat:@"B page: a second %@", NSStringFromClass([made class])]);
+    } else {
+        page = [NFBBTabPlaceholderController new];
+        objc_setAssociatedObject(page, kPlaceholderKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BTabLog(made ? @"B page: X gave its one Following page back; fallback (goes to Following, B only)"
+                     : @"B page: X gave no page; fallback (goes to Following, B only)");
+    }
+    NFBUnifiedMarkBPage(page);
+    objc_setAssociatedObject(container, kBPageKey, page, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return page;
 }
 
-// MARK: - Taps
+static void ScrollPageToTop(UIViewController* page) {
+    __block UIScrollView* list = nil;
+    UIView* root = page.viewIfLoaded;
+    if (!root) return;
+    EnumerateSubviewsRecursively(root, ^(UIView* view) {
+        if (!list && ([view isKindOfClass:[UITableView class]] || [view isKindOfClass:[UICollectionView class]])) list = (UIScrollView*)view;
+    });
+    if (list) [list setContentOffset:CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top) animated:YES];
+}
 
-static void TapB(id segmented, id bar) {
-    BOOL wasB = NFBUnifiedHomeViewIsB();
-    if (!wasB) NFBUnifiedSetHomeViewB(YES);
-    long long selected = [segmented respondsToSelector:@selector(selectedIndex)]
-                             ? ((long long (*)(id, SEL))objc_msgSend)(segmented, @selector(selectedIndex))
-                             : -1;
-    if (selected != 1 && [segmented respondsToSelector:@selector(setSelectedIndex:animated:)]) {
-        ((void (*)(id, SEL, long long, BOOL))objc_msgSend)(segmented, @selector(setSelectedIndex:animated:), 1, YES);
-    } else if (wasB) {
-        // Already there: X's own second tap on Following (to the top).
-        SEL tap = @selector(tabBarView:didSelectTabAt:);
-        if ([segmented respondsToSelector:tap]) {
-            ((void (*)(id, SEL, id, long long))objc_msgSend)(segmented, tap, bar, 1);
-        }
+// The fallback page was reached: Following, as "B only".
+static void LeaveFallback(id container) {
+    UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
+    if (!page || !objc_getAssociatedObject(page, kPlaceholderKey)) return;
+    NFBUnifiedSetHomeViewB(YES);
+    id segmented = SegmentedOf(container);
+    if ([segmented respondsToSelector:@selector(setSelectedIndex:animated:)]) {
+        ((void (*)(id, SEL, long long, BOOL))objc_msgSend)(segmented, @selector(setSelectedIndex:animated:), kFollowingIndex, YES);
     }
-    UISelectionFeedbackGenerator* feedback = [UISelectionFeedbackGenerator new];
-    [feedback selectionChanged];
-    gBTabNote = [NSString stringWithFormat:@"B tab tapped (was %@, page %lld)", wasB ? @"B only" : @"mixed", selected];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        Refresh(bar, YES);
-    });
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        Refresh(bar, NO);
-    });
+    BTabLog(@"fallback page reached: Following, B only");
 }
 
 // MARK: - Hooks
 
-%hook _TtC10TFNUISwift29LegacySegmentedViewController
+%hook _TtC32TwitterHomeFeatureImplementation35HomeTimelineContainerViewController
 
-- (long long)numberOfTabsIn:(id)bar {
+- (long long)numberOfTabsIn:(id)segmented {
     long long count = %orig;
-    if (![NSThread isMainThread] || !IsHomeSegmented(self) || ![bar isKindOfClass:[UIView class]]) return count;
-    objc_setAssociatedObject(bar, kOwnCountKey, @(count), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (!objc_getAssociatedObject(bar, kOwnerKey)) {
-        NFBWeakBox* box = [NFBWeakBox new];
-        box.object = self;
-        objc_setAssociatedObject(bar, kOwnerKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    if (!gBars) gBars = [NSHashTable weakObjectsHashTable];
-    [gBars addObject:bar];
-    if (!objc_getAssociatedObject(bar, kInstalledKey)) {
+    if (![NSThread isMainThread]) return count;
+    objc_setAssociatedObject(self, kOwnCountKey, @(count), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!gContainers) gContainers = [NSHashTable weakObjectsHashTable];
+    [gContainers addObject:self];
+    if (!objc_getAssociatedObject(self, kInstalledKey)) {
         BOOL wanted = BTabWanted() && count >= 2;
-        objc_setAssociatedObject(bar, kInstalledKey, @(wanted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kInstalledKey, @(wanted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BTabLog([NSString stringWithFormat:@"home asked for its tabs: X %lld, B tab %@", count, wanted ? @"in" : @"not wanted"]);
         if (wanted) MarkLive([UIApplication sharedApplication].applicationState == UIApplicationStateActive);
     }
-    return BarInstalled(bar) ? count + 1 : count;
+    return Installed(self) ? count + 1 : count;
 }
 
-- (id)tabBarView:(id)bar descriptorAtIndex:(long long)index {
-    if (index == BIndex(bar)) {
-        id forYou = %orig(bar, 0);
+- (id)segmentedViewController:(id)segmented pageViewControllerAtIndex:(long long)index {
+    if (IsB(self, index)) {
+        return BPage(self, ^id(long long i) {
+            return %orig(segmented, i);
+        });
+    }
+    id page = %orig;
+    if (index == kFollowingIndex && [page isKindOfClass:[UIViewController class]] && page != objc_getAssociatedObject(self, kBPageKey)) {
+        NFBBTabWeakBox* box = [NFBBTabWeakBox new];
+        box.object = page;
+        objc_setAssociatedObject(self, kFollowPageKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return page;
+}
+
+- (id)segmentedViewController:(id)segmented descriptorAtIndex:(long long)index {
+    if (IsB(self, index)) {
+        id forYou = %orig(segmented, 0);
         return BDescriptorFrom(forYou) ?: forYou;
     }
     return %orig;
 }
 
-- (id)tabBarView:(id)bar tabGroupAtIndex:(long long)index {
-    if (index == BIndex(bar)) return %orig(bar, 0);
+- (BOOL)segmentedViewController:(id)segmented isUnreadIndicatorTabAtIndex:(long long)index {
+    if (IsB(self, index)) return NO;
     return %orig;
 }
 
-- (id)tabBarView:(id)bar menuForTabAtIndex:(long long)index {
-    if (index == BIndex(bar)) return nil;
+- (BOOL)segmentedViewController:(id)segmented isPrewarmableTabAtIndex:(long long)index {
+    if (IsB(self, index)) return NO;
     return %orig;
 }
 
-- (BOOL)tabBarView:(id)bar isUnreadIndicatorTabAt:(long long)index {
-    if (index == BIndex(bar)) return NO;
+- (id)segmentedViewController:(id)segmented menuForTabAtIndex:(long long)index {
+    if (IsB(self, index)) return nil;
     return %orig;
 }
 
-- (BOOL)tabBarView:(id)bar shouldSelectTabAt:(long long)index {
-    if (index == BIndex(bar)) {
+- (BOOL)segmentedViewController:(id)segmented shouldSelectViewControllerAtIndex:(long long)index {
+    if (IsB(self, index)) return YES;
+    return %orig;
+}
+
+- (void)segmentedViewController:(id)segmented didTapTabAtIndex:(long long)index {
+    if (IsB(self, index)) {
+        UIViewController* page = objc_getAssociatedObject(self, kBPageKey);
+        // A second tap on the B tab: to the top, as X does for its own tabs.
+        if (page && SelectedIndexOf(segmented) == index) ScrollPageToTop(page);
+        BTabLog(@"B tab tapped");
+        return;
+    }
+    %orig;
+}
+
+- (void)segmentedViewController:(id)segmented didLongPressAtIndex:(long long)index {
+    if (IsB(self, index)) return;
+    %orig;
+}
+
+- (void)segmentedViewController:(id)segmented willSelectViewController:(id)page atIndex:(long long)index indexChanged:(BOOL)changed {
+    if (IsB(self, index)) return;
+    %orig;
+}
+
+- (void)segmentedViewController:(id)segmented
+        didSelectViewController:(id)page
+                        atIndex:(long long)index
+                  previousIndex:(long long)previous
+                        trigger:(long long)trigger {
+    if (IsB(self, index)) {
+        BTabLog([NSString stringWithFormat:@"B page shown (trigger %lld)", trigger]);
+        __weak id weakSelf = self;
         dispatch_async(dispatch_get_main_queue(), ^{
-            TapB(self, bar);
+            id container = weakSelf;
+            if (container) LeaveFallback(container);
         });
-        return NO;
-    }
-    return %orig;
-}
-
-- (void)tabBarView:(id)bar didSelectTabAt:(long long)index {
-    if (index == BIndex(bar)) {
-        TapB(self, bar);
         return;
     }
-    %orig;
+    // X only ever hears of its own tabs: coming from B counts as from Following.
+    if (IsB(self, previous)) previous = kFollowingIndex;
+    %orig(segmented, page, index, previous, trigger);
 }
 
-- (void)tabBarView:(id)bar didLongPressTabAt:(long long)index {
-    if (index == BIndex(bar)) return;
-    %orig;
-}
-
-- (void)tabBarView:(id)bar didSelectInnerTab:(long long)inner atGroupIndex:(long long)index {
-    if (index == BIndex(bar)) return;
-    %orig;
-}
-
-- (void)viewDidLayoutSubviews {
-    %orig;
-    if (IsHomeSegmented(self)) {
-        UIView* bar = BarOf(self);
-        if (bar && objc_getAssociatedObject(bar, kInstalledKey) && BTabWanted() != BarInstalled(bar)) SyncAllSoon();
+- (void)segmentedViewController:(id)segmented didScrollToFractionalIndex:(double)fraction {
+    if (Installed(self)) {
+        double last = (double)(OwnCount(self) - 1);
+        if (fraction > last) fraction = last;
     }
-}
-
-%end
-
-%hook _TtC10TFNUISwift25LegacySegmentedTabBarView
-
-- (void)collectionView:(UICollectionView*)list didSelectItemAtIndexPath:(NSIndexPath*)path {
-    if (BarInstalled(self) && path.item == BIndex(self)) {
-        id segmented = OwnerOf(self);
-        if (segmented) {
-            TapB(segmented, self);
-            return;
-        }
-    }
-    if (BarInstalled(self) && path.item == 1 && NFBUnifiedHomeViewIsB()) {
-        // Following: back to A and B mixed.
-        NFBUnifiedSetHomeViewB(NO);
-        gBTabNote = @"Following tapped: mixed";
-    }
-    %orig;
-}
-
-- (UICollectionViewCell*)collectionView:(UICollectionView*)list cellForItemAtIndexPath:(NSIndexPath*)path {
-    UICollectionViewCell* cell = %orig;
-    if (BarInstalled(self)) RefreshAllSoon();
-    return cell;
-}
-
-- (void)layoutSubviews {
-    %orig;
-    if (BarInstalled(self) && NFBUnifiedHomeViewIsB()) RefreshAllSoon();
-}
-
-%end
-
-%hook _TtC10TFNUISwift31LegacySegmentedHighlightBarView
-
-- (void)setFrame:(CGRect)frame {
-    UIView* bar = BarAbove(self);
-    if (!BarInstalled(bar)) {
-        %orig;
-        return;
-    }
-    objc_setAssociatedObject(self, kRawFrameKey, [NSValue valueWithCGRect:frame], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    CGRect mapped = frame;
-    @try {
-        mapped = MappedUnderline(self, frame);
-    } @catch (__unused NSException* exception) {
-    }
-    %orig(mapped);
-    if (ShowsB(bar)) RefreshAllSoon();
+    %orig(segmented, fraction);
 }
 
 %end
@@ -556,11 +412,15 @@ NSString* NFBUnifiedBTabDebug(void) {
     [out appendFormat:@"B tab: setting %@, wanted %@, strikes %ld, auto-off %@\n", [BHTSettings boolForKey:kBTabSetting] ? @"on" : @"off",
                       BTabWanted() ? @"yes" : @"no", (long)[[NSUserDefaults standardUserDefaults] integerForKey:kBTabStrikesKey],
                       gAutoTurnedOff ? @"yes" : @"no"];
-    for (UIView* bar in [gBars allObjects]) {
-        [out appendFormat:@"  bar %p: in window %@, installed %@, X tabs %ld\n", bar, bar.window ? @"yes" : @"no",
-                          BarInstalled(bar) ? @"yes" : @"no", (long)OwnCount(bar)];
+    for (id container in [gContainers allObjects]) {
+        UIViewController* page = objc_getAssociatedObject(container, kBPageKey);
+        id segmented = SegmentedOf(container);
+        [out appendFormat:@"  home %p: installed %@, X tabs %lld, selected %lld, B page %@%@\n", container, Installed(container) ? @"yes" : @"no",
+                          OwnCount(container), SelectedIndexOf(segmented), page ? NSStringFromClass([page class]) : @"-",
+                          (page && objc_getAssociatedObject(page, kPlaceholderKey)) ? @" (fallback)" : @""];
     }
-    [out appendFormat:@"  last: %@\n", gBTabNote];
+    if (gContainers.count == 0) [out appendString:@"  home never asked for its tabs\n"];
+    for (NSString* line in gBTabLog) [out appendFormat:@"  %@\n", line];
     return out;
 }
 
@@ -586,8 +446,8 @@ NSString* NFBUnifiedBTabDebug(void) {
                                 NFBShowNotice(@"B 탭에서 앱이 두 번 꺼져서 B 탭을 껐어요. 설정 > 통합 계정에서 다시 켤 수 있어요.");
                             });
                         }
-                        for (UIView* bar in [gBars allObjects]) {
-                            if (bar.window && BarInstalled(bar)) {
+                        for (id container in [gContainers allObjects]) {
+                            if (Installed(container)) {
                                 MarkLive(YES);
                                 break;
                             }
@@ -598,7 +458,7 @@ NSString* NFBUnifiedBTabDebug(void) {
                          queue:nil
                     usingBlock:^(__unused NSNotification* note) {
                         dispatch_async(dispatch_get_main_queue(), ^{
-                            if (gBars.count) SyncAllSoon();
+                            if (gContainers.count) SyncAllSoon();
                         });
                     }];
 }

@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.227",
+  "subtitle": "NeoFreeBird version 7.3.228",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.227",
+      "subtitle": "NeoFreeBird version 7.3.228",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.227",
-          "buildVersion": "227",
-          "date": "2026-12-15T13:27:54Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.227/NeoFreeBird-Twitter-sideloaded_7.3.227_12.48.ipa",
-          "size": 273646379,
+          "version": "7.3.228",
+          "buildVersion": "228",
+          "date": "2026-12-16T07:19:09Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.228/NeoFreeBird-Twitter-sideloaded_7.3.228_12.48.ipa",
+          "size": 273657211,
           "minOSVersion": "15.0",
-          "localizedDescription": "공유 메뉴에 영상 다운로드와 기간 뮤트하기가 다시 보여요. 추천 탭이 비어 보이면 탭을 다시 불러와요."
+          "localizedDescription": "트윗 버튼을 꾹 누르면 뮤트 키워드 아이콘이 생겨요. 트윗 버튼이 안 눌릴 때를 덤프에 기록해요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.227",
-      "versionDate": "2026-12-15T13:27:54Z",
-      "versionDescription": "공유 메뉴에 영상 다운로드와 기간 뮤트하기가 다시 보여요. 추천 탭이 비어 보이면 탭을 다시 불러와요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.227/NeoFreeBird-Twitter-sideloaded_7.3.227_12.48.ipa",
-      "size": 273646379
+      "version": "7.3.228",
+      "versionDate": "2026-12-16T07:19:09Z",
+      "versionDescription": "트윗 버튼을 꾹 누르면 뮤트 키워드 아이콘이 생겨요. 트윗 버튼이 안 눌릴 때를 덤프에 기록해요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.228/NeoFreeBird-Twitter-sideloaded_7.3.228_12.48.ipa",
+      "size": 273657211
     }
   ]
 }

@@ -492,3 +492,264 @@ static NSArray* QHWithMuteItem(UIView* button, NSArray* items) {
     }
 }
 %end
+
+// MARK: - Mute keyword on the quick composer's tweet button (7.3.228)
+//
+// The user (7.3.227): "뮤트 키워드 추가도 안됨 버튼 안 생겼어". With the
+// quick composer bar (X 12.48, the 7.3.226 dump) the tweet button is an
+// XDSButton beside the bar, not a TFNFloatingActionButton, so the item above
+// was never added. What X shows on its long press is Swift (the QuickComposer
+// module is not in the dumped frameworks), so its class is not named here.
+// Instead: a long press on that button is watched (never taking the touch);
+// the views that appear above the button within a moment are X's icons, and
+// our eye button goes above the top one, in the same window, the same size.
+// It goes away with them, after a tap, or after 15 seconds. What was found is
+// in the dump ("compose button").
+
+static NSString* gQHComposeNote = @"compose button never pressed";
+static __weak UIButton* gQHEyeButton;
+
+NSString* NFBFilterQuickHideComposeDebug(void) {
+    return gQHComposeNote;
+}
+
+static BOOL QHIsComposeButton(UIView* button) {
+    if (!button.window) return NO;
+    for (UIView* cursor = button.superview; cursor; cursor = cursor.superview) {
+        NSString* name = NSStringFromClass([cursor class]);
+        if ([name containsString:@"TabBar"] || [name containsString:@"QuickComposer"]) return YES;
+        if ([cursor isKindOfClass:[UITableViewCell class]] || [cursor isKindOfClass:[UICollectionViewCell class]]) return NO;
+    }
+    return NO;
+}
+
+static void QHCollectViews(UIView* view, NSMutableArray<UIView*>* out) {
+    [out addObject:view];
+    for (UIView* sub in view.subviews) QHCollectViews(sub, out);
+}
+
+static NSArray<UIView*>* QHAllWindowViews(void) {
+    NSMutableArray<UIView*>* all = [NSMutableArray array];
+    for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        for (UIWindow* window in ((UIWindowScene*)scene).windows) {
+            if (!window.hidden) QHCollectViews(window, all);
+        }
+    }
+    return all;
+}
+
+static BOOL QHVisible(UIView* view) {
+    for (UIView* cursor = view; cursor; cursor = cursor.superview) {
+        if (cursor.hidden || cursor.alpha < 0.05) return NO;
+    }
+    return view.window != nil;
+}
+
+static void QHRemoveEye(void) {
+    UIButton* eye = gQHEyeButton;
+    if (!eye) return;
+    [UIView animateWithDuration:0.15
+        animations:^{
+            eye.alpha = 0;
+        }
+        completion:^(__unused BOOL finished) {
+            [eye removeFromSuperview];
+        }];
+}
+
+@interface NFBQHEyeTarget : NSObject
+@end
+@implementation NFBQHEyeTarget
++ (void)tapped:(UIButton*)sender {
+    [sender removeFromSuperview];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        QHPresentMuteKeywordPrompt();
+    });
+}
+@end
+
+// X's icons: new, visible, roughly square, icon-sized views above the button.
+static NSArray<UIView*>* QHFanIcons(UIView* button, NSSet<NSValue*>* before, NSMutableString* note) {
+    CGRect buttonRect = [button convertRect:button.bounds toView:nil];
+    NSMutableArray<UIView*>* icons = [NSMutableArray array];
+    NSCountedSet* classes = [NSCountedSet set];
+    for (UIView* view in QHAllWindowViews()) {
+        if ([before containsObject:[NSValue valueWithNonretainedObject:view]] || view == gQHEyeButton) continue;
+        if (!QHVisible(view)) continue;
+        [classes addObject:NSStringFromClass([view class])];
+        CGRect rect = [view convertRect:view.bounds toView:nil];
+        CGFloat w = rect.size.width, h = rect.size.height;
+        if (w < 28 || w > 90 || fabs(w - h) > 8) continue;
+        if (CGRectGetMaxY(rect) > CGRectGetMinY(buttonRect) + 4 || CGRectGetMinY(rect) < CGRectGetMinY(buttonRect) - 420) continue;
+        if (fabs(CGRectGetMidX(rect) - CGRectGetMidX(buttonRect)) > 160) continue;
+        // The outermost of nested icon-sized views only.
+        BOOL inside = NO;
+        for (UIView* other in icons) {
+            if ([view isDescendantOfView:other]) inside = YES;
+        }
+        if (inside) continue;
+        for (NSInteger i = (NSInteger)icons.count - 1; i >= 0; i--) {
+            if ([icons[(NSUInteger)i] isDescendantOfView:view]) [icons removeObjectAtIndex:(NSUInteger)i];
+        }
+        [icons addObject:view];
+    }
+    if (note) {
+        NSMutableArray* names = [NSMutableArray array];
+        for (NSString* name in classes) {
+            if (names.count >= 8) break;
+            [names addObject:[NSString stringWithFormat:@"%@ x%lu", name, (unsigned long)[classes countForObject:name]]];
+        }
+        [note appendFormat:@"new views: %@ | icons: %lu", names.count ? [names componentsJoinedByString:@", "] : @"none",
+                           (unsigned long)icons.count];
+        for (UIView* icon in icons) {
+            [note appendFormat:@" [%@ %@]", NSStringFromClass([icon class]), NSStringFromCGRect([icon convertRect:icon.bounds toView:nil])];
+        }
+    }
+    return icons;
+}
+
+static void QHPlaceEye(NSArray<UIView*>* icons, UIView* button) {
+    if (icons.count == 0 || gQHEyeButton) return;
+    UIView* top = icons.firstObject;
+    CGRect topRect = [top convertRect:top.bounds toView:nil];
+    CGFloat gap = 12;
+    if (icons.count >= 2) {
+        // The fan's own spacing: the two highest icons.
+        NSArray<UIView*>* sorted = [icons sortedArrayUsingComparator:^NSComparisonResult(UIView* a, UIView* b) {
+            CGFloat ay = [a convertRect:a.bounds toView:nil].origin.y, by = [b convertRect:b.bounds toView:nil].origin.y;
+            return ay < by ? NSOrderedAscending : (ay > by ? NSOrderedDescending : NSOrderedSame);
+        }];
+        top = sorted[0];
+        topRect = [top convertRect:top.bounds toView:nil];
+        CGRect second = [sorted[1] convertRect:sorted[1].bounds toView:nil];
+        CGFloat spacing = CGRectGetMinY(second) - CGRectGetMaxY(topRect);
+        if (spacing > 2 && spacing < 40) gap = spacing;
+    } else {
+        for (UIView* icon in icons) {
+            CGRect rect = [icon convertRect:icon.bounds toView:nil];
+            if (rect.origin.y < topRect.origin.y) {
+                top = icon;
+                topRect = rect;
+            }
+        }
+    }
+    UIWindow* window = top.window;
+    if (!window) return;
+    CGRect frame = CGRectMake(CGRectGetMinX(topRect), CGRectGetMinY(topRect) - gap - topRect.size.height, topRect.size.width, topRect.size.height);
+    UIButton* eye = [UIButton buttonWithType:UIButtonTypeSystem];
+    eye.frame = [window convertRect:frame fromView:nil];
+    eye.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    eye.layer.cornerRadius = frame.size.width / 2;
+    eye.layer.shadowColor = [UIColor blackColor].CGColor;
+    eye.layer.shadowOpacity = 0.18;
+    eye.layer.shadowRadius = 6;
+    eye.layer.shadowOffset = CGSizeMake(0, 2);
+    UIImageSymbolConfiguration* config = [UIImageSymbolConfiguration configurationWithPointSize:frame.size.width * 0.38 weight:UIImageSymbolWeightSemibold];
+    [eye setImage:[UIImage systemImageNamed:@"eye.slash" withConfiguration:config] forState:UIControlStateNormal];
+    eye.tintColor = [UIColor labelColor];
+    eye.accessibilityIdentifier = kMuteItemID;
+    eye.accessibilityLabel = [[BHTBundle sharedBundle] localizedStringForKey:@"KEMO_FILTER_QUICK_MUTE_TITLE"];
+    [eye addTarget:[NFBQHEyeTarget class] action:@selector(tapped:) forControlEvents:UIControlEventTouchUpInside];
+    eye.alpha = 0;
+    eye.transform = CGAffineTransformMakeScale(0.6, 0.6);
+    [window addSubview:eye];
+    gQHEyeButton = eye;
+    [UIView animateWithDuration:0.2
+                     animations:^{
+                         eye.alpha = 1;
+                         eye.transform = CGAffineTransformIdentity;
+                     }];
+    // Goes with X's icons.
+    NSArray<UIView*>* watched = [icons copy];
+    __block NSUInteger ticks = 0;
+    __block void (^check)(void);
+    __weak UIButton* weakEye = eye;
+    void (^body)(void) = ^{
+        UIButton* still = weakEye;
+        if (!still || !still.superview) {
+            check = nil;
+            return;
+        }
+        BOOL anyShown = NO;
+        for (UIView* icon in watched) {
+            if (QHVisible(icon)) anyShown = YES;
+        }
+        if (!anyShown || ++ticks > 75) {
+            QHRemoveEye();
+            check = nil;
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), check);
+    };
+    check = body;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), check);
+}
+
+@interface NFBQHComposeWatcher : NSObject <UIGestureRecognizerDelegate>
+@property (nonatomic, strong) NSSet<NSValue*>* before;
+@end
+
+@implementation NFBQHComposeWatcher
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer*)other {
+    return YES;
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)g shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer*)other {
+    return NO;
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)g shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer*)other {
+    return NO;
+}
+- (void)pressed:(UILongPressGestureRecognizer*)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (![BHTSettings boolForKey:@"kemo_fab_mute_keyword"]) {
+        gQHComposeNote = @"pressed, setting off";
+        return;
+    }
+    UIView* button = recognizer.view;
+    QHRemoveEye();
+    // What is there before X's own long press (0.5 s) brings its icons.
+    NSMutableSet<NSValue*>* before = [NSMutableSet set];
+    for (UIView* view in QHAllWindowViews()) [before addObject:[NSValue valueWithNonretainedObject:view]];
+    self.before = before;
+    __weak UIView* weakButton = button;
+    __weak NFBQHComposeWatcher* weakSelf = self;
+    NSArray<NSNumber*>* delays = @[ @0.55, @0.8, @1.1, @1.6 ];
+    for (NSNumber* delay in delays) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            UIView* strongButton = weakButton;
+            NFBQHComposeWatcher* strongSelf = weakSelf;
+            if (!strongButton || !strongSelf.before || gQHEyeButton) return;
+            NSMutableString* note = [NSMutableString stringWithFormat:@"pressed, at %.2fs ", delay.doubleValue];
+            NSArray<UIView*>* icons = QHFanIcons(strongButton, strongSelf.before, note);
+            gQHComposeNote = note;
+            if (icons.count > 0) {
+                strongSelf.before = nil;
+                QHPlaceEye(icons, strongButton);
+            } else if (delay == delays.lastObject) {
+                strongSelf.before = nil;
+            }
+        });
+    }
+}
+@end
+
+static const void* kQHWatcherKey = &kQHWatcherKey;
+
+%hook XDSButton
+- (void)didMoveToWindow {
+    %orig;
+    UIView* button = (UIView*)self;
+    if (!button.window || objc_getAssociatedObject(button, kQHWatcherKey) || !QHIsComposeButton(button)) return;
+    NFBQHComposeWatcher* watcher = [NFBQHComposeWatcher new];
+    UILongPressGestureRecognizer* press = [[UILongPressGestureRecognizer alloc] initWithTarget:watcher action:@selector(pressed:)];
+    press.minimumPressDuration = 0.15;
+    press.cancelsTouchesInView = NO;
+    press.delaysTouchesBegan = NO;
+    press.delaysTouchesEnded = NO;
+    press.delegate = watcher;
+    [button addGestureRecognizer:press];
+    objc_setAssociatedObject(button, kQHWatcherKey, watcher, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    gQHComposeNote = [NSString stringWithFormat:@"watching %@ (%@)", NSStringFromClass([button class]), button.accessibilityLabel ?: @"-"];
+}
+%end

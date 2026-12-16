@@ -461,7 +461,48 @@ static void ClickerLog(NSString* line) {
     if (!self.dragging && ![self wantsPoint:point]) {
         return nil;
     }
+    // 7.3.228: the user: "가끔 메인화면에서 트윗버튼 플러스 안 눌림". The character
+    // docks above the composer bar and can stand over X's tweet button (the
+    // 7.3.226 dump: host x 169..199 + character, button x 372..420); X's
+    // buttons and tabs underneath win over the drawn character.
+    if (!self.dragging && [self pointIsOverXButton:point]) {
+        return nil;
+    }
     return [super hitTest:point withEvent:event];
+}
+
+- (BOOL)pointIsOverXButton:(CGPoint)point {
+    UIView* parent = self.superview;
+    if (!parent) {
+        return NO;
+    }
+    NSArray<UIView*>* siblings = parent.subviews;
+    NSUInteger mine = [siblings indexOfObjectIdenticalTo:self];
+    if (mine == NSNotFound) {
+        return NO;
+    }
+    CGPoint inParent = [self convertPoint:point toView:parent];
+    for (NSInteger i = (NSInteger)mine - 1; i >= 0; i--) {
+        UIView* below = siblings[(NSUInteger)i];
+        if (below.hidden || below.alpha < 0.01 || !below.userInteractionEnabled) {
+            continue;
+        }
+        UIView* hit = [below hitTest:[parent convertPoint:inParent toView:below] withEvent:nil];
+        if (!hit) {
+            continue;
+        }
+        for (UIView* cursor = hit; cursor; cursor = cursor.superview) {
+            NSString* name = NSStringFromClass([cursor class]);
+            if ([name hasPrefix:@"XDSButton"] || [name hasSuffix:@"TabBarItemView"] || [name containsString:@"FloatingActionButton"]) {
+                return YES;
+            }
+            if (cursor == below) {
+                break;
+            }
+        }
+        return NO;
+    }
+    return NO;
 }
 
 - (void)js:(NSString*)script {

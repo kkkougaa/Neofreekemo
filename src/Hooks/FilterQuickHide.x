@@ -508,9 +508,22 @@ static NSArray* QHWithMuteItem(UIView* button, NSArray* items) {
 
 static NSString* gQHComposeNote = @"compose button never pressed";
 static __weak UIButton* gQHEyeButton;
+static __weak UIView* gQHComposeButton;
+static NSMutableArray<NSString*>* gQHTapLog;  // 7.3.228: taps on the tweet button (the user: "가끔 플러스 안 눌림")
+static CFAbsoluteTime gQHLastAction;
+
+static void QHTapLog(NSString* line) {
+    if (!gQHTapLog) gQHTapLog = [NSMutableArray array];
+    NSDateFormatter* formatter = [NSDateFormatter new];
+    formatter.dateFormat = @"HH:mm:ss.SSS";
+    [gQHTapLog addObject:[NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:[NSDate date]], line]];
+    while (gQHTapLog.count > 12) [gQHTapLog removeObjectAtIndex:0];
+}
 
 NSString* NFBFilterQuickHideComposeDebug(void) {
-    return gQHComposeNote;
+    NSMutableString* out = [gQHComposeNote mutableCopy];
+    for (NSString* line in gQHTapLog) [out appendFormat:@"\n  %@", line];
+    return out;
 }
 
 static BOOL QHIsComposeButton(UIView* button) {
@@ -740,6 +753,7 @@ static const void* kQHWatcherKey = &kQHWatcherKey;
 - (void)didMoveToWindow {
     %orig;
     UIView* button = (UIView*)self;
+    if (button.window && objc_getAssociatedObject(button, kQHWatcherKey)) gQHComposeButton = button;
     if (!button.window || objc_getAssociatedObject(button, kQHWatcherKey) || !QHIsComposeButton(button)) return;
     NFBQHComposeWatcher* watcher = [NFBQHComposeWatcher new];
     UILongPressGestureRecognizer* press = [[UILongPressGestureRecognizer alloc] initWithTarget:watcher action:@selector(pressed:)];
@@ -750,6 +764,83 @@ static const void* kQHWatcherKey = &kQHWatcherKey;
     press.delegate = watcher;
     [button addGestureRecognizer:press];
     objc_setAssociatedObject(button, kQHWatcherKey, watcher, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    gQHComposeButton = button;
     gQHComposeNote = [NSString stringWithFormat:@"watching %@ (%@)", NSStringFromClass([button class]), button.accessibilityLabel ?: @"-"];
+}
+%end
+
+// MARK: - Tweet button taps, for the dump (7.3.228)
+//
+// The user: the tweet button sometimes does not take a tap, while a long press
+// on it works. Every touch that ends on it is written down: which view UIKit
+// gave the touch to, the recognizers that saw it and their states, whether
+// the button sent its action, and what is on top a moment later.
+
+static NSString* QHStateName(UIGestureRecognizerState state) {
+    switch (state) {
+        case UIGestureRecognizerStatePossible: return @"possible";
+        case UIGestureRecognizerStateBegan: return @"began";
+        case UIGestureRecognizerStateChanged: return @"changed";
+        case UIGestureRecognizerStateEnded: return @"ended";
+        case UIGestureRecognizerStateCancelled: return @"cancelled";
+        case UIGestureRecognizerStateFailed: return @"failed";
+    }
+    return @"?";
+}
+
+%hook UIWindow
+- (void)sendEvent:(UIEvent*)event {
+    UIView* button = gQHComposeButton;
+    UITouch* touch = nil;
+    if (button && event.type == UIEventTypeTouches && button.window == self) {
+        UITouch* any = event.allTouches.anyObject;
+        if (event.allTouches.count == 1 && any.phase == UITouchPhaseEnded &&
+            CGRectContainsPoint(CGRectInset(button.bounds, -6, -6), [any locationInView:button])) {
+            touch = any;
+        }
+    }
+    if (!touch) {
+        %orig;
+        return;
+    }
+    NSTimeInterval held = touch.timestamp - [objc_getAssociatedObject(touch, &gQHTapLog) doubleValue];
+    NSMutableArray* recognizers = [NSMutableArray array];
+    for (UIGestureRecognizer* recognizer in touch.gestureRecognizers) {
+        if (recognizers.count >= 6) break;
+        [recognizers addObject:[NSString stringWithFormat:@"%@ %@%@", NSStringFromClass([recognizer class]), QHStateName(recognizer.state),
+                                                          recognizer.enabled ? @"" : @" (off)"]];
+    }
+    UIView* receiver = touch.view;
+    BOOL onButton = receiver && [receiver isDescendantOfView:button];
+    NSString* control = [button isKindOfClass:[UIControl class]]
+                            ? [NSString stringWithFormat:@"enabled=%d tracking=%d", ((UIControl*)button).enabled, ((UIControl*)button).tracking]
+                            : @"not a UIControl";
+    CFAbsoluteTime before = gQHLastAction;
+    %orig;
+    UIViewController* topBefore = topMostController();
+    NSString* line = [NSString stringWithFormat:@"tap%@: touch went to %@%@ | %@ | %@ | recognizers: %@", held > 0 && held < 30 ? [NSString stringWithFormat:@" (%.2fs)", held] : @"",
+                                                NSStringFromClass([receiver class]), onButton ? @" (the button)" : @" (NOT the button)", control,
+                                                button.userInteractionEnabled ? @"interaction on" : @"interaction OFF",
+                                                recognizers.count ? [recognizers componentsJoinedByString:@", "] : @"none"];
+    __weak UIView* weakButton = button;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController* top = topMostController();
+        QHTapLog([NSString stringWithFormat:@"%@ | action sent: %@ | on top after: %@%@", line, gQHLastAction > before ? @"yes" : @"NO",
+                                            NSStringFromClass([top class]), top == topBefore ? @" (unchanged)" : @""]);
+        (void)weakButton;
+    });
+}
+%end
+
+%hook XDSButton
+- (void)sendAction:(SEL)action to:(id)target forEvent:(UIEvent*)event {
+    if ((UIView*)self == gQHComposeButton) gQHLastAction = CFAbsoluteTimeGetCurrent();
+    %orig;
+}
+- (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+    if ((UIView*)self == gQHComposeButton) {
+        for (UITouch* touch in touches) objc_setAssociatedObject(touch, &gQHTapLog, @(touch.timestamp), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    %orig;
 }
 %end

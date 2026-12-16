@@ -454,7 +454,7 @@ static NSArray* QHWithMuteItem(UIView* button, NSArray* items) {
         return items;
     }
     // A category X does not use, so no key command or tutorial belongs to it.
-    TFNExpandingButtonItem* item = [[itemClass alloc] initWithIconImageName:@"eye_off" category:9999];
+    TFNExpandingButtonItem* item = [[itemClass alloc] initWithIconImageName:@"speaker_off" category:9999];
     if (!item) {
         return items;
     }
@@ -622,6 +622,27 @@ static NSArray<UIView*>* QHFanIcons(UIView* button, NSSet<NSValue*>* before, NSM
     return icons;
 }
 
+static UIImage* QHSpeakerOffImage(CGFloat side) {
+    static UIImage* xIcon;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString* path = [[NSBundle mainBundle] pathForResource:@"TwitterSharedResources_XIconsAssets" ofType:@"bundle"];
+        NSBundle* bundle = path ? [NSBundle bundleWithPath:path] : nil;
+        xIcon = bundle ? [UIImage imageNamed:@"speaker_off" inBundle:bundle compatibleWithTraitCollection:nil] : nil;
+    });
+    if (xIcon && xIcon.size.width > 0) {
+        CGFloat scale = side / MAX(xIcon.size.width, xIcon.size.height);
+        CGSize size = CGSizeMake(round(xIcon.size.width * scale), round(xIcon.size.height * scale));
+        UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+        UIImage* drawn = [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext* context) {
+            [xIcon drawInRect:CGRectMake(0, 0, size.width, size.height)];
+        }];
+        return [drawn imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    }
+    UIImageSymbolConfiguration* config = [UIImageSymbolConfiguration configurationWithPointSize:side * 0.85 weight:UIImageSymbolWeightSemibold];
+    return [UIImage systemImageNamed:@"speaker.slash.fill" withConfiguration:config];
+}
+
 static void QHPlaceEye(NSArray<UIView*>* icons, UIView* button) {
     if (icons.count == 0 || gQHEyeButton) return;
     UIView* top = icons.firstObject;
@@ -658,8 +679,9 @@ static void QHPlaceEye(NSArray<UIView*>* icons, UIView* button) {
     eye.layer.shadowOpacity = 0.18;
     eye.layer.shadowRadius = 6;
     eye.layer.shadowOffset = CGSizeMake(0, 2);
-    UIImageSymbolConfiguration* config = [UIImageSymbolConfiguration configurationWithPointSize:frame.size.width * 0.38 weight:UIImageSymbolWeightSemibold];
-    [eye setImage:[UIImage systemImageNamed:@"eye.slash" withConfiguration:config] forState:UIControlStateNormal];
+    // 7.3.229: the user: a speaker with a line through it (X's own "speaker_off"
+    // from its XIcons asset bundle, 12.48 IPA), not the eye.
+    [eye setImage:QHSpeakerOffImage(frame.size.width * 0.45) forState:UIControlStateNormal];
     eye.tintColor = [UIColor labelColor];
     eye.accessibilityIdentifier = kMuteItemID;
     eye.accessibilityLabel = [[BHTBundle sharedBundle] localizedStringForKey:@"KEMO_FILTER_QUICK_MUTE_TITLE"];

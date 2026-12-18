@@ -151,6 +151,8 @@ jobs:
           if [ -z "$IPA_URL" ]; then echo "error: no X IPA URL (input empty and resources/x-ipa-url.txt empty)"; exit 1; fi
           echo "IPA_URL=$IPA_URL"
           wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
+          # 7.3.230: an IPA NeoFreeBird already patched goes back to plain X first.
+          python3 main/scripts/strip_injected_ipa.py main/packages/com.atebits.Tweetie2.ipa
           unzip -q main/packages/com.atebits.Tweetie2.ipa -d main/tmp
           X_VERSION=$(grep -A 1 '<key>CFBundleShortVersionString</key>' main/tmp/Payload/Twitter.app/Info.plist |
             grep '<string>' | awk -F'[><]' '{print $3}')

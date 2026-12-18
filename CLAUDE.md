@@ -19,7 +19,7 @@
    - `create_release=true`
    - `sdk_version=26.5`
    - `target_version=15.0`
-   - `decrypted_ipa_url`: 비워 둔다. 비우면 `resources/x-ipa-url.txt`의 주소를 쓴다(7.3.217). X 버전을 바꿀 때만 새 주소를 넣고, 그 파일도 새 주소로 고쳐 커밋한다.
+   - `decrypted_ipa_url`: 비워 둔다. 비우면 `resources/x-ipa-url.txt`의 주소를 쓴다(7.3.217). X 버전을 바꿀 때만 새 주소를 넣고, 그 파일도 새 주소로 고쳐 커밋한다. 7.3.230부터는 NeoFreeBird 원본 릴리스의 `NeoFreeBird-sideloaded-X_…ipa`(X 12.53)를 쓴다. 빌드가 `scripts/strip_injected_ipa.py`로 원본이 넣은 dylib와 로드 명령을 먼저 뺀다.
    - `altsource_note`: SideStore에 보일 바뀐 점(한국어 한두 문장).
 4. 빌드가 성공하면 `v7.3.x` 릴리스와 IPA가 생긴다. 실패하면 로그의 `error:` 줄을 보고 고친 뒤 다시 실행한다.
 5. 7.3.217부터는 빌드의 마지막 단계(**Update AltSource**, `scripts/update_altsource.py`)가 `resources/AltSource.json`을 고쳐 `AltSource: add 7.3.x`로 커밋, 푸시한다. 그 단계가 실패했을 때만 아래대로 손으로 고친다. 끝나면 `git pull`로 받아 둔다.

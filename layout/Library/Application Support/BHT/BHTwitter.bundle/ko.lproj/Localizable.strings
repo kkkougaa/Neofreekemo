@@ -731,3 +731,14 @@
 "KEMO_MUTE_FOR_MONTH" = "1달";
 "KEMO_QUICK_HIDE_USER_TITLE" = "트윗 메뉴에 기간 뮤트";
 "KEMO_QUICK_HIDE_USER_DETAIL" = "트윗의 ··· 메뉴(와 공유 메뉴)에 \"@유저 기간 뮤트하기\"가 생깁니다. 1시간·3시간·12시간·24시간·일주일·1달 중에 고르면 그동안만 그 사람 게시물을 숨겨요. 필터 유저 목록에 들어가고, 커스텀 타임라인 필터가 꺼져 있으면 같이 켭니다.";
+"PROFILE_DATE_STYLE_TITLE" = "계정 만든 날짜 보기";
+"PROFILE_DATE_STYLE_DETAIL" = "보고 있는 프로필의 주인이 계정을 만든 날짜와 시각을 정확히 보여줘요.";
+"ACCOUNT_CREATION_DATE_FORMAT_TITLE" = "날짜 형식";
+"ACCOUNT_CREATION_DATE_TIME_FORMAT_TITLE" = "시각 형식";
+"ACCOUNT_CREATION_DATE_DMY" = "일/월/년";
+"ACCOUNT_CREATION_DATE_MDY" = "월/일/년";
+"ACCOUNT_CREATION_DATE_YMD" = "년-월-일";
+"ACCOUNT_CREATION_DATE_LONG" = "긴 날짜";
+"ACCOUNT_CREATION_DATE_NO_TIME" = "시각 안 보기";
+"ACCOUNT_CREATION_DATE_24H" = "24시간제";
+"ACCOUNT_CREATION_DATE_12H" = "12시간제";

@@ -727,3 +727,15 @@
 "KEMO_MUTE_FOR_MONTH" = "1 month";
 "KEMO_QUICK_HIDE_USER_TITLE" = "Timed mute in the tweet menu";
 "KEMO_QUICK_HIDE_USER_DETAIL" = "Adds \"Mute @user for a while\" to a tweet's ··· menu (and share menu). Pick 1 h, 3 h, 12 h, 24 h, 1 week or 1 month and their posts are hidden until then. It goes on the filter user list, and the custom timeline filter is turned on if it was off.";
+// Account creation date
+"PROFILE_DATE_STYLE_TITLE" = "Show account creation date";
+"PROFILE_DATE_STYLE_DETAIL" = "Shows the exact date and time the owner of the profile you’re viewing created their account.";
+"ACCOUNT_CREATION_DATE_FORMAT_TITLE" = "Date format";
+"ACCOUNT_CREATION_DATE_TIME_FORMAT_TITLE" = "Time format";
+"ACCOUNT_CREATION_DATE_DMY" = "DD/MM/YYYY";
+"ACCOUNT_CREATION_DATE_MDY" = "MM/DD/YYYY";
+"ACCOUNT_CREATION_DATE_YMD" = "YYYY-MM-DD";
+"ACCOUNT_CREATION_DATE_LONG" = "Long date";
+"ACCOUNT_CREATION_DATE_NO_TIME" = "Don't show time";
+"ACCOUNT_CREATION_DATE_24H" = "24-hour";
+"ACCOUNT_CREATION_DATE_12H" = "12-hour";

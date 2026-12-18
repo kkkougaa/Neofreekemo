@@ -437,3 +437,15 @@
 "KEMO_CHIRP_FONT_ERROR_OPEN" = "This file can't be opened as a font.";
 "KEMO_CHIRP_FONT_ERROR_RENAME" = "This font is in a format that can't be renamed for Chirp.";
 "KEMO_BUBBLE_LYRICS_TITLE" = "Spotify live lyrics next to the profile picture";
+// Account creation date
+"PROFILE_DATE_STYLE_TITLE" = "Mostrar data de criação da conta";
+"PROFILE_DATE_STYLE_DETAIL" = "Mostra a data e a hora exatas em que o usuário do perfil visitado criou sua conta.";
+"ACCOUNT_CREATION_DATE_FORMAT_TITLE" = "Formato da data";
+"ACCOUNT_CREATION_DATE_TIME_FORMAT_TITLE" = "Formato do horário";
+"ACCOUNT_CREATION_DATE_DMY" = "DD/MM/AAAA";
+"ACCOUNT_CREATION_DATE_MDY" = "MM/DD/AAAA";
+"ACCOUNT_CREATION_DATE_YMD" = "AAAA-MM-DD";
+"ACCOUNT_CREATION_DATE_LONG" = "Por extenso";
+"ACCOUNT_CREATION_DATE_NO_TIME" = "Não exibir horário";
+"ACCOUNT_CREATION_DATE_24H" = "24 horas";
+"ACCOUNT_CREATION_DATE_12H" = "12 horas";

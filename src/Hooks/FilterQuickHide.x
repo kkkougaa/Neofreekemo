@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 //  7.3.224: a quick user hide in a tweet's share sheet (7.3.226: also the "…"
-//  menu, as "@user 기간 뮤트하기" with 1 h / 3 h / 12 h / 24 h / 1 week / 1 month), so a person can be
+//  menu, as "@user 기간 뮤트하기" with 1 h / 3 h / 12 h / 24 h / 1 week / 1 month, 7.3.231: forever), so a person can be
 //  put on the custom filter's user list from the timeline without opening the
 //  settings. The name is added with a 24-hour time (BHTFilterRules
 //  addUser:duration:) and drops off the list by itself afterwards.
@@ -117,6 +117,9 @@ static void QHPresentUserDurationSheet(NSString* username) {
         @[ @"KEMO_MUTE_FOR_24H", @(24 * 60 * 60) ],
         @[ @"KEMO_MUTE_FOR_WEEK", @(7 * 24 * 60 * 60) ],
         @[ @"KEMO_MUTE_FOR_MONTH", @(30 * 24 * 60 * 60) ],
+        // 7.3.231: for good (no end time). Like every choice here it only
+        // hides from timelines; notifications and mentions are not filtered.
+        @[ @"KEMO_MUTE_FOR_FOREVER", @0 ],
     ];
     for (NSArray* choice in choices) {
         NSTimeInterval seconds = [choice[1] doubleValue];

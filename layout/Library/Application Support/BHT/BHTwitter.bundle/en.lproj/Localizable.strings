@@ -718,13 +718,14 @@
 
 // 7.3.226
 "KEMO_FILTER_QUICK_HIDE_SHEET_TITLE" = "Mute @%@ for a while";
-"KEMO_FILTER_QUICK_HIDE_SHEET_MESSAGE" = "Hides this person's posts from timelines for the time you pick, then lets them back by itself. X's own mute is not touched.";
+"KEMO_FILTER_QUICK_HIDE_SHEET_MESSAGE" = "Hides this person's posts from timelines only, for the time you pick, then lets them back by itself. Notifications and mentions still show. X's own mute is not touched.";
 "KEMO_MUTE_FOR_1H" = "1 hour";
 "KEMO_MUTE_FOR_3H" = "3 hours";
 "KEMO_MUTE_FOR_12H" = "12 hours";
 "KEMO_MUTE_FOR_24H" = "24 hours";
 "KEMO_MUTE_FOR_WEEK" = "1 week";
 "KEMO_MUTE_FOR_MONTH" = "1 month";
+"KEMO_MUTE_FOR_FOREVER" = "Forever";
 "KEMO_QUICK_HIDE_USER_TITLE" = "Timed mute in the tweet menu";
 "KEMO_QUICK_HIDE_USER_DETAIL" = "Adds \"Mute @user for a while\" to a tweet's ··· menu (and share menu). Pick 1 h, 3 h, 12 h, 24 h, 1 week or 1 month and their posts are hidden until then. It goes on the filter user list, and the custom timeline filter is turned on if it was off.";
 // Account creation date

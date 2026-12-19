@@ -431,7 +431,7 @@ static NSString* FilterStringProp(id object, NSString* name) {
     return [value isKindOfClass:[NSString class]] ? value : nil;
 }
 
-static BOOL ItemMatchesCustomFilter(id viewModel) {
+static BOOL ItemMatchesCustomFilter(id viewModel, BHTimelineFilterContext* context) {
     // A user's own posts are never hidden by their own filter, like the AI
     // and paid checks above.
     long long currentAccountUserID = CurrentAccountUserID();
@@ -444,6 +444,12 @@ static BOOL ItemMatchesCustomFilter(id viewModel) {
         return YES;
     }
 
+    // 7.3.231 (the user: a muted person only off the timelines, mentions still
+    // show): a hidden user is hidden from timelines only, not inside a tweet's
+    // replies or in search. Notifications are never filtered (above).
+    if (context.inConversation || context.inSearch) {
+        return NO;
+    }
     id author = FilterGetter(viewModel, @"fromUser");
     if (!author) {
         id status = FilterStatusOf(viewModel);
@@ -510,7 +516,7 @@ static BOOL ShouldHideTimelineItem(id item, BHTimelineFilterContext* context) {
         return YES;
     }
 
-    if (!context.inProfile && context.hideCustomFilter && ItemMatchesCustomFilter(viewModel)) {
+    if (!context.inProfile && context.hideCustomFilter && ItemMatchesCustomFilter(viewModel, context)) {
         return YES;
     }
 

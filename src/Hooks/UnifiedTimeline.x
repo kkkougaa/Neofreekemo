@@ -1545,6 +1545,9 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         LoadMoreB(controller, gLastASource, @"A is older than B");
     }
     NSUInteger dupes = 0, older = 0, promoted = 0, followedByA = 0, newer = 0;
+    // 7.3.231: B's tweets older than A's bottom go in under A's last row.
+    // Only while A has a list to put them under (not while it is loading).
+    BOOL fillBelowA = oldestA != LLONG_MAX;
     NSMutableSet<NSNumber*>* bTaken = [NSMutableSet set];  // B's statuses that are going in
     // 7.3.183: B's reposts that go in where A's older copy of the same tweet
     // stood, and A's rows they stand for (left off the list).
@@ -1598,10 +1601,20 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             }
             continue;
         }
-        if (SortKey(object) <= oldestA) {
-            older++;
-            NoteLeftOut(object, @"older than A's bottom");
+        if (SortKey(object) <= 0) {
+            NoteLeftOut(object, @"no time to place it by");
             continue;
+        }
+        if (SortKey(object) <= oldestA) {
+            // 7.3.231 (the user: B has few tweets, put them all in): B's tweets
+            // older than A's bottom are no longer left out. They go in under
+            // A's last row, above X's loader, and take their place among A's
+            // rows once A loads its next page (every merge sorts again).
+            if (!fillBelowA) {
+                NoteLeftOut(object, @"older than A's bottom");
+                continue;
+            }
+            older++;
         }
         if (newestA > 0 && SortKey(object) > newestA) {
             // 7.3.170: newer than A's newest goes in at the top (it was left
@@ -1642,7 +1655,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 NoteLeftOut(model, [why stringByAppendingString:@", not a row A has alone"]);
                 continue;
             }
-            if (SortKey(model) <= 0 || SortKey(model) <= oldestA) {
+            if (SortKey(model) <= 0 || (!fillBelowA && SortKey(model) <= oldestA)) {
                 modAloneSkipped++;
                 NoteLeftOut(model, [why stringByAppendingString:@", older than A's bottom"]);
                 continue;
@@ -1726,7 +1739,9 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             continue;
         }
         long long key = BlockKey(rows);
-        if (key <= 0 || key <= oldestA) {  // 7.3.170: newer than A goes in at the top too
+        // 7.3.231: older than A's bottom goes in too (under A's last row),
+        // except a thread that would take A's lone tweet away from its place.
+        if (key <= 0 || (key <= oldestA && (!fillBelowA || takeFromA.count))) {  // 7.3.170: newer than A goes in at the top too
             modRange++;
             if (takeFromA.count == 0) alone(info, @"module out of range");
             else NoteModuleWhy(@"thread sharing A's lone tweet, out of range: A's row stays");
@@ -1751,13 +1766,24 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     NSMutableArray* merged = [NSMutableArray arrayWithCapacity:aItems.count + bItems.count];
     NSUInteger next = 0, outOfOrder = 0;
     long long previous = LLONG_MAX;
+    // 7.3.231: what is older than A's bottom goes in after A's last keyed
+    // block, before what follows it (X's cursor and loader), so scrolling
+    // down still asks X for A's next page.
+    NSInteger lastKeyed = -1;
     for (NSUInteger i = 0; i < blocks.count; i++) {
-        NSArray* block = blocks[i];
-        long long key = BlockKey(block);
-        if (key > 0) {
-            if (key > previous) outOfOrder++;
-            previous = key;
-            long long place = places[i].longLongValue;
+        if (BlockKey(blocks[i]) > 0) lastKeyed = (NSInteger)i;
+    }
+    for (NSUInteger i = 0; i <= blocks.count; i++) {
+        NSArray* block = i < blocks.count ? blocks[i] : nil;
+        long long key = block ? BlockKey(block) : 0;
+        BOOL tail = fillBelowA && lastKeyed >= 0 && (NSInteger)i > lastKeyed;
+        if (key > 0 || tail) {
+            long long place = LLONG_MIN;  // the tail: everything B has left
+            if (key > 0) {
+                if (key > previous) outOfOrder++;
+                previous = key;
+                place = places[i].longLongValue;
+            }
             while (next < bItems.count && UnitKey(bItems[next]) > place) {
                 id unit = bItems[next++];
                 if ([unit isKindOfClass:[NSArray class]]) {
@@ -1795,6 +1821,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 }
             }
         }
+        if (!block) break;
         // 7.3.183: A's lone older copy of a tweet B's newer repost now shows.
         if (block.count == 1 && [aRowsMoved containsObject:block[0]]) continue;
         [merged addObjectsFromArray:block];
@@ -1884,7 +1911,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     objc_setAssociatedObject(controller, kRecordKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     gLastMerge = [NSString stringWithFormat:@"A items=%lu blocks=%lu statuses=%lu (raw %lu, wrapped %lu) | B inserted=%lu "
                                             @"(followed by A %lu, newer than A %lu) "
-                                            @"both=%lu olderThanA=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
+                                            @"both=%lu belowA(put at the bottom)=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
                                             @"B modules seen=%lu inserted=%lu duplicate=%lu untransformable=%lu "
                                             @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu) | "
                                             @"moved up over A's older copy=%lu | threads taking A's lone tweet=%lu",

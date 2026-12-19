@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.230",
+  "subtitle": "NeoFreeBird version 7.3.231",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.230",
+      "subtitle": "NeoFreeBird version 7.3.231",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.230",
-          "buildVersion": "230",
-          "date": "2026-12-18T01:03:39Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.230/NeoFreeBird-Twitter-sideloaded_7.3.230_12.53.ipa",
-          "size": 294245987,
+          "version": "7.3.231",
+          "buildVersion": "231",
+          "date": "2026-12-19T15:06:49Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.231/NeoFreeBird-Twitter-sideloaded_7.3.231_12.53.ipa",
+          "size": 294248083,
           "minOSVersion": "15.0",
-          "localizedDescription": "X 12.53으로 올리고 NeoFreeBird 최신 수정(조회수 표시 복구, 시작할 때만 팔로잉 탭으로 열기, 가입 날짜 형식 설정)을 가져왔어요."
+          "localizedDescription": "통합 타임라인에서 오래된 B 트윗도 제 시간 자리에 들어가요. 기간 뮤트에 영원히를 추가했고, 뮤트한 사람은 타임라인에서만 숨겨져요(알림·멘션·답글은 보여요)."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.230",
-      "versionDate": "2026-12-18T01:03:39Z",
-      "versionDescription": "X 12.53으로 올리고 NeoFreeBird 최신 수정(조회수 표시 복구, 시작할 때만 팔로잉 탭으로 열기, 가입 날짜 형식 설정)을 가져왔어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.230/NeoFreeBird-Twitter-sideloaded_7.3.230_12.53.ipa",
-      "size": 294245987
+      "version": "7.3.231",
+      "versionDate": "2026-12-19T15:06:49Z",
+      "versionDescription": "통합 타임라인에서 오래된 B 트윗도 제 시간 자리에 들어가요. 기간 뮤트에 영원히를 추가했고, 뮤트한 사람은 타임라인에서만 숨겨져요(알림·멘션·답글은 보여요).",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.231/NeoFreeBird-Twitter-sideloaded_7.3.231_12.53.ipa",
+      "size": 294248083
     }
   ]
 }

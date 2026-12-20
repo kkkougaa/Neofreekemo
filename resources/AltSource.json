@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.231",
+  "subtitle": "NeoFreeBird version 7.3.232",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.231",
+      "subtitle": "NeoFreeBird version 7.3.232",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.231",
-          "buildVersion": "231",
-          "date": "2026-12-19T15:06:49Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.231/NeoFreeBird-Twitter-sideloaded_7.3.231_12.53.ipa",
-          "size": 294248083,
+          "version": "7.3.232",
+          "buildVersion": "232",
+          "date": "2026-12-20T08:18:21Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.232/NeoFreeBird-Twitter-sideloaded_7.3.232_12.53.ipa",
+          "size": 294248816,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 타임라인에서 오래된 B 트윗도 제 시간 자리에 들어가요. 기간 뮤트에 영원히를 추가했고, 뮤트한 사람은 타임라인에서만 숨겨져요(알림·멘션·답글은 보여요)."
+          "localizedDescription": "통합 모드에서 버벅이던 걸 줄였어요(A 미리 불러오기를 덜 하고, B와 서로 꼬리 물며 불러오던 걸 끊었어요)."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.231",
-      "versionDate": "2026-12-19T15:06:49Z",
-      "versionDescription": "통합 타임라인에서 오래된 B 트윗도 제 시간 자리에 들어가요. 기간 뮤트에 영원히를 추가했고, 뮤트한 사람은 타임라인에서만 숨겨져요(알림·멘션·답글은 보여요).",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.231/NeoFreeBird-Twitter-sideloaded_7.3.231_12.53.ipa",
-      "size": 294248083
+      "version": "7.3.232",
+      "versionDate": "2026-12-20T08:18:21Z",
+      "versionDescription": "통합 모드에서 버벅이던 걸 줄였어요(A 미리 불러오기를 덜 하고, B와 서로 꼬리 물며 불러오던 걸 끊었어요).",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.232/NeoFreeBird-Twitter-sideloaded_7.3.232_12.53.ipa",
+      "size": 294248816
     }
   ]
 }

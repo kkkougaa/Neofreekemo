@@ -177,6 +177,8 @@ static void LoadMoreB(id controller, long long source, NSString* why);
 static void LoadMoreA(id controller, NSUInteger below);
 static NSUInteger gAMorePages;  // 7.3.231: A pages asked for B's older tweets since A's last refresh
 static NSString* gAMoreNote = @"-";
+static BOOL gOwnAMore;              // 7.3.232: inside our own A load-more call
+static NSUInteger gAMoreLastBelow;  // 7.3.232: B tweets under A's last row when the last page was asked
 static NSSet<NSNumber*>* gBOnlyIDs;
 static NSSet<NSNumber*>* gBothIDs;
 static NSSet<NSNumber*>* gAOnlyIDs;
@@ -606,6 +608,7 @@ static void RefreshB(long long source, NSString* why) {
     gBLastRefresh = CFAbsoluteTimeGetCurrent();
     gLastASource = source;
     gAMorePages = 0;
+    gAMoreLastBelow = 0;
     gReqRefresh++;
     UnifiedLog([NSString stringWithFormat:@"refresh B (%@, source %lld)", why, source]);
     // 7.3.185: when B was asked and when it answered, for the B status sign
@@ -5408,7 +5411,10 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
 // the same call X makes when the list is scrolled to its end, made as A on
 // A's own stream. At most every 4s, 6 pages per A refresh, only for the
 // Following list on screen.
-static const NSUInteger kAMoreBudget = 6;
+// 7.3.232 (the user: unified mode stutters): 2 pages (was 6), every 8s (was
+// 4s), none when the last page did not lower the count, and our own A page no
+// longer makes B load its next page too (that fed back into more A pages).
+static const NSUInteger kAMoreBudget = 2;
 
 static void LoadMoreA(id controller, NSUInteger below) {
     if (!UnifiedActive() || !IsFollowingController(controller) || !ControllerVisible(controller)) return;
@@ -5424,10 +5430,16 @@ static void LoadMoreA(id controller, NSUInteger below) {
         gAMoreNote = [NSString stringWithFormat:@"page budget used (%lu B tweets still under A's last row)", (unsigned long)below];
         return;
     }
+    if (gAMorePages > 0 && below >= gAMoreLastBelow) {
+        gAMoreNote = [NSString stringWithFormat:@"last page did not help (%lu B tweets still under A's last row); stopped",
+                                                (unsigned long)below];
+        return;
+    }
     static CFAbsoluteTime last;
-    if (CFAbsoluteTimeGetCurrent() - last < 4) return;
+    if (CFAbsoluteTimeGetCurrent() - last < 8) return;
     last = CFAbsoluteTimeGetCurrent();
     gAMorePages++;
+    gAMoreLastBelow = below;
     __weak id weakStream = stream;
     long long source = gLastASource;
     // Not from inside X's setSections: on the next turn of the main loop.
@@ -5435,7 +5447,13 @@ static void LoadMoreA(id controller, NSUInteger below) {
         id strongStream = weakStream;
         if (!strongStream || !UnifiedActive()) return;
         @try {
-            BOOL started = ((BOOL (*)(id, SEL, long long))objc_msgSend)(strongStream, more, source);
+            gOwnAMore = YES;
+            BOOL started = NO;
+            @try {
+                started = ((BOOL (*)(id, SEL, long long))objc_msgSend)(strongStream, more, source);
+            } @finally {
+                gOwnAMore = NO;
+            }
             gAMoreNote = [NSString stringWithFormat:@"asked A's next page for %lu B tweets (page %lu/%lu, started %d)",
                                                     (unsigned long)below, (unsigned long)gAMorePages,
                                                     (unsigned long)kAMoreBudget, started];
@@ -5450,6 +5468,7 @@ static void LoadMoreA(id controller, NSUInteger below) {
 // loads more with A's (at most every 5s, within LoadMoreB's limits).
 static void FollowBottomLoad(id stream, long long source) {
     if (!gEverActive) return;
+    if (gOwnAMore) return;  // 7.3.232: our own A page for B's older tweets: B does not follow it
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
             FollowBottomLoad(stream, source);

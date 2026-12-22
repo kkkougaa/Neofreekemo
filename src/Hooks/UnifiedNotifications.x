@@ -1150,6 +1150,113 @@ static NSString* UNTopSignature(NSArray* sections) {
     return nil;
 }
 
+// MARK: B's unread number from X's server (7.3.233)
+//
+// B's badge was the number the dock had saved the last time X's account list
+// was on screen, so it could be long out of date. X 12.53 asks its server for
+// any signed-in account's numbers itself, as that account
+// (+[TFNTwitterAccount updateBadgingFromServerForAccounts:…] from a recurring
+// task and from its account list), and hands each answer to
+//   -[TFNTwitterAccount _applyRemoteBadgeCountsWithNtab:dm:xchat:grokBot:total:date:]
+// (ntab: the notifications tab's number alone; date: when it was asked).
+// B's answers are read there, and the same request is made for B with X's own
+//   -[TFNTwitterAccount fetchServerUnreadCountsUpdatingBadgingWithCompletion:]
+// (block: ntab, xchat; nil when it failed) when the notifications tab opens or
+// is pulled, and with home refreshes at most every 3 minutes. It is a read:
+// nothing is marked seen by it.
+
+static NSString* const kNotifBCountKey = @"kemo_unified_notif_b_count";  // {id, count}
+static NSDate* gBSeenAt;       // when B's list was last looked at here
+static NSDate* gBCountDate;    // when the number in use was asked for
+static CFAbsoluteTime gBCountAsked;
+static NSUInteger gBCountAsks, gBCountAnswers;
+static NSString* gBCountNote = @"-";
+static BOOL gBCountHooked;
+
+static NSNumber* UNBServerCount(NSString* accountID) {
+    NSDictionary* saved = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kNotifBCountKey];
+    if (!accountID || ![saved[@"id"] isEqual:accountID]) return nil;
+    return [saved[@"count"] isKindOfClass:[NSNumber class]] ? saved[@"count"] : nil;
+}
+
+static void UNTakeBCount(NSString* accountID, id ntab, NSDate* asked, NSString* how) {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UNTakeBCount(accountID, ntab, asked, how);
+        });
+        return;
+    }
+    if (![ntab isKindOfClass:[NSNumber class]] || !accountID || !UNActive()) return;
+    if (![accountID isEqualToString:UNAccountID(UNBAccount())]) return;
+    // An answer asked for before B's list was looked at still counts those rows.
+    if (gBSeenAt && [asked timeIntervalSinceDate:gBSeenAt] < 3) {
+        gBCountNote = @"an answer from before B's list was seen was left out";
+        return;
+    }
+    if (gBCountDate && [asked compare:gBCountDate] == NSOrderedAscending) return;
+    gBCountDate = asked;
+    gBCountAnswers++;
+    NSNumber* count = @(MAX(0, [ntab integerValue]));
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    if (![count isEqual:UNBServerCount(accountID)]) {
+        [defaults setObject:@{@"id" : accountID, @"count" : count} forKey:kNotifBCountKey];
+    }
+    // B's list is being looked at right now: this number is seen too.
+    if (UNLiveValid() && UNLiveOnTop()) {
+        [defaults setObject:@{@"id" : accountID, @"base" : count} forKey:kNotifSeenKey];
+    }
+    gBCountNote = [NSString stringWithFormat:@"%@ (%@)", count, how];
+    UNUpdateBadgesSoon();
+}
+
+void NFBUnifiedAskBBadge(NSTimeInterval gap, NSString* why) {
+    if (![NSThread isMainThread] || !UNActive()) return;
+    if (gBCountAsked > 0 && CFAbsoluteTimeGetCurrent() - gBCountAsked < gap) return;
+    id b = UNBAccount();
+    NSString* bID = UNAccountID(b);
+    SEL fetch = NSSelectorFromString(@"fetchServerUnreadCountsUpdatingBadgingWithCompletion:");
+    Method method = b ? class_getInstanceMethod(object_getClass(b), fetch) : NULL;
+    const char* types = method ? method_getTypeEncoding(method) : NULL;
+    if (!bID || !types || strcmp(types, "v24@0:8@?16") != 0) {
+        gBCountNote = b ? @"X has no such request here" : @"no B";
+        return;
+    }
+    gBCountAsked = CFAbsoluteTimeGetCurrent();
+    gBCountAsks++;
+    NSDate* asked = [NSDate date];
+    void (^completion)(id, id) = ^(id ntab, __unused id xchat) {
+        if (!ntab) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                gBCountNote = @"the last request got no answer";
+            });
+            return;
+        }
+        UNTakeBCount(bID, ntab, asked, why);
+    };
+    @try {
+        ((void (*)(id, SEL, id))objc_msgSend)(b, fetch, completion);
+    } @catch (NSException* exception) {
+        gBCountNote = [NSString stringWithFormat:@"asking threw %@", exception.name];
+    }
+}
+
+%group UnifiedBServerCount
+
+%hook TFNTwitterAccount
+
+- (void)_applyRemoteBadgeCountsWithNtab:(id)ntab dm:(id)dm xchat:(id)xchat grokBot:(id)grokBot total:(id)total date:(id)date {
+    %orig;
+    if (!ntab) return;
+    @try {
+        UNTakeBCount(UNAccountID(self), ntab, [date isKindOfClass:[NSDate class]] ? date : [NSDate date], @"X's own update");
+    } @catch (__unused NSException* exception) {
+    }
+}
+
+%end
+
+%end
+
 // B's notifications were really looked at (B's screen on screen in A's tab):
 // once per new top row. X's own B screen is what tells X they were seen (its
 // own T1URTViewController for B: markAsViewedHelper / lastSeenCursorUpdater);
@@ -1162,7 +1269,8 @@ static void UNEvaluateSeen(void) {
     if ([gBLiveTop isEqualToString:gBSeenSignature]) return;
     gBSeenSignature = gBLiveTop;
     gBSeenBatches++;
-    NSNumber* stored = UNDockStored(gBLiveOwner);
+    NSNumber* stored = UNBServerCount(gBLiveOwner) ?: UNDockStored(gBLiveOwner);
+    gBSeenAt = [NSDate date];
     [[NSUserDefaults standardUserDefaults] setObject:@{@"id" : gBLiveOwner, @"base" : stored ?: @(-1)} forKey:kNotifSeenKey];
     UNLog([NSString stringWithFormat:@"B seen on screen (batch %lu, top %@); dock's B number %@ hidden locally",
                                      (unsigned long)gBSeenBatches, gBLiveTop, stored ?: @"(none)"]);
@@ -2143,9 +2251,10 @@ static NSString* gBadgeASource = @"-";
 static NSString* gBadgeBSource = @"-";
 static NSString* gXBadgeNote = @"-";
 
-// Notifications only, never DMs; no request is made. A (the account in use):
+// Notifications only, never DMs; no request is made here. A (the account in use):
 // the tab bar's own number as the dock reads it, else the dock's saved one.
-// B: 0 once B's rows were seen here, else the dock's saved number for B.
+// B: 0 once B's rows were seen here, else X's server's number for B, else the
+// dock's saved one.
 static void UNReadBadgeCounts(void) {
     NSString* aID = UNAccountID(UNCurrentAccount());
     NSInteger live = -1;
@@ -2163,9 +2272,10 @@ static void UNReadBadgeCounts(void) {
     }
     id b = UNBAccount();
     NSNumber* savedB = UNDockStored(UNAccountID(b));
-    if (b && NFBUnifiedNotificationsBadgeOverride(b) == 0) {
-        gBadgeB = 0;
-        gBadgeBSource = @"seen here";
+    NSInteger known = b ? NFBUnifiedNotificationsBadgeOverride(b) : -1;
+    if (known >= 0) {
+        gBadgeB = known;
+        gBadgeBSource = known == 0 ? @"seen here, or X's server says 0" : @"X's server";
     } else {
         gBadgeB = savedB ? savedB.integerValue : 0;
         gBadgeBSource = savedB ? @"dock saved" : @"none";
@@ -2430,8 +2540,9 @@ void NFBUnifiedNotificationsReactionsWired(void) {
     gReactionsWired = YES;
 }
 
-// For the dock (AccountBubbles.x): 0 when `account` is B and B's notifications
-// were looked at here since the dock last saved a different number for B;
+// For the dock (AccountBubbles.x), when `account` is B: 0 when B's
+// notifications were looked at here and no different number came since, else
+// the number X's server gave for B (7.3.233);
 // -1 = no opinion, use the dock's own number.
 NSInteger NFBUnifiedNotificationsBadgeOverride(id account) {
     // 7.3.153: only while the mode is on; a single account's dock number is its own.
@@ -2439,13 +2550,15 @@ NSInteger NFBUnifiedNotificationsBadgeOverride(id account) {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     NSDictionary* seen = [defaults dictionaryForKey:kNotifSeenKey];
     NSString* accountID = UNAccountID(account);
-    if (!seen || !accountID || ![seen[@"id"] isEqual:accountID]) return -1;
-    NSNumber* stored = UNDockStored(accountID) ?: @(-1);
+    // 7.3.233: X's server's number for B comes before the dock's saved one.
+    NSNumber* server = [accountID isEqualToString:[defaults stringForKey:@"kemo_unified_b_id"]] ? UNBServerCount(accountID) : nil;
+    if (!seen || !accountID || ![seen[@"id"] isEqual:accountID]) return server ? server.integerValue : -1;
+    NSNumber* stored = server ?: UNDockStored(accountID) ?: @(-1);
     if (![stored isEqual:seen[@"base"]]) {
-        // X's list gave a new number since: that one counts again.
+        // A new number came since: that one counts again.
         [defaults removeObjectForKey:kNotifSeenKey];
-        UNLog([NSString stringWithFormat:@"dock's B number is now %@; local hide ended", stored]);
-        return -1;
+        UNLog([NSString stringWithFormat:@"B's number is now %@; local hide ended", stored]);
+        return server ? server.integerValue : -1;
     }
     return 0;
 }
@@ -2650,6 +2763,8 @@ NSString* NFBUnifiedNotificationsDebugText(void) {
     [out appendFormat:@"B picture size=%.0f (X's avatar) | badge style: %@ (colour source when not measured: %@) | ", gBPictureSize, gBadgeStylePath, gBadgeColorSource];
     [out appendFormat:@"picture badges: A=%ld (%@) B=%ld (%@) | X's own badge on the avatar: %@ (made invisible while ours shows)\n",
                       (long)gBadgeA, gBadgeASource, (long)gBadgeB, gBadgeBSource, gXBadgeNote];
+    [out appendFormat:@"B number from X's server: %@ | asked %lu, taken %lu, X's updates read=%d | %@\n", UNBServerCount(bID) ?: @"(none)",
+                      (unsigned long)gBCountAsks, (unsigned long)gBCountAnswers, gBCountHooked, gBCountNote];
     if (active) {
         [out appendFormat:@"badge A: dock saved %@, push router %@\n", UNDockStored(aID) ?: @"(none)", UNRouterBadgeNote(aID)];
         [out appendFormat:@"badge B: dock saved %@, push router %@, override %ld\n", UNDockStored(bID) ?: @"(none)",
@@ -2708,6 +2823,7 @@ static BOOL UNIsSilentList(id controller) {
         UNInstallSwitch(controller);
         UNSyncLive(controller);
         UNEvaluateSeen();
+        if (!gBLive) NFBUnifiedAskBBadge(30, @"notifications tab");
         // After A's tab has settled.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             @try {
@@ -2743,6 +2859,7 @@ static BOOL UNIsSilentList(id controller) {
     %orig;
     @try {
         if (gANotifController && !gBLive && !gBNotifController && UNIsUserPull((UIViewController*)self) && UNActive()) {
+            NFBUnifiedAskBBadge(30, @"notifications pulled");
             UNReadB(YES);
         }
     } @catch (__unused NSException* exception) {
@@ -3193,6 +3310,14 @@ static void UNTabTouches(UIEvent* event) {
 
 %ctor {
     %init;
+    // 7.3.233: a category method of X's (T1Twitter); only with the shape seen in 12.53.
+    Class accountClass = objc_getClass("TFNTwitterAccount");
+    Method applyCounts = accountClass ? class_getInstanceMethod(accountClass, NSSelectorFromString(@"_applyRemoteBadgeCountsWithNtab:dm:xchat:grokBot:total:date:")) : NULL;
+    const char* applyTypes = applyCounts ? method_getTypeEncoding(applyCounts) : NULL;
+    if (applyTypes && strcmp(applyTypes, "v64@0:8@16@24@32@40@48@56") == 0) {
+        %init(UnifiedBServerCount);
+        gBCountHooked = YES;
+    }
     // Installed only when 12.44's class and method are there; without the
     // hook the avatar button is left alone (the title place is used).
     Class avatarItem = objc_getClass("_TtC11TwitterDash26TabRootAvatarBarButtonItem");

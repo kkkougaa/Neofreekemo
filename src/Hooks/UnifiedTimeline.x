@@ -144,6 +144,7 @@ static NSUInteger gBCompletions;
 // UnifiedHomeSign.x redraws the B status sign.
 extern void NFBUnifiedBLoadStateChanged(void);
 void NFBUnifiedBAnsweredForHold(void);  // 7.3.191
+extern void NFBUnifiedAskBBadge(NSTimeInterval gap, NSString* why);  // UnifiedNotifications.x
 static BOOL gMakingB;
 static NSHashTable* gForYouTimelines;   // A's For You timelines, from X's factory
 static id gBForYouTimeline;
@@ -610,6 +611,7 @@ static void RefreshB(long long source, NSString* why) {
     gAMorePages = 0;
     gAMoreLastBelow = 0;
     gReqRefresh++;
+    NFBUnifiedAskBBadge(3 * 60, @"home refresh");  // 7.3.233
     UnifiedLog([NSString stringWithFormat:@"refresh B (%@, source %lld)", why, source]);
     // 7.3.185: when B was asked and when it answered, for the B status sign
     // on the home pair (NFBUnifiedBLoadState) and the health lines.
@@ -2401,6 +2403,11 @@ static NSMutableArray<NSString*>* gMergeHistory;
 static BOOL gUnmerging;  // A's lists are being given back as X made them
 static const void* kReapplyOwedKey = &kReapplyOwedKey;
 static const void* kDeferredKey = &kDeferredKey;  // 7.3.195: B came late while the list was read
+// 7.3.233: B's newest place at the list's last merge; what is newer in B's
+// stream since then is what the "B 새 글" pill counts.
+static const void* kBNewestKey = &kBNewestKey;
+static void NoteBNewest(id controller);
+static void RemoveLatePill(id controller);
 
 static NSArray* SectionsForController(id controller, NSArray* sections) {
     if (!sections || gUnmerging || !UnifiedActive()) return sections;
@@ -2413,6 +2420,7 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     objc_setAssociatedObject(controller, kOriginalSectionsKey, sections, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    RemoveLatePill(controller);  // 7.3.233: B's late rows go in with this list
     if (!gFollowingControllers) gFollowingControllers = [NSHashTable weakObjectsHashTable];
     [gFollowingControllers addObject:controller];
     // This merge's marks replace the controller's last ones, whatever happens.
@@ -2456,6 +2464,7 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
         [gMergeHistory addObject:[NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:[NSDate date]], gLastMerge]];
         while (gMergeHistory.count > 6) [gMergeHistory removeObjectAtIndex:0];
     }
+    if (!forYou) NoteBNewest(controller);
     RebuildMarks();
     NoteGuard();
     return result;
@@ -2573,6 +2582,243 @@ static BOOL ListHasB(id controller) {
     return NO;
 }
 
+// MARK: - 7.3.233: "B 새 글 N개"
+//
+// B's tweets that came after the list was shown wait for the reader (7.3.195)
+// but nothing said so. A pill at the top of the Following list now names how
+// many there are; a tap puts them in and goes to the top. Nothing is ever put
+// in without the tap (or X's next list, as before). Only B's tweets newer than
+// its newest one at the last merge count, without the ones A has and the ones
+// the timeline filters hide. The pill is a view next to the list's table, so
+// it moves with the home page.
+
+extern NSArray* FilteredTimelineSections(id dataViewController, NSArray* sections);
+UIImage* NFBUnifiedAccountPicture(id account, CGFloat side);
+static UIColor* BColor(void);
+
+static const void* kLatePillKey = &kLatePillKey;
+static NSUInteger gLateShown, gLateTapped;
+static NSString* gLateNote = @"-";
+
+@interface NFBLateBPill : UIControl
+@property (nonatomic, weak) id list;
+@property (nonatomic, strong) UIVisualEffectView* glass;
+@property (nonatomic, strong) UIImageView* face;
+@property (nonatomic, strong) UILabel* label;
+@end
+
+// What B's stream holds for the Following list: each standalone tweet, and for
+// each conversation its tweets.
+static NSArray<NSArray*>* BStreamGroups(id controller) {
+    NSMutableArray* groups = [NSMutableArray array];
+    id objects = Getter(Getter(gBTimeline, @"stream"), @"streamObjects");
+    if (![objects isKindOfClass:[NSArray class]]) return groups;
+    id transformer = ModuleTransformer(controller);
+    NSDictionary* cache = objc_getAssociatedObject(controller, kModuleCacheKey);
+    NSMutableDictionary* scratch = [NSMutableDictionary dictionary];
+    for (id object in objects) {
+        if (IsStatusItem(object)) {
+            if (!BoolGetter(object, @"isPromoted")) [groups addObject:@[ object ]];
+        } else if (transformer && IsModuleViewModel(object)) {
+            NSArray* statuses = StatusesOfModule(ModuleInfo(transformer, object, cache, scratch));
+            if (statuses.count) [groups addObject:statuses];
+        }
+    }
+    return groups;
+}
+
+static void NoteBNewest(id controller) {
+    NSNumber* newest = nil;
+    if (ListHasB(controller)) {
+        long long key = 0;
+        @try {
+            for (NSArray* group in BStreamGroups(controller)) {
+                for (id model in group) key = MAX(key, SortKey(model));
+            }
+        } @catch (__unused NSException* exception) {
+            key = 0;
+        }
+        if (key > 0) newest = @(key);
+    }
+    objc_setAssociatedObject(controller, kBNewestKey, newest, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSUInteger LateBCount(id controller) {
+    long long newest = [objc_getAssociatedObject(controller, kBNewestKey) longLongValue];
+    if (newest <= 0) return 0;
+    NSMutableSet<NSNumber*>* known = [NSMutableSet set];
+    if (HomeView() != 2) {
+        for (NSArray* section in objc_getAssociatedObject(controller, kOriginalSectionsKey)) {
+            if (![section isKindOfClass:[NSArray class]]) continue;
+            for (id item in section) {
+                id model = unwrapDataViewItem(item);
+                CollectStatusIDs(model, known, 0);
+                if (IsStatusItem(model) && ActedID(model) > 0) [known addObject:@(ActedID(model))];
+            }
+        }
+    }
+    NSMutableArray* fresh = [NSMutableArray array];
+    for (NSArray* group in BStreamGroups(controller)) {
+        for (id model in group) {
+            long long statusID = NumberGetter(model, @"statusID"), acted = ActedID(model);
+            if (statusID <= 0 || SortKey(model) <= newest) continue;
+            if ([known containsObject:@(statusID)] || (acted > 0 && [known containsObject:@(acted)])) continue;
+            [known addObject:@(statusID)];
+            if (acted > 0) [known addObject:@(acted)];
+            [fresh addObject:model];
+            break;  // a conversation counts once
+        }
+    }
+    if (!fresh.count) return 0;
+    NSUInteger count = 0;
+    for (id section in FilteredTimelineSections(controller, @[ fresh ])) {
+        if ([section isKindOfClass:[NSArray class]]) count += [section count];
+    }
+    return count;
+}
+
+static void RemoveLatePill(id controller) {
+    NFBLateBPill* pill = objc_getAssociatedObject(controller, kLatePillKey);
+    if (!pill) return;
+    objc_setAssociatedObject(controller, kLatePillKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    pill.userInteractionEnabled = NO;
+    [UIView animateWithDuration:0.18 animations:^{
+        pill.alpha = 0;
+    } completion:^(__unused BOOL finished) {
+        [pill removeFromSuperview];
+    }];
+}
+
+static void ScrollListToTop(id controller) {
+    UITableView* table = DataTable(controller);
+    if (!table || table.isTracking || table.isDragging) return;
+    [table setContentOffset:CGPointMake(table.contentOffset.x, -table.adjustedContentInset.top)
+                   animated:!UIAccessibilityIsReduceMotionEnabled()];
+}
+
+@implementation NFBLateBPill
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        Class glassClass = NSClassFromString(@"UIGlassEffect");
+        id effect = glassClass ? [[glassClass alloc] init] : nil;
+        if (![effect isKindOfClass:[UIVisualEffect class]]) {
+            effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThickMaterial];
+        }
+        _glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+        _glass.userInteractionEnabled = NO;
+        _glass.clipsToBounds = YES;
+        _glass.layer.cornerCurve = kCACornerCurveContinuous;
+        [self addSubview:_glass];
+        _face = [UIImageView new];
+        _face.contentMode = UIViewContentModeScaleAspectFill;
+        _face.clipsToBounds = YES;
+        _face.layer.borderWidth = 1.5;
+        [_glass.contentView addSubview:_face];
+        _label = [UILabel new];
+        _label.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        _label.textColor = [UIColor labelColor];
+        [_glass.contentView addSubview:_label];
+        self.isAccessibilityElement = YES;
+        self.accessibilityTraits = UIAccessibilityTraitButton;
+        [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
+    }
+    return self;
+}
+
+// A finger's worth of room round the drawn pill.
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent*)event {
+    return CGRectContainsPoint(CGRectInset(self.bounds, -8, -5), point);
+}
+
+- (void)tapped {
+    id controller = self.list;
+    if (!controller) return;
+    gLateTapped++;
+    RemoveLatePill(controller);
+    if (!UnifiedActive()) return;
+    NFBHapticCommit();
+    UITableView* table = DataTable(controller);
+    if (table.isDecelerating) [table setContentOffset:table.contentOffset animated:NO];
+    ReapplyController(controller);
+    // Still marked: the list was gliding, and the merge comes 0.6 s later.
+    BOOL waiting = objc_getAssociatedObject(controller, kDeferredKey) != nil;
+    __weak id weakController = controller;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((waiting ? 0.8 : 0.05) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strong = weakController;
+        if (strong) ScrollListToTop(strong);
+    });
+}
+
+@end
+
+static void ShowLatePill(id controller) {
+    if (!UnifiedActive() || gHomeSplitHost || !IsFollowingController(controller) || IsForYouController(controller)) return;
+    // Merged or held meanwhile: A's own list took B's rows along.
+    if (!objc_getAssociatedObject(controller, kDeferredKey) || objc_getAssociatedObject(controller, kHeldKey)) return;
+    UITableView* table = DataTable(controller);
+    UIView* host = table.superview;
+    if (!table.window || !host) return;
+    NSUInteger count = 0;
+    @try {
+        count = LateBCount(controller);
+    } @catch (NSException* exception) {
+        gLateNote = [NSString stringWithFormat:@"counting threw %@", exception.name];
+        return;
+    }
+    gLateNote = [NSString stringWithFormat:@"%lu new", (unsigned long)count];
+    if (count == 0) {
+        RemoveLatePill(controller);
+        return;
+    }
+    NFBLateBPill* pill = objc_getAssociatedObject(controller, kLatePillKey);
+    BOOL isNew = !pill || pill.superview != host;
+    if (isNew) {
+        [pill removeFromSuperview];
+        pill = [[NFBLateBPill alloc] initWithFrame:CGRectZero];
+        pill.list = controller;
+        pill.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+        objc_setAssociatedObject(controller, kLatePillKey, pill, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [host addSubview:pill];
+        gLateShown++;
+    }
+    pill.label.text = count > 99 ? @"B 새 글 99개 이상" : [NSString stringWithFormat:@"B 새 글 %lu개", (unsigned long)count];
+    pill.accessibilityLabel = pill.label.text;
+    pill.face.image = NFBUnifiedAccountPicture(gBAccount, 44);
+    pill.face.layer.borderColor = BColor().CGColor;
+    const CGFloat height = 34, side = 22;
+    CGFloat text = ceil([pill.label sizeThatFits:CGSizeMake(CGFLOAT_MAX, height)].width);
+    CGFloat width = 6 + side + 7 + text + 14;
+    // 52 pt under the bar: X's own "new posts" pill keeps the place above it.
+    CGFloat y = CGRectGetMinY(table.frame) + table.adjustedContentInset.top + 52;
+    pill.bounds = CGRectMake(0, 0, width, height);
+    pill.center = CGPointMake(CGRectGetMidX(table.frame), y + height / 2);
+    pill.glass.frame = pill.bounds;
+    pill.glass.layer.cornerRadius = height / 2;
+    pill.face.frame = CGRectMake(6, (height - side) / 2, side, side);
+    pill.face.layer.cornerRadius = side / 2;
+    pill.label.frame = CGRectMake(6 + side + 7, 0, text, height);
+    [host bringSubviewToFront:pill];
+    if (!isNew) return;
+    pill.alpha = 0;
+    BOOL calm = UIAccessibilityIsReduceMotionEnabled();
+    if (!calm) pill.transform = CGAffineTransformMakeTranslation(0, -10);
+    [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        pill.alpha = 1;
+        pill.transform = CGAffineTransformIdentity;
+    } completion:nil];
+}
+
+// A moment later: when A's list is about to come too, B's rows go in with it
+// and no pill is needed.
+static void ShowLatePillSoon(id controller) {
+    __weak id weakController = controller;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strong = weakController;
+        if (strong) ShowLatePill(strong);
+    });
+}
+
 static void ReapplyMerge(BOOL following, BOOL forYou) {
     gReapplyFollowing = gReapplyFollowing || following;
     gReapplyForYou = gReapplyForYou || forYou;
@@ -2600,6 +2846,7 @@ static void ReapplyMerge(BOOL following, BOOL forYou) {
             if (ListHasB(controller)) {
                 objc_setAssociatedObject(controller, kDeferredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 gReapplyDeferred++;
+                if (!isForYou) ShowLatePillSoon(controller);  // 7.3.233
                 continue;
             }
             ReapplyController(controller);
@@ -5095,6 +5342,8 @@ static void UnifiedBecameInactive(NSString* why) {
         objc_setAssociatedObject(controller, kOriginalSectionsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kRecordKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        RemoveLatePill(controller);
         objc_setAssociatedObject(controller, kModuleCacheKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     [gFollowingControllers removeAllObjects];
@@ -5528,7 +5777,9 @@ static void NoteSectionSetter(id controller, NSString* how) {
 // same moment, is still on its way, and shown merged once B answers (or after
 // kHoldLimit at most, then B's rows come in as before). Only new lists from
 // X are held, never our own re-merge of the list it already has.
-static const CFAbsoluteTime kHoldLimit = 6.0;  // 7.3.195: 3.5 let a slow B push in afterwards
+// 7.3.233: 2 s (was 6): a slower B no longer pushes in (7.3.195), it waits
+// behind the "B 새 글" pill, so A's refresh need not stand still for it.
+static const CFAbsoluteTime kHoldLimit = 2.0;
 static NSHashTable* gHeldControllers;
 static NSUInteger gHeldCount, gHeldTimedOut;
 static NSString* gHeldNote = @"-";
@@ -5607,8 +5858,10 @@ void NFBUnifiedBAnsweredForHold(void) {
 
 NSString* NFBUnifiedHoldText(void) {
     return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu\n"
+                                      @"B new-post pill: shown %lu, tapped %lu | last count: %@\n"
                                       @"home split (반반 보기): %@",
                                       (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred,
+                                      (unsigned long)gLateShown, (unsigned long)gLateTapped, gLateNote,
                                       [NSString stringWithFormat:@"%@ | last look: %@", gHomeSplitNote, gHomeSplitSkip]];
 }
 

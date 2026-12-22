@@ -86,3 +86,40 @@ size_t NFBMergeMissed(const long long* bKeys, const unsigned char* onList, const
     }
     return missed;
 }
+
+size_t NFBFreezePlan(const int* shown, size_t shownCount, const unsigned char* keyed, size_t rawCount, int dropGone,
+                     long* out, size_t* tailAt) {
+    size_t n = 0;
+    size_t endKeyed = 0;  // one past the last shown block that is not a cursor or loader
+    long last = -1;
+    for (size_t j = 0; j < shownCount; j++) {
+        if (shown[j] != NFB_SHOWN_PLAIN) {
+            endKeyed = j + 1;
+        }
+        if (shown[j] >= 0 && shown[j] > last) {
+            last = shown[j];
+        }
+    }
+    for (size_t j = 0; j < endKeyed; j++) {
+        if (shown[j] >= 0) {
+            out[n++] = shown[j];
+        } else if (shown[j] != NFB_SHOWN_GONE || !dropGone) {
+            out[n++] = -(long)j - 1;
+        }
+    }
+    *tailAt = n;
+    size_t from = (size_t)(last + 1);
+    if (last < 0) {
+        // Nothing in common: X's own rows above its first tweet stay out.
+        while (from < rawCount && !keyed[from]) {
+            from++;
+        }
+        if (from == rawCount) {
+            from = 0;
+        }
+    }
+    for (size_t i = from; i < rawCount; i++) {
+        out[n++] = (long)i;
+    }
+    return n;
+}

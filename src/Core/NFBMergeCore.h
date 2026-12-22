@@ -38,6 +38,19 @@ size_t NFBMergePlan(const long long* keys, const long long* places, size_t aCoun
 size_t NFBMergeMissed(const long long* bKeys, const unsigned char* onList, const unsigned char* excused, size_t bCount,
                       long long bottom);
 
+// A list kept as it is while it is read (7.3.234, For You). `shown[j]` says
+// what each block on screen is: the index of the same block in X's new list,
+// or one of the kinds below. `keyed[i]`: X's block i holds a tweet or a module
+// (not a cursor or a loader). Writes the new list to `out` (room for
+// shownCount + rawCount): a value >= 0 is X's block, -(j + 1) the shown block
+// j kept. What is on screen keeps its order; X's blocks above its last known
+// one that are not on screen are left out; what X has below goes after, from
+// `*tailAt` on. When X's list has nothing in common, all of it goes below.
+// `dropGone`: shown blocks X no longer has are taken off instead of kept.
+enum { NFB_SHOWN_GONE = -1, NFB_SHOWN_OURS = -2, NFB_SHOWN_PLAIN = -3 };
+size_t NFBFreezePlan(const int* shown, size_t shownCount, const unsigned char* keyed, size_t rawCount, int dropGone,
+                     long* out, size_t* tailAt);
+
 #ifdef __cplusplus
 }
 #endif

@@ -97,7 +97,42 @@ static void TestMissed(void) {
     CHECK(NFBMergeMissed(b, on, ex, 5, 85) == 0, "missed with higher bottom");
 }
 
+static void CheckPlan(const char* name, const int* shown, size_t ns, const unsigned char* keyed, size_t nr, int drop,
+                      const long* want, size_t nw, size_t wantTail) {
+    long out[32];
+    size_t tail = 99;
+    size_t n = NFBFreezePlan(shown, ns, keyed, nr, drop, out, &tail);
+    CHECK(n == nw, "%s: count %zu", name, n);
+    CHECK(tail == wantTail, "%s: tail %zu", name, tail);
+    for (size_t i = 0; i < n && i < nw; i++) {
+        CHECK(out[i] == want[i], "%s: out[%zu] = %ld", name, i, out[i]);
+    }
+}
+
+static void TestFreeze(void) {
+    const unsigned char keyed[] = {1, 1, 1, 1, 0};
+    // The same list again (B's rows between A's, a loader at the end).
+    CheckPlan("same", (int[]){0, -2, 1, -2, 2, 3, -3}, 7, keyed, 5, 1, (long[]){0, -2, 1, -4, 2, 3, 4}, 7, 6);
+    // X loaded more at the bottom: only that is added.
+    CheckPlan("more", (int[]){0, -2, 1, -3}, 4, keyed, 5, 1, (long[]){0, -2, 1, 2, 3, 4}, 6, 3);
+    // X put two new ones on top: they wait, nothing on screen moves.
+    CheckPlan("new top", (int[]){2, -2, 3, -3}, 4, keyed, 5, 0, (long[]){2, -2, 3, 4}, 4, 3);
+    // X cut the top of its list: what is on screen stays.
+    CheckPlan("cut", (int[]){-1, -2, 0, 1}, 4, keyed, 5, 0, (long[]){-1, -2, 0, 1, 2, 3, 4}, 7, 4);
+    // One tweet removed by the reader goes.
+    CheckPlan("removed", (int[]){0, -1, 1, 2, 3}, 5, keyed, 5, 1, (long[]){0, 1, 2, 3, 4}, 5, 4);
+    // X replaced the whole list: the new one goes below what is on screen.
+    const unsigned char head[] = {0, 1, 1, 0};
+    CheckPlan("replaced", (int[]){-1, -2, -1, -3}, 4, head, 4, 0, (long[]){-1, -2, -3, 1, 2, 3}, 6, 3);
+    // X reordered what is on screen: the order on screen stays.
+    CheckPlan("reordered", (int[]){2, 0, 1}, 3, keyed, 5, 1, (long[]){2, 0, 1, 3, 4}, 5, 3);
+    // X has only a loader for a moment.
+    const unsigned char loader[] = {0};
+    CheckPlan("loader", (int[]){-1, -1, -3}, 3, loader, 1, 0, (long[]){-1, -2, 0}, 3, 2);
+}
+
 int main(void) {
+    TestFreeze();
     TestOrderedPlaces();
     TestOddOldKeyDoesNotDropBottom();
     TestOddNewKeyAtBottomIsSmoothed();

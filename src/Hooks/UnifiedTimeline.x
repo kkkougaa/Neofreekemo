@@ -1415,6 +1415,20 @@ static NSArray* StatusesOfModule(NSDictionary* info) {
     return [statuses isKindOfClass:[NSArray class]] ? statuses : @[];
 }
 
+// 7.3.234: whether the list's own filters (hide reposts, custom filter, ads;
+// they run after the merge) will take this row off.
+extern NSArray* FilteredTimelineSections(TFNItemsDataViewController* controller, NSArray* sections);
+extern NSArray* FilteredSections(TFNItemsDataViewController* controller, NSArray* sections);
+static NSUInteger gKeptForFilter;
+static BOOL FilterTakesOff(id controller, id row) {
+    NSArray* left = FilteredSections(controller, FilteredTimelineSections(controller, @[ @[ row ] ]));
+    for (id section in left) {
+        if ([section isKindOfClass:[NSArray class]] && [section count]) return NO;
+    }
+    gKeptForFilter++;
+    return YES;
+}
+
 static NSArray* MergedSections(id controller, NSArray* sections) {
     NSMutableDictionary* record = NewRecord();
     id stream = Getter(gBTimeline, @"stream");
@@ -1584,7 +1598,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             long long aKey = aActedNewest[@(acted)].longLongValue;
             long long bKey = SortKey(object);
             if (aRow && aRow != [NSNull null] && ![aRowsMoved containsObject:aRow] && bKey > oldestA &&
-                bKey > aKey + kMoveUpGap) {
+                bKey > aKey + kMoveUpGap && !FilterTakesOff(controller, object)) {
                 [both addObject:@(statusID)];
                 [bothActed addObject:@(acted)];
                 CheckSharedStatus(aStatusByID[@(acted)], ActedStatusOf(object));
@@ -1731,7 +1745,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 BOOL lonePlainRow = aRow && aRow != [NSNull null] && ![aRowsMoved containsObject:aRow] &&
                                     acted == statusID && NumberGetter(aRow, @"statusID") == acted;
                 if (lonePlainRow) {
-                    [takeFromA addObject:aRow];
+                    // 7.3.234: A's row stays when the filters hide the thread's.
+                    if (!FilterTakesOff(controller, row)) [takeFromA addObject:aRow];
                     [sharedIDs addObject:@(statusID)];
                 } else {
                     duplicate = YES;
@@ -1997,6 +2012,8 @@ static void ForYouSeenLoad(void) {
     }
 }
 
+static UITableView* DataTable(id controller);
+
 static void ForYouNewRound(NSString* why) {
     ForYouSeenLoad();
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
@@ -2057,16 +2074,187 @@ static void LoadMoreBForYou(id controller, NSUInteger bCount) {
     }
 }
 
+// MARK: - For You stays as it is until the user refreshes it (7.3.234)
+//
+// The user: "once loaded it should not load again until I refresh; it gets
+// shuffled and refreshed while I read". X refreshes For You by itself (launch,
+// coming back to the app, 1xx load sources) and cuts or reorders its cached
+// list, and every one of those lists used to be mixed with B's from scratch.
+// Now a list on screen keeps its rows and their order. From X's later lists
+// only what comes below it (the next page) is taken, and one to three rows
+// taken out (not interested, deleted) go. X's whole list is shown again when
+// the user refreshes (load sources 2xx in X 12.53: pull 200/209, home tab 208),
+// taps the new-posts pill, or uses X's undo of a refresh.
+
+static const void* kFYStateKey = &kFYStateKey;    // items, section, pair, hasB, at, left
+static const void* kFYThawKey = &kFYThawKey;      // [until, X's top when it was asked]
+static const void* kFYTopsKey = &kFYTopsKey;      // tops of X's last lists shown whole
+static const void* kFYRawTopKey = &kFYRawTopKey;  // top of X's last list
+static const void* kFYFirstKey = &kFYFirstKey;    // when this controller first had a list
+static BOOL gFYRemerge;  // the list handed over is the one it already has
+static NSUInteger gFYKept, gFYWhole;
+static NSString* gFYNote = @"-";
+
+static NSString* BlockIdentity(NSArray* block) {
+    for (id item in block) {
+        id model = unwrapDataViewItem(item);
+        if ([NSStringFromClass([model class]) containsString:@"Cursor"]) return nil;
+        id entryID = Getter(model, @"entryID");
+        if ([entryID isKindOfClass:[NSString class]] && [entryID length]) {
+            if ([entryID containsString:@"cursor"]) return nil;
+            return ConversationEntryKey(model) ?: entryID;
+        }
+        long long statusID = NumberGetter(model, @"statusID");
+        if (statusID > 0) return [NSString stringWithFormat:@"status-%lld", statusID];
+    }
+    return nil;
+}
+
+static BOOL IsBRow(id item) {
+    return [gBLoadedItems containsObject:item] || [gBLoadedItems containsObject:unwrapDataViewItem(item)];
+}
+
+static NSString* ForYouRawTop(NSArray<NSArray*>* blocks) {
+    for (NSArray* block in blocks) {
+        if (BlockKey(block) <= 0 || BoolGetter(unwrapDataViewItem(block.firstObject), @"isPromoted")) continue;
+        return BlockIdentity(block);
+    }
+    return nil;
+}
+
+static NSDictionary* ForYouState(id controller) {
+    NSDictionary* state = objc_getAssociatedObject(controller, kFYStateKey);
+    if (!state || !gPairKey || ![state[@"pair"] isEqual:gPairKey]) return nil;  // another pair of accounts
+    return state;
+}
+
+static BOOL ForYouThawed(id controller) {
+    NSArray* thaw = objc_getAssociatedObject(controller, kFYThawKey);
+    return thaw && CFAbsoluteTimeGetCurrent() < [thaw[0] doubleValue];
+}
+
+// Just after launch X shows its saved list, then loads. That one load is shown,
+// unless the reader has already left the top.
+static BOOL ForYouLaunching(id controller) {
+    NSNumber* first = objc_getAssociatedObject(controller, kFYFirstKey);
+    if (!first || CFAbsoluteTimeGetCurrent() - first.doubleValue > 15) return NO;
+    UITableView* table = DataTable(controller);
+    if (!table) return YES;
+    return !table.isTracking && !table.isDragging && !table.isDecelerating &&
+           table.contentOffset.y + table.adjustedContentInset.top <= 1;
+}
+
+static BOOL ForYouHolding(id controller) {
+    return ForYouState(controller) && !ForYouThawed(controller) && !ForYouLaunching(controller);
+}
+
+// Whether X's list is shown whole (YES) or only what is below the shown one.
+static BOOL ForYouTakesWhole(id controller, NSString* rawTop, NSString** why) {
+    NSDictionary* state = ForYouState(controller);
+    NSString* lastTop = objc_getAssociatedObject(controller, kFYRawTopKey);
+    NSArray* tops = objc_getAssociatedObject(controller, kFYTopsKey);
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (!objc_getAssociatedObject(controller, kFYFirstKey))
+        objc_setAssociatedObject(controller, kFYFirstKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!state) {
+        *why = @"first list";
+        return YES;
+    }
+    if (ForYouThawed(controller)) {
+        // X's new list is in: a few seconds more for what follows it.
+        NSArray* thaw = objc_getAssociatedObject(controller, kFYThawKey);
+        if (rawTop && ![rawTop isEqual:thaw[1]]) {
+            objc_setAssociatedObject(controller, kFYThawKey, @[ @(MIN([thaw[0] doubleValue], now + 3)), thaw[1] ],
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        *why = @"the user refreshed";
+        return YES;
+    }
+    if (gFYRemerge && ![state[@"hasB"] boolValue] && now - [state[@"at"] doubleValue] < 20) {
+        *why = @"B's first rows for it";
+        return YES;
+    }
+    // X's undo (and redo) of a refresh puts a list back that was shown before.
+    if (!gFYRemerge && rawTop && lastTop && ![rawTop isEqualToString:lastTop] && ![rawTop isEqual:tops.lastObject] &&
+        [tops containsObject:rawTop]) {
+        *why = @"an earlier list came back (undo)";
+        return YES;
+    }
+    if (ForYouLaunching(controller)) {
+        *why = @"loading at launch";
+        return YES;
+    }
+    return NO;
+}
+
+// The rows that stay (`head`) and the blocks that go below them (`tail`).
+static void ForYouKeep(NSDictionary* state, NSArray<NSArray*>* raw, NSMutableArray<NSArray*>* head,
+                       NSMutableArray<NSArray*>* tail, NSUInteger* leftOut) {
+    NSArray<NSArray*>* shown = Blocks(state[@"items"]);
+    NSMutableDictionary<NSString*, NSNumber*>* place = [NSMutableDictionary dictionary];
+    unsigned char* keyed = calloc(raw.count + 1, 1);
+    int* kinds = calloc(shown.count + 1, sizeof(int));
+    long* plan = calloc(shown.count + raw.count + 1, sizeof(long));
+    for (NSUInteger i = 0; i < raw.count; i++) {
+        NSString* identity = BlockIdentity(raw[i]);
+        keyed[i] = identity != nil;
+        if (identity && !place[identity]) place[identity] = @(i);
+    }
+    NSUInteger gone = 0, same = 0;
+    NSMutableSet<NSString*>* used = [NSMutableSet set];
+    for (NSUInteger j = 0; j < shown.count; j++) {
+        if (IsBRow([shown[j] firstObject])) {
+            kinds[j] = NFB_SHOWN_OURS;
+            continue;
+        }
+        NSString* identity = BlockIdentity(shown[j]);
+        if (!identity) {
+            kinds[j] = NFB_SHOWN_PLAIN;
+        } else if (place[identity] && ![used containsObject:identity]) {
+            [used addObject:identity];
+            kinds[j] = place[identity].intValue;
+            same++;
+        } else {
+            kinds[j] = NFB_SHOWN_GONE;
+            gone++;
+        }
+    }
+    size_t tailAt = 0;
+    size_t count = NFBFreezePlan(kinds, shown.count, keyed, raw.count, gone <= 3 && same > gone, plan, &tailAt);
+    NSMutableSet<NSNumber*>* headIDs = [NSMutableSet set];
+    NSMutableSet<NSString*>* headNames = [NSMutableSet set];
+    NSUInteger kept = 0;
+    for (size_t k = 0; k < count; k++) {
+        NSArray* block = plan[k] >= 0 ? raw[(NSUInteger)plan[k]] : shown[(NSUInteger)(-plan[k] - 1)];
+        NSString* identity = BlockIdentity(block);
+        if (k < tailAt) {
+            [head addObject:block];
+            if (plan[k] >= 0) kept++;
+            if (identity) [headNames addObject:identity];
+            for (id item in block) CollectStatusIDs(unwrapDataViewItem(item), headIDs, 0);
+            continue;
+        }
+        // Never twice on one list.
+        if (identity && [headNames containsObject:identity]) continue;
+        NSMutableSet<NSNumber*>* ids = [NSMutableSet set];
+        for (id item in block) CollectStatusIDs(unwrapDataViewItem(item), ids, 0);
+        if (ids.count && [ids isSubsetOfSet:headIDs]) continue;
+        [tail addObject:block];
+    }
+    *leftOut = raw.count - MIN(raw.count, kept + tail.count);
+    free(keyed);
+    free(kinds);
+    free(plan);
+}
+
 // A's For You with B's mixed in half and half: after each of A's blocks that
 // holds a tweet, one of B's (in B's own order). B's ads and tweets A already
 // has are left out; what is left over waits for A to load more.
-static NSArray* MergedForYou(id controller, NSArray* sections) {
+// 7.3.234: `useB` NO: only kept as it is while it is read, nothing of B's.
+static NSArray* MergedForYou(id controller, NSArray* sections, BOOL useB) {
     NSMutableDictionary* record = NewRecord();
-    id bObjects = Getter(Getter(gBForYouTimeline, @"stream"), @"streamObjects");
-    if (![bObjects isKindOfClass:[NSArray class]] || [bObjects count] == 0) {
-        gLastForYouMerge = @"B For You empty";
-        return sections;
-    }
+    id bObjects = useB ? Getter(Getter(gBForYouTimeline, @"stream"), @"streamObjects") : nil;
+    if (![bObjects isKindOfClass:[NSArray class]]) bObjects = @[];
     NSUInteger target = NSNotFound, best = 0;
     for (NSUInteger i = 0; i < sections.count; i++) {
         if (![sections[i] isKindOfClass:[NSArray class]]) continue;
@@ -2079,11 +2267,48 @@ static NSArray* MergedForYou(id controller, NSArray* sections) {
             target = i;
         }
     }
+    NSDictionary* state = ForYouState(controller);
     if (target == NSNotFound || best < 5) {
-        gLastForYouMerge = [NSString stringWithFormat:@"A For You has %lu statuses; not merging", (unsigned long)best];
-        return sections;
+        // 7.3.234: X emptied its list for a moment: the shown one stays.
+        NSUInteger section = [state[@"section"] unsignedIntegerValue];
+        if (!state || ForYouThawed(controller) || section >= sections.count || ![sections[section] isKindOfClass:[NSArray class]]) {
+            gLastForYouMerge = [NSString stringWithFormat:@"A For You has %lu statuses; not merging", (unsigned long)best];
+            return sections;
+        }
+        target = section;
     }
-    NSArray* aItems = sections[target];
+    NSArray<NSArray*>* rawBlocks = Blocks(sections[target]);
+    NSString* rawTop = ForYouRawTop(rawBlocks);
+    NSString* whole = nil;
+    BOOL takesWhole = ForYouTakesWhole(controller, rawTop, &whole);
+    NSMutableArray<NSArray*>* head = [NSMutableArray array];
+    NSMutableArray<NSArray*>* tail = [NSMutableArray array];
+    NSUInteger leftOut = 0;
+    if (takesWhole) {
+        [tail addObjectsFromArray:rawBlocks];
+        gFYWhole++;
+        NSMutableArray* tops = [(objc_getAssociatedObject(controller, kFYTopsKey) ?: @[]) mutableCopy];
+        if (rawTop && ![rawTop isEqual:tops.lastObject]) {
+            [tops removeObject:rawTop];
+            [tops addObject:rawTop];
+            while (tops.count > 3) [tops removeObjectAtIndex:0];
+            objc_setAssociatedObject(controller, kFYTopsKey, tops, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    } else {
+        ForYouKeep(state, rawBlocks, head, tail, &leftOut);
+        gFYKept++;
+    }
+    if (rawTop) objc_setAssociatedObject(controller, kFYRawTopKey, rawTop, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    gFYNote = [NSString stringWithFormat:@"%@ | rows' blocks kept %lu, below them %lu, waiting for a refresh %lu",
+                                         takesWhole ? [@"shown whole: " stringByAppendingString:whole ?: @"?"] : @"kept as it was",
+                                         (unsigned long)head.count, (unsigned long)tail.count, (unsigned long)leftOut];
+    NSMutableArray* aItems = [NSMutableArray array];
+    NSMutableArray* headB = [NSMutableArray array];
+    for (NSArray* block in head) {
+        if (IsBRow(block.firstObject)) [headB addObjectsFromArray:block];
+        else [aItems addObjectsFromArray:block];
+    }
+    for (NSArray* block in tail) [aItems addObjectsFromArray:block];
     NSMutableSet<NSNumber*>* aIDs = [NSMutableSet set];
     NSMutableSet<NSNumber*>* aActed = [NSMutableSet set];
     for (id item in aItems) {
@@ -2110,15 +2335,21 @@ static NSArray* MergedForYou(id controller, NSArray* sections) {
         topA = NumberGetter(model, @"statusID");
         if (topA > 0) break;
     }
-    if (lastAIDs.count && topA > 0 && ![lastAIDs containsObject:@(topA)]) {
+    if (takesWhole && !gFYRemerge && lastAIDs.count && topA > 0 && ![lastAIDs containsObject:@(topA)]) {
         ForYouNewRound(@"new tweets at the top of A's For You");
-        if (CFAbsoluteTimeGetCurrent() - gBForYouLastRefresh > 10 && ControllerVisible(controller)) {
+        if (useB && CFAbsoluteTimeGetCurrent() - gBForYouLastRefresh > 10 && ControllerVisible(controller)) {
             gBForYouMorePages = 0;
             RefreshBForYou(gLastASource);
         }
     }
     lastAIDs = [aIDs copy];
     NSMutableSet<NSNumber*>* bTaken = [NSMutableSet set];
+    for (id object in headB) {  // 7.3.234: B's rows that stay where they are
+        long long statusID = NumberGetter(object, @"statusID");
+        long long acted = ActedID(object);
+        if (statusID > 0) [bTaken addObject:@(statusID)];
+        if (acted > 0) [bTaken addObject:@(acted)];
+    }
     for (id object in bObjects) {
         if (!IsStatusItem(object)) continue;
         if (BoolGetter(object, @"isPromoted")) {
@@ -2149,9 +2380,13 @@ static NSArray* MergedForYou(id controller, NSArray* sections) {
         [bTaken addObject:@(statusID)];
         if (acted > 0) [bTaken addObject:@(acted)];
     }
-    NSArray<NSArray*>* blocks = Blocks(aItems);
+    NSArray<NSArray*>* blocks = tail;
     NSMutableArray* merged = [NSMutableArray arrayWithCapacity:aItems.count + bItems.count];
     NSUInteger next = 0;
+    for (NSArray* block in head) [merged addObjectsFromArray:block];
+    for (id object in headB) {
+        if (ClassifyB(object, NO, aFollows, record) == kProvBBoth) followedByA++;
+    }
     for (NSArray* block in blocks) {
         [merged addObjectsFromArray:block];
         if (BlockKey(block) > 0 && next < bItems.count) {
@@ -2187,7 +2422,19 @@ static NSArray* MergedForYou(id controller, NSArray* sections) {
                                                  (unsigned long)dupes, (unsigned long)ads, (unsigned long)seenBefore, (unsigned long)repeated,
                                                  (unsigned long)gForYouRounds, gForYouRoundWhy, (unsigned long)gForYouSeen.count,
                                                  gForYouAwaitingB ? @", B's refresh pending" : @""];
-    if (next >= bItems.count && blocks.count > bItems.count) {
+    objc_setAssociatedObject(controller, kFYStateKey, @{
+        @"items" : merged,
+        @"section" : @(target),
+        @"pair" : gPairKey ?: @"",
+        @"hasB" : @(next > 0 || headB.count > 0),
+        @"at" : takesWhole ? @(CFAbsoluteTimeGetCurrent()) : (state[@"at"] ?: @0),
+        @"left" : @(leftOut),
+    }, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSUInteger tweetBlocks = 0;
+    for (NSArray* block in tail) {
+        if (BlockKey(block) > 0) tweetBlocks++;
+    }
+    if (useB && next >= bItems.count && tweetBlocks > next) {
         // B ran out before A did: B's next page (7.3.151: within LoadMoreBForYou's limits).
         LoadMoreBForYou(controller, [bObjects count]);
     }
@@ -2413,6 +2660,7 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     if (!sections || gUnmerging || !UnifiedActive()) return sections;
     BOOL forYou = IsForYouController(controller);
     if (!forYou && !IsFollowingController(controller)) return sections;
+    gFYRemerge = forYou && sections == objc_getAssociatedObject(controller, kOriginalSectionsKey);
     // 7.3.151: never count a row of B's as A's (see StripBLoaded).
     NSUInteger stripped = 0;
     sections = StripBLoaded(sections, &stripped);
@@ -2427,14 +2675,14 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     objc_setAssociatedObject(controller, kRecordKey, NewRecord(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSArray* result = sections;
     if (forYou) {
-        if (NFBUnifiedPartOn(@"foryou") && BForYouTimeline()) {
-            @try {
-                result = MergedForYou(controller, sections);
-            } @catch (NSException* exception) {
-                gLastForYouMerge = [NSString stringWithFormat:@"For You merge threw %@", exception.name];
-                objc_setAssociatedObject(controller, kRecordKey, NewRecord(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                result = sections;
-            }
+        BOOL useB = NFBUnifiedPartOn(@"foryou") && BForYouTimeline();
+        @try {
+            result = MergedForYou(controller, sections, useB);
+        } @catch (NSException* exception) {
+            gLastForYouMerge = [NSString stringWithFormat:@"For You merge threw %@", exception.name];
+            objc_setAssociatedObject(controller, kRecordKey, NewRecord(), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(controller, kFYStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            result = sections;
         }
     } else if (HomeView() == 2) {
         // B only: built even before B's stream is there (A's tweets never show).
@@ -4931,6 +5179,64 @@ void NFBUnifiedRetryB(void) {
 }
 
 NSString* NFBUnifiedHoldText(void);
+
+// 7.3.234: what X's streams hold against what the lists show, so a missing
+// tweet can be told apart: never loaded by X (a gap cursor), loaded but not on
+// the list, or on the list and filtered out.
+static NSString* ListsAgainstStreams(void) {
+    NSMutableString* out = [NSMutableString string];
+    [out appendFormat:@"For You: kept %lu, shown whole %lu | last: %@\nA rows kept because the filters hide B's copy: %lu",
+                      (unsigned long)gFYKept, (unsigned long)gFYWhole, gFYNote, (unsigned long)gKeptForFilter];
+    for (id controller in [gFollowingControllers allObjects]) {
+        if (IsForYouController(controller) || !IsFollowingController(controller)) continue;
+        NSMutableSet<NSNumber*>* onList = [NSMutableSet set];
+        NSUInteger rows = 0, filtered = 0;
+        NSArray* shown = objc_getAssociatedObject(controller, kShownSectionsKey);
+        for (id section in shown) {
+            if (![section isKindOfClass:[NSArray class]]) continue;
+            for (id item in section) {
+                rows++;
+                CollectStatusIDs(unwrapDataViewItem(item), onList, 0);
+            }
+        }
+        for (id section in FilteredSections(controller, FilteredTimelineSections(controller, shown ?: @[]))) {
+            if ([section isKindOfClass:[NSArray class]]) filtered += [section count];
+        }
+        [out appendFormat:@"\nFollowing list: rows %lu, after the filters %lu", (unsigned long)rows, (unsigned long)filtered];
+        NSArray* streams = @[ @"A", Getter(ControllerTimeline(controller), @"stream") ?: [NSNull null], @"B", Getter(gBTimeline, @"stream") ?: [NSNull null] ];
+        for (NSUInteger s = 0; s < streams.count; s += 2) {
+            id objects = streams[s + 1] == [NSNull null] ? nil : Getter(streams[s + 1], @"streamObjects");
+            if (![objects isKindOfClass:[NSArray class]]) {
+                [out appendFormat:@"\n%@'s stream: none", streams[s]];
+                continue;
+            }
+            NSUInteger statuses = 0, index = 0;
+            NSMutableArray<NSString*>* absent = [NSMutableArray array];
+            NSMutableArray<NSString*>* cursors = [NSMutableArray array];
+            for (id object in objects) {
+                index++;
+                if ([NSStringFromClass([object class]) containsString:@"Cursor"]) {
+                    NSString* what = [object description] ?: @"";
+                    [cursors addObject:[NSString stringWithFormat:@"at %lu %@", (unsigned long)index,
+                                                                  [what substringToIndex:MIN((NSUInteger)120, what.length)]]];
+                }
+                if (!IsStatusItem(object)) continue;
+                statuses++;
+                long long statusID = NumberGetter(object, @"statusID"), acted = ActedID(object);
+                if (![onList containsObject:@(statusID)] && !(acted > 0 && [onList containsObject:@(acted)]) &&
+                    !BoolGetter(object, @"isPromoted"))
+                    [absent addObject:[NSString stringWithFormat:@"%lld", statusID]];
+            }
+            NSUInteger show = MIN((NSUInteger)6, absent.count);
+            [out appendFormat:@"\n%@'s stream: objects %lu, tweets %lu, not on the list %lu [%@] | cursors: %@", streams[s],
+                              (unsigned long)[objects count], (unsigned long)statuses, (unsigned long)absent.count,
+                              [[absent subarrayWithRange:NSMakeRange(0, show)] componentsJoinedByString:@" "],
+                              cursors.count ? [cursors componentsJoinedByString:@" ; "] : @"none"];
+        }
+    }
+    return out;
+}
+
 NSString* NFBUnifiedHealthText(void) {
     NSMutableString* out = [NSMutableString string];
     if (!gEverActive) {
@@ -4954,6 +5260,7 @@ NSString* NFBUnifiedHealthText(void) {
     [out appendFormat:@"re-merge: top row kept %lu, waited for a scroll %lu | %@\n", (unsigned long)gAnchorKept,
                       (unsigned long)gAnchorDeferred, gAnchorNote];
     [out appendFormat:@"%@\n", NFBUnifiedHoldText()];
+    [out appendFormat:@"%@\n", ListsAgainstStreams()];
     [out appendFormat:@"%@\n", NFBUnifiedFeatureSwitchText()];
     return out;
 }
@@ -5343,6 +5650,7 @@ static void UnifiedBecameInactive(NSString* why) {
         objc_setAssociatedObject(controller, kRecordKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, kFYStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // 7.3.234
         RemoveLatePill(controller);
         objc_setAssociatedObject(controller, kModuleCacheKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -5520,6 +5828,49 @@ static id VisibleControllerForTimeline(id timeline) {
     return nil;
 }
 
+// 7.3.234: the user asked A's For You for new tweets: X's next lists are shown
+// whole. When no list comes, what waited above the shown one goes in.
+static void ForYouUserLoad(id controller) {
+    NSString* top = objc_getAssociatedObject(controller, kFYRawTopKey) ?: @"";
+    objc_setAssociatedObject(controller, kFYThawKey, @[ @(CFAbsoluteTimeGetCurrent() + 30), top ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak id weakController = controller;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strong = weakController;
+        if (strong && UnifiedActive() && ControllerVisible(strong) && [ForYouState(strong)[@"left"] integerValue] > 0) ReapplyController(strong);
+    });
+}
+
+// `object`: A's For You timeline or its stream. 2xx are the user's own loads
+// (_TFSTwitterStreamLoadSourceFromSender and the refresh menus, X 12.53); 1xx
+// are X's (101 launch, 102 back in the app).
+static void NoteForYouLoad(id object, long long source) {
+    if (!gEverActive || source < 200 || source >= 300) return;
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NoteForYouLoad(object, source);
+        });
+        return;
+    }
+    if (!UnifiedActive()) return;
+    for (id controller in [gFollowingControllers allObjects]) {
+        if (!IsForYouController(controller)) continue;
+        id timeline = ControllerTimeline(controller);
+        if (timeline == object || Getter(timeline, @"stream") == object) ForYouUserLoad(controller);
+    }
+}
+
+%hook THFHomeTimelineItemsViewController
+// The new-posts pill: X scrolls to the tweets it counted, so they have to be
+// on the list first.
+- (void)navigateToEntryID:(id)entryID forUpdateIndicator:(id)indicator {
+    if (gEverActive && UnifiedActive() && IsForYouController(self) && [ForYouState(self)[@"left"] integerValue] > 0) {
+        ForYouUserLoad(self);
+        ReapplyController(self);
+    }
+    %orig;
+}
+%end
+
 // A's timeline refreshed: B's matching timeline (Following or For You) too.
 // 7.3.151: B's Following on every refresh of A's Following, as before (the
 // user needs B's new tweets on each refresh). B's For You only when A's For
@@ -5544,6 +5895,8 @@ static void FollowARefresh(id timeline, long long source) {
             return;
         }
         if (!NFBUnifiedPartOn(@"foryou")) return;  // 7.3.185: its own switch
+        // 7.3.234: X's own refresh is not shown while the list is read, so B's list stays too.
+        if (ForYouHolding(VisibleControllerForTimeline(timeline))) return;
         gBForYouMorePages = 0;
         ForYouNewRound(@"A's For You refreshed");
         RefreshBForYou(source);
@@ -5553,11 +5906,13 @@ static void FollowARefresh(id timeline, long long source) {
 %hook TFNTwitterHomeTimeline
 
 - (void)refreshWithSource:(long long)source completion:(id)completion {
+    NoteForYouLoad(self, source);
     %orig;
     FollowARefresh(self, source);
 }
 
 - (void)refreshWithSource:(long long)source pushToHomeTweetId:(id)tweetID completion:(id)completion {
+    NoteForYouLoad(self, source);
     %orig;
     FollowARefresh(self, source);
 }
@@ -5754,6 +6109,15 @@ static void FollowBottomLoad(id stream, long long source) {
 %end
 
 %hook THFURTHomeTimelineStream
+// 7.3.234: pull to refresh and the home tab come this way (X 12.53).
+- (BOOL)loadTopWithSource:(long long)source completion:(id)completion {
+    NoteForYouLoad(self, source);
+    return %orig;
+}
+- (void)loadTopForPullToRefreshWithSource:(long long)source {
+    NoteForYouLoad(self, source);
+    %orig;
+}
 - (BOOL)loadBottomWithSource:(long long)source {
     BOOL result = %orig;
     FollowBottomLoad(self, source);
@@ -5848,6 +6212,16 @@ static void Hold(id controller, NSArray* held) {
     });
 }
 
+// 7.3.234: X's newer list is about to be shown while an older one still waits
+// (B has answered, the 0.25 s are not over): the older goes in first. It used
+// to go in after, and took the newest tweets, A's too, off the list again.
+static NSUInteger gHeldOvertaken;
+static void ReleaseHeldBefore(id controller) {
+    if (gReleasingHeld || !objc_getAssociatedObject(controller, kHeldKey)) return;
+    gHeldOvertaken++;
+    ReleaseHeld(@"a newer list came");
+}
+
 // B answered: its stream is applied a moment after the completion.
 void NFBUnifiedBAnsweredForHold(void) {
     if (!gHeldControllers.count) return;
@@ -5857,10 +6231,10 @@ void NFBUnifiedBAnsweredForHold(void) {
 }
 
 NSString* NFBUnifiedHoldText(void) {
-    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu) | last: %@ | B's late rows kept for the next list: %lu\n"
+    return [NSString stringWithFormat:@"refresh held for B: %lu (timed out %lu, overtaken by a newer list %lu) | last: %@ | B's late rows kept for the next list: %lu\n"
                                       @"B new-post pill: shown %lu, tapped %lu | last count: %@\n"
                                       @"home split (반반 보기): %@",
-                                      (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, gHeldNote, (unsigned long)gReapplyDeferred,
+                                      (unsigned long)gHeldCount, (unsigned long)gHeldTimedOut, (unsigned long)gHeldOvertaken, gHeldNote, (unsigned long)gReapplyDeferred,
                                       (unsigned long)gLateShown, (unsigned long)gLateTapped, gLateNote,
                                       [NSString stringWithFormat:@"%@ | last look: %@", gHomeSplitNote, gHomeSplitSkip]];
 }
@@ -5873,6 +6247,7 @@ NSString* NFBUnifiedHoldText(void) {
         Hold(self, @[ @"set", sections, @(restoreScrollPosition) ]);
         return;
     }
+    ReleaseHeldBefore(self);
     NSArray* shown = SectionsForController(self, sections);
     objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     %orig(shown, restoreScrollPosition);
@@ -5887,6 +6262,7 @@ NSString* NFBUnifiedHoldText(void) {
         Hold(self, @[ @"update", sections, identifiers ?: [NSNull null], @(animation), completion ? [completion copy] : [NSNull null] ]);
         return;
     }
+    ReleaseHeldBefore(self);
     NSArray* shown = SectionsForController(self, sections);
     objc_setAssociatedObject(self, kShownSectionsKey, shown, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     %orig(shown, identifiers, animation, completion);

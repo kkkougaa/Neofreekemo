@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.232",
+  "subtitle": "NeoFreeBird version 7.3.233",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.232",
+      "subtitle": "NeoFreeBird version 7.3.233",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.232",
-          "buildVersion": "232",
-          "date": "2026-12-20T08:18:21Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.232/NeoFreeBird-Twitter-sideloaded_7.3.232_12.53.ipa",
-          "size": 294248816,
+          "version": "7.3.233",
+          "buildVersion": "233",
+          "date": "2026-12-22T00:52:12Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.233/NeoFreeBird-Twitter-sideloaded_7.3.233_12.53.ipa",
+          "size": 294260947,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드에서 버벅이던 걸 줄였어요(A 미리 불러오기를 덜 하고, B와 서로 꼬리 물며 불러오던 걸 끊었어요)."
+          "localizedDescription": "B 글이 늦게 오면 위쪽에 \"B 새 글 N개\" 알약이 뜨고, 누르면 끼워 넣어요. 새로고침이 B를 기다리는 시간은 최대 2초로 줄었어요. B 알림 숫자는 X 서버의 실제 숫자로 보여 줘요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.232",
-      "versionDate": "2026-12-20T08:18:21Z",
-      "versionDescription": "통합 모드에서 버벅이던 걸 줄였어요(A 미리 불러오기를 덜 하고, B와 서로 꼬리 물며 불러오던 걸 끊었어요).",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.232/NeoFreeBird-Twitter-sideloaded_7.3.232_12.53.ipa",
-      "size": 294248816
+      "version": "7.3.233",
+      "versionDate": "2026-12-22T00:52:12Z",
+      "versionDescription": "B 글이 늦게 오면 위쪽에 \"B 새 글 N개\" 알약이 뜨고, 누르면 끼워 넣어요. 새로고침이 B를 기다리는 시간은 최대 2초로 줄었어요. B 알림 숫자는 X 서버의 실제 숫자로 보여 줘요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.233/NeoFreeBird-Twitter-sideloaded_7.3.233_12.53.ipa",
+      "size": 294260947
     }
   ]
 }

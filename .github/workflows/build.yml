@@ -63,15 +63,25 @@ on:
         default: ""
         required: false
         type: string
+      runner:
+        description: "Mac to build on (another one when GitHub has no macos-latest free)"
+        default: macos-latest
+        required: false
+        type: choice
+        options:
+          - macos-latest
+          - macos-26
+          - macos-15
+          - macos-15-intel
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build Tweak
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     permissions:
       contents: write
 

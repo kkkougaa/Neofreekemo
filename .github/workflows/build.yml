@@ -95,9 +95,11 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          # The Intel image links openssl@1.1, which fails the link of ldid's openssl@3.
-          if [ "$(uname -m)" = x86_64 ]; then brew unlink openssl@1.1 || true; fi
-          brew install make dpkg ldid
+          # On the Intel image brew ends with an error only because /usr/local/bin/openssl
+          # is taken (openssl@1.1), with everything installed: go by the tools themselves.
+          brew install make dpkg ldid || echo "brew reported an error; checking the tools"
+          command -v gmake && command -v dpkg-deb && command -v ldid
+          ldid 2>&1 | head -n 3
 
       - name: Add GNU Make to PATH
         run: |

@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.234",
+  "subtitle": "NeoFreeBird version 7.3.235",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.234",
+      "subtitle": "NeoFreeBird version 7.3.235",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.234",
-          "buildVersion": "234",
-          "date": "2026-12-23T07:49:02Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.234/NeoFreeBird-Twitter-sideloaded_7.3.234_12.53.ipa",
-          "size": 294270604,
+          "version": "7.3.235",
+          "buildVersion": "235",
+          "date": "2026-12-23T11:26:30Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.235/NeoFreeBird-Twitter-sideloaded_7.3.235_12.53.ipa",
+          "size": 294278968,
           "minOSVersion": "15.0",
-          "localizedDescription": "통합 모드: 추천 탭이 직접 새로고침하기 전까지 그대로 유지돼요. 팔로잉 탭에서 새 트윗이 사라질 수 있던 문제를 고쳤어요."
+          "localizedDescription": "통합 모드 팔로잉 탭에서 읽고 있는 글 사이로 새 글이 끼어들지 않게 했어요. 늦게 온 B 글은 \"B 새 글\" 버튼을 누르거나 새로고침하면 들어가요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.234",
-      "versionDate": "2026-12-23T07:49:02Z",
-      "versionDescription": "통합 모드: 추천 탭이 직접 새로고침하기 전까지 그대로 유지돼요. 팔로잉 탭에서 새 트윗이 사라질 수 있던 문제를 고쳤어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.234/NeoFreeBird-Twitter-sideloaded_7.3.234_12.53.ipa",
-      "size": 294270604
+      "version": "7.3.235",
+      "versionDate": "2026-12-23T11:26:30Z",
+      "versionDescription": "통합 모드 팔로잉 탭에서 읽고 있는 글 사이로 새 글이 끼어들지 않게 했어요. 늦게 온 B 글은 \"B 새 글\" 버튼을 누르거나 새로고침하면 들어가요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.235/NeoFreeBird-Twitter-sideloaded_7.3.235_12.53.ipa",
+      "size": 294278968
     }
   ]
 }

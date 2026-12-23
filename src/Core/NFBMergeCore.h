@@ -51,6 +51,18 @@ enum { NFB_SHOWN_GONE = -1, NFB_SHOWN_OURS = -2, NFB_SHOWN_PLAIN = -3 };
 size_t NFBFreezePlan(const int* shown, size_t shownCount, const unsigned char* keyed, size_t rawCount, int dropGone,
                      long* out, size_t* tailAt);
 
+// Following (7.3.235): nothing goes in between the rows being read. `keep` are
+// the blocks of the new merged list that are on screen or above it, in the
+// order they are shown in (each index once). `kind[i]` says what block i of the
+// new list is. Writes the list to show to `out` (room for `count`) and sets
+// `held[i]` for blocks of ours that wait. The kept blocks stay together in
+// their order. Newer ones go above only when A has new ones there too; a new
+// block of A's inside goes right above A's next kept block (a filled gap), or
+// under everything kept when there is none (A's next page among B's rows).
+enum { NFB_BLOCK_OURS = 1, NFB_BLOCK_SHOWN = 2, NFB_BLOCK_PLAIN = 4 };
+size_t NFBStablePlan(const size_t* keep, size_t keepCount, const unsigned char* kind, size_t count, long* out,
+                     unsigned char* held);
+
 #ifdef __cplusplus
 }
 #endif

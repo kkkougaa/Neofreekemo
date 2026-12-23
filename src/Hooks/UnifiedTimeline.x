@@ -2655,6 +2655,253 @@ static const void* kDeferredKey = &kDeferredKey;  // 7.3.195: B came late while 
 static const void* kBNewestKey = &kBNewestKey;
 static void NoteBNewest(id controller);
 static void RemoveLatePill(id controller);
+static void ShowLatePillSoon(id controller);
+
+// MARK: - Following: nothing goes in between the rows being read (7.3.235)
+//
+// The user: "tweets suddenly drop in, that's not right". 7.3.195 kept B's late
+// tweets back, but only from our own re-merge: any list X handed over (a page,
+// a small update) mixed them in from scratch, among the rows on screen. And
+// where B's older tweets stand under A's last row (7.3.231), A's next page
+// went in between them while they were read.
+// Now what is on screen and above it stays together in its order. Below it
+// everything takes its own place. B's late tweets that belong further up wait
+// behind the "B 새 글" pill; A's next page goes in right under the screen
+// (NFBStablePlan). The whole list is made afresh when the user refreshes, taps
+// the pill or changes the view, and when A has new tweets with the list at its top.
+
+static const void* kSteadyViewKey = &kSteadyViewKey;    // pair and view of the last merge
+static const void* kSteadyWholeKey = &kSteadyWholeKey;  // the next merge is shown whole (pill, view)
+static const void* kSteadyThawKey = &kSteadyThawKey;    // the user refreshed: until when
+static const void* kSteadyWaitKey = &kSteadyWaitKey;    // B's tweets that wait
+static NSUInteger gSteadyKept, gSteadyWhole, gSteadyHeld, gSteadyUnder;
+static NSString* gSteadyNote = @"-";
+
+NSString* NFBUnifiedSteadyText(void) {
+    return [NSString stringWithFormat:@"Following kept steady: %lu lists, shown whole %lu | last: %@ | in all: B's kept waiting %lu, A's put under the screen %lu",
+                                      (unsigned long)gSteadyKept, (unsigned long)gSteadyWhole, gSteadyNote, (unsigned long)gSteadyHeld,
+                                      (unsigned long)gSteadyUnder];
+}
+
+// Blocks() of a merged list: a module of A's and one of B's that touch are two.
+static NSArray<NSArray*>* MergedBlocks(NSArray* items) {
+    NSMutableArray<NSArray*>* result = [NSMutableArray array];
+    for (NSArray* block in Blocks(items)) {
+        NSMutableArray* part = [NSMutableArray array];
+        NSString* conversation = nil;
+        BOOL partIsB = NO;
+        for (id item in block) {
+            BOOL isB = IsBRow(item);
+            NSString* own = ConversationEntryKey(unwrapDataViewItem(item));
+            if (part.count && (isB != partIsB || (own && conversation && ![own isEqualToString:conversation]))) {
+                [result addObject:part];
+                part = [NSMutableArray array];
+                conversation = nil;
+            }
+            partIsB = isB;
+            conversation = own ?: conversation;
+            [part addObject:item];
+        }
+        if (part.count) [result addObject:part];
+    }
+    return result;
+}
+
+static NSString* SteadyIdentity(NSArray* block) {
+    NSString* identity = BlockIdentity(block);
+    if (identity) return identity;
+    id model = unwrapDataViewItem(block.firstObject);
+    id entryID = Getter(model, @"entryID");
+    return [entryID isKindOfClass:[NSString class]] && [entryID length] ? entryID : NSStringFromClass([model class]);
+}
+
+static NSMutableSet<NSNumber*>* ActedIDsOf(NSArray* block) {
+    NSMutableSet<NSNumber*>* ids = [NSMutableSet set];
+    for (id item in block) {
+        id model = unwrapDataViewItem(item);
+        if (IsStatusItem(model) && ActedID(model) > 0) [ids addObject:@(ActedID(model))];
+    }
+    return ids;
+}
+
+// How many of `items` (the list as it was given to X) go down to the last row
+// on screen. By X's own item for the row: the filters may have hidden some.
+static NSUInteger CountToLastVisible(id controller, UITableView* table, NSArray* items) {
+    SEL itemAt = @selector(itemAtIndexPath:);
+    if (![controller respondsToSelector:itemAt]) return 0;
+    NSArray<NSIndexPath*>* visible = [table.indexPathsForVisibleRows sortedArrayUsingSelector:@selector(compare:)];
+    for (NSIndexPath* path in visible.reverseObjectEnumerator) {
+        id item = ((id (*)(id, SEL, id))objc_msgSend)(controller, itemAt, path);
+        if (!item) continue;
+        id model = unwrapDataViewItem(item);
+        for (NSUInteger i = items.count; i-- > 0;) {
+            if (items[i] == item || unwrapDataViewItem(items[i]) == model) return i + 1;
+        }
+    }
+    return 0;
+}
+
+static NSArray* SteadySections(id controller, NSArray* given, NSArray* merged, BOOL ours) {
+    NSString* view = [NSString stringWithFormat:@"%@|%ld", gPairKey ?: @"-", (long)HomeView()];
+    BOOL sameView = [view isEqual:objc_getAssociatedObject(controller, kSteadyViewKey)];
+    BOOL asked = objc_getAssociatedObject(controller, kSteadyWholeKey) != nil;
+    NSNumber* thaw = objc_getAssociatedObject(controller, kSteadyThawKey);
+    objc_setAssociatedObject(controller, kSteadyViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(controller, kSteadyWholeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(controller, kSteadyWaitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSArray* (^whole)(NSString*) = ^NSArray*(NSString* why) {
+        gSteadyWhole++;
+        gSteadyNote = [@"shown whole: " stringByAppendingString:why];
+        return merged;
+    };
+    if (HomeView() == 2) return merged;
+    if (!sameView) return whole(@"first list of this view");
+    if (asked) return whole(@"asked for (pill or view)");
+    NSUInteger target = NSNotFound, best = 0;
+    for (NSUInteger i = 0; i < merged.count; i++) {
+        if ([merged[i] isKindOfClass:[NSArray class]] && [merged[i] count] > best) {
+            best = [merged[i] count];
+            target = i;
+        }
+    }
+    NSArray* shownSections = objc_getAssociatedObject(controller, kShownSectionsKey);
+    UITableView* table = DataTable(controller);
+    if (target == NSNotFound || target >= shownSections.count || target >= given.count || !table ||
+        ![shownSections[target] isKindOfClass:[NSArray class]] || ![given[target] isKindOfClass:[NSArray class]]) {
+        return whole(@"nothing shown before");
+    }
+    NSArray* shownItems = shownSections[target];
+    NSUInteger down = CountToLastVisible(controller, table, shownItems);
+    if (!down) return whole(@"no row on screen");
+
+    // The blocks down to the last tweet on screen, and all that is on the list.
+    NSArray<NSArray*>* shown = MergedBlocks(shownItems);
+    NSMutableSet<NSString*>* onList = [NSMutableSet set];
+    NSUInteger prefix = 0, passed = 0;
+    for (NSUInteger j = 0; j < shown.count; j++) {
+        [onList addObject:SteadyIdentity(shown[j])];
+        if (passed < down && BlockKey(shown[j]) > 0) prefix = j + 1;
+        passed += shown[j].count;
+    }
+    NSMutableArray<NSArray*>* blocks = [MergedBlocks(merged[target]) mutableCopy];
+
+    // A's row on screen that this merge left off for a late row of B's with the
+    // same tweet: A's stays, B's is not shown a second time.
+    NSMutableSet<NSString*>* names = [NSMutableSet set];
+    for (NSArray* block in blocks) [names addObject:SteadyIdentity(block)];
+    NSMutableDictionary<NSString*, NSArray*>* givenBlocks = nil;
+    NSMutableDictionary<NSString*, NSArray*>* back = [NSMutableDictionary dictionary];
+    NSMutableSet<NSNumber*>* backIDs = [NSMutableSet set];
+    for (NSUInteger j = 0; j < prefix; j++) {
+        NSString* identity = SteadyIdentity(shown[j]);
+        if ([names containsObject:identity] || IsBRow(shown[j].firstObject) || BlockKey(shown[j]) <= 0) continue;
+        if (!givenBlocks) {
+            givenBlocks = [NSMutableDictionary dictionary];
+            for (NSArray* block in Blocks(given[target])) givenBlocks[SteadyIdentity(block)] = block;
+        }
+        if (!givenBlocks[identity]) continue;  // X took it off
+        back[identity] = givenBlocks[identity];
+        [backIDs unionSet:ActedIDsOf(givenBlocks[identity])];
+    }
+    if (back.count) {
+        for (NSUInteger i = blocks.count; i-- > 0;) {
+            if (IsBRow(blocks[i].firstObject) && [ActedIDsOf(blocks[i]) intersectsSet:backIDs]) [blocks removeObjectAtIndex:i];
+        }
+        NSString* above = nil;
+        for (NSUInteger j = 0; j < prefix; j++) {
+            NSString* identity = SteadyIdentity(shown[j]);
+            if (back[identity]) {
+                NSUInteger at = 0;
+                for (NSUInteger i = 0; above && i < blocks.count; i++) {
+                    if ([SteadyIdentity(blocks[i]) isEqualToString:above]) {
+                        at = i + 1;
+                        break;
+                    }
+                }
+                [blocks insertObject:back[identity] atIndex:at];
+                [back removeObjectForKey:identity];
+                above = identity;
+            } else if ([names containsObject:identity]) {
+                above = identity;
+            }
+        }
+    }
+
+    NSUInteger count = blocks.count;
+    NSMutableDictionary<NSString*, NSNumber*>* places = [NSMutableDictionary dictionary];
+    unsigned char* kind = calloc(count + 1, 1);
+    unsigned char* held = calloc(count + 1, 1);
+    size_t* keep = calloc(prefix + 1, sizeof(size_t));
+    long* plan = calloc(count + 1, sizeof(long));
+    for (NSUInteger i = 0; i < count; i++) {
+        NSString* identity = SteadyIdentity(blocks[i]);
+        if (!places[identity]) places[identity] = @(i);
+        if (IsBRow(blocks[i].firstObject)) kind[i] |= NFB_BLOCK_OURS;
+        if (BlockKey(blocks[i]) <= 0) kind[i] |= NFB_BLOCK_PLAIN;
+        else if ([onList containsObject:identity]) kind[i] |= NFB_BLOCK_SHOWN;
+    }
+    size_t kept = 0;
+    size_t top = count;
+    for (NSUInteger j = 0; j < prefix; j++) {
+        NSString* identity = SteadyIdentity(shown[j]);
+        NSNumber* place = places[identity];
+        if (!place) continue;
+        [places removeObjectForKey:identity];
+        keep[kept++] = place.unsignedIntegerValue;
+        top = MIN(top, (size_t)place.unsignedIntegerValue);
+    }
+    BOOL newOnTop = NO;
+    for (size_t i = 0; i < top && kept; i++) {
+        if (!(kind[i] & (NFB_BLOCK_OURS | NFB_BLOCK_SHOWN | NFB_BLOCK_PLAIN))) newOnTop = YES;
+    }
+    BOOL atTop = table.contentOffset.y + table.adjustedContentInset.top <= 1 && !table.isTracking && !table.isDragging;
+    NSString* why = nil;
+    if (kept * 2 < prefix) why = @"X replaced the list";
+    else if (!ours && thaw && CFAbsoluteTimeGetCurrent() < thaw.doubleValue) why = @"the user refreshed";
+    else if (!ours && newOnTop && atTop) why = @"new tweets of A's, list at its top";
+    if (newOnTop && !ours) objc_setAssociatedObject(controller, kSteadyThawKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSArray* result = nil;
+    if (why) {
+        result = whole(why);
+    } else {
+        size_t n = NFBStablePlan(keep, kept, kind, count, plan, held);
+        NSMutableArray* items = [NSMutableArray array];
+        size_t lastKept = 0, highest = 0;
+        for (size_t j = 0; j < kept; j++) highest = MAX(highest, keep[j]);
+        NSUInteger under = 0;
+        for (size_t k = 0; k < n; k++) {
+            size_t i = (size_t)plan[k];
+            [items addObjectsFromArray:blocks[i]];
+            if (kept && i == keep[kept - 1]) lastKept = k + 1;
+            else if (lastKept && i < highest && !(kind[i] & NFB_BLOCK_SHOWN)) under++;
+        }
+        NSMutableArray* waiting = [NSMutableArray array];
+        for (NSUInteger i = 0; i < count; i++) {
+            if (!held[i]) continue;
+            // A conversation counts once.
+            for (id item in blocks[i]) {
+                id model = unwrapDataViewItem(item);
+                if (!IsStatusItem(model)) continue;
+                [waiting addObject:model];
+                break;
+            }
+        }
+        if (waiting.count) objc_setAssociatedObject(controller, kSteadyWaitKey, waiting, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        gSteadyKept++;
+        gSteadyHeld += waiting.count;
+        gSteadyUnder += under;
+        gSteadyNote = [NSString stringWithFormat:@"blocks kept %zu, B's waiting %lu, A's put under the screen %lu", kept,
+                                                 (unsigned long)waiting.count, (unsigned long)under];
+        NSMutableArray* sections = [merged mutableCopy];
+        sections[target] = items;
+        result = sections;
+    }
+    free(kind);
+    free(held);
+    free(keep);
+    free(plan);
+    return result;
+}
 
 static NSArray* SectionsForController(id controller, NSArray* sections) {
     if (!sections || gUnmerging || !UnifiedActive()) return sections;
@@ -2665,10 +2912,10 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
     NSUInteger stripped = 0;
     sections = StripBLoaded(sections, &stripped);
     if (stripped) UnifiedLog([NSString stringWithFormat:@"%lu of B's rows were in the sections handed over; taken out", (unsigned long)stripped]);
+    BOOL ours = sections == objc_getAssociatedObject(controller, kOriginalSectionsKey);  // our re-merge, not X's list
     objc_setAssociatedObject(controller, kOriginalSectionsKey, sections, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    RemoveLatePill(controller);  // 7.3.233: B's late rows go in with this list
     if (!gFollowingControllers) gFollowingControllers = [NSHashTable weakObjectsHashTable];
     [gFollowingControllers addObject:controller];
     // This merge's marks replace the controller's last ones, whatever happens.
@@ -2712,7 +2959,22 @@ static NSArray* SectionsForController(id controller, NSArray* sections) {
         [gMergeHistory addObject:[NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:[NSDate date]], gLastMerge]];
         while (gMergeHistory.count > 6) [gMergeHistory removeObjectAtIndex:0];
     }
-    if (!forYou) NoteBNewest(controller);
+    if (!forYou) {
+        @try {
+            result = SteadySections(controller, sections, result, ours);
+        } @catch (NSException* exception) {
+            gSteadyNote = [NSString stringWithFormat:@"threw %@; shown whole", exception.name];
+            objc_setAssociatedObject(controller, kSteadyWaitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NoteBNewest(controller);
+        // 7.3.233: B's late rows went in with this list; 7.3.235: or still wait.
+        if ([objc_getAssociatedObject(controller, kSteadyWaitKey) count]) {
+            objc_setAssociatedObject(controller, kDeferredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            ShowLatePillSoon(controller);
+        } else {
+            RemoveLatePill(controller);
+        }
+    }
     RebuildMarks();
     NoteGuard();
     return result;
@@ -2892,8 +3154,17 @@ static void NoteBNewest(id controller) {
 }
 
 static NSUInteger LateBCount(id controller) {
+    // 7.3.235: the ones the last merge kept waiting. What follows counts only
+    // what came after that merge, so none counts twice.
+    NSUInteger waiting = 0;
+    NSArray* held = objc_getAssociatedObject(controller, kSteadyWaitKey);
+    if (held.count) {
+        for (id section in FilteredTimelineSections(controller, @[ held ])) {
+            if ([section isKindOfClass:[NSArray class]]) waiting += [section count];
+        }
+    }
     long long newest = [objc_getAssociatedObject(controller, kBNewestKey) longLongValue];
-    if (newest <= 0) return 0;
+    if (newest <= 0) return waiting;
     NSMutableSet<NSNumber*>* known = [NSMutableSet set];
     if (HomeView() != 2) {
         for (NSArray* section in objc_getAssociatedObject(controller, kOriginalSectionsKey)) {
@@ -2917,8 +3188,8 @@ static NSUInteger LateBCount(id controller) {
             break;  // a conversation counts once
         }
     }
-    if (!fresh.count) return 0;
-    NSUInteger count = 0;
+    if (!fresh.count) return waiting;
+    NSUInteger count = waiting;
     for (id section in FilteredTimelineSections(controller, @[ fresh ])) {
         if ([section isKindOfClass:[NSArray class]]) count += [section count];
     }
@@ -2988,6 +3259,7 @@ static void ScrollListToTop(id controller) {
     NFBHapticCommit();
     UITableView* table = DataTable(controller);
     if (table.isDecelerating) [table setContentOffset:table.contentOffset animated:NO];
+    objc_setAssociatedObject(controller, kSteadyWholeKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // 7.3.235
     ReapplyController(controller);
     // Still marked: the list was gliding, and the merge comes 0.6 s later.
     BOOL waiting = objc_getAssociatedObject(controller, kDeferredKey) != nil;
@@ -5260,6 +5532,7 @@ NSString* NFBUnifiedHealthText(void) {
     [out appendFormat:@"re-merge: top row kept %lu, waited for a scroll %lu | %@\n", (unsigned long)gAnchorKept,
                       (unsigned long)gAnchorDeferred, gAnchorNote];
     [out appendFormat:@"%@\n", NFBUnifiedHoldText()];
+    [out appendFormat:@"%@\n", NFBUnifiedSteadyText()];
     [out appendFormat:@"%@\n", ListsAgainstStreams()];
     [out appendFormat:@"%@\n", NFBUnifiedFeatureSwitchText()];
     return out;
@@ -5651,6 +5924,8 @@ static void UnifiedBecameInactive(NSString* why) {
         objc_setAssociatedObject(controller, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kDeferredKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(controller, kFYStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // 7.3.234
+        objc_setAssociatedObject(controller, kSteadyViewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // 7.3.235
+        objc_setAssociatedObject(controller, kSteadyWaitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         RemoveLatePill(controller);
         objc_setAssociatedObject(controller, kModuleCacheKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -5853,9 +6128,14 @@ static void NoteForYouLoad(id object, long long source) {
     }
     if (!UnifiedActive()) return;
     for (id controller in [gFollowingControllers allObjects]) {
-        if (!IsForYouController(controller)) continue;
         id timeline = ControllerTimeline(controller);
-        if (timeline == object || Getter(timeline, @"stream") == object) ForYouUserLoad(controller);
+        if (timeline != object && Getter(timeline, @"stream") != object) continue;
+        if (IsForYouController(controller)) {
+            ForYouUserLoad(controller);
+        } else {
+            // 7.3.235: the Following list the user asked for is shown whole.
+            objc_setAssociatedObject(controller, kSteadyThawKey, @(CFAbsoluteTimeGetCurrent() + 8), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
 }
 

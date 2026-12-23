@@ -8,6 +8,7 @@
 #include "NFBMergeCore.h"
 
 #include <limits.h>
+#include <stdlib.h>
 
 long long NFBMergePlaces(const long long* keys, size_t count, long long* places) {
     for (size_t i = 0; i < count; i++) {
@@ -121,5 +122,56 @@ size_t NFBFreezePlan(const int* shown, size_t shownCount, const unsigned char* k
     for (size_t i = from; i < rawCount; i++) {
         out[n++] = (long)i;
     }
+    return n;
+}
+
+size_t NFBStablePlan(const size_t* keep, size_t keepCount, const unsigned char* kind, size_t count, long* out,
+                     unsigned char* held) {
+    enum { REST, KEPT, HEAD, GAP, HELD };
+    size_t n = 0;
+    size_t first = count, last = 0;
+    unsigned char* place = calloc(count + 1, 1);
+    size_t* before = calloc(count + 1, sizeof(size_t));
+    for (size_t j = 0; j < keepCount; j++) {
+        place[keep[j]] = KEPT;
+        if (keep[j] < first) first = keep[j];
+        if (keep[j] > last) last = keep[j];
+    }
+    int newOnTop = 0;
+    for (size_t i = 0; i < first && keepCount; i++) {
+        if (!(kind[i] & (NFB_BLOCK_OURS | NFB_BLOCK_SHOWN | NFB_BLOCK_PLAIN))) newOnTop = 1;
+    }
+    size_t next = count;  // A's next kept block below
+    for (size_t i = count; keepCount && i-- > 0;) {
+        int ours = kind[i] & NFB_BLOCK_OURS;
+        if (place[i] == KEPT) {
+            if (!ours) next = i;
+        } else if (i > last || (kind[i] & NFB_BLOCK_SHOWN)) {
+            place[i] = REST;
+        } else if (i < first) {
+            place[i] = ours && !newOnTop ? HELD : HEAD;
+        } else if (ours) {
+            place[i] = HELD;
+        } else if (next < count) {
+            place[i] = GAP;
+            before[i] = next;
+        }
+    }
+    for (size_t i = 0; i < count; i++) {
+        held[i] = place[i] == HELD;
+        if (place[i] == HEAD) out[n++] = (long)i;
+    }
+    for (size_t j = 0; j < keepCount; j++) {
+        // Filled gaps sit just above the block they lead up to.
+        for (size_t i = 0; i < keep[j]; i++) {
+            if (place[i] == GAP && before[i] == keep[j]) out[n++] = (long)i;
+        }
+        out[n++] = (long)keep[j];
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (place[i] == REST) out[n++] = (long)i;
+    }
+    free(place);
+    free(before);
     return n;
 }

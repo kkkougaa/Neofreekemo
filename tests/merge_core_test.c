@@ -131,7 +131,53 @@ static void TestFreeze(void) {
     CheckPlan("loader", (int[]){-1, -1, -3}, 3, loader, 1, 0, (long[]){-1, -2, 0}, 3, 2);
 }
 
+static void CheckStable(const char* name, const size_t* keep, size_t keepCount, const unsigned char* kind, size_t count,
+                        const long* want, size_t wantCount, const unsigned char* wantHeld) {
+    long out[16];
+    unsigned char held[16];
+    size_t n = NFBStablePlan(keep, keepCount, kind, count, out, held);
+    CHECK(n == wantCount, "%s: %zu blocks", name, n);
+    size_t heldCount = 0;
+    for (size_t i = 0; i < n && i < wantCount; i++) {
+        CHECK(out[i] == want[i], "%s: out[%zu] = %ld, not %ld", name, i, out[i], want[i]);
+    }
+    for (size_t i = 0; i < count; i++) {
+        CHECK(held[i] == wantHeld[i], "%s: held[%zu] = %d", name, i, held[i]);
+        heldCount += held[i];
+    }
+    // Nothing is lost: a block is on the list or waits.
+    CHECK(n + heldCount == count, "%s: %zu + %zu of %zu", name, n, heldCount, count);
+}
+
+static void TestStable(void) {
+    enum { A = 0, B = NFB_BLOCK_OURS, S = NFB_BLOCK_SHOWN, BS = B | S, P = NFB_BLOCK_PLAIN };
+    // The same list again.
+    CheckStable("same", (size_t[]){0, 1}, 2, (unsigned char[]){S, BS, S, P}, 4, (long[]){0, 1, 2, 3}, 4,
+                (unsigned char[]){0, 0, 0, 0});
+    // B's late tweets: those among the rows on screen wait, those below go in.
+    CheckStable("late B", (size_t[]){1, 3}, 2, (unsigned char[]){B, S, B, S, B, S}, 6, (long[]){1, 3, 4, 5}, 4,
+                (unsigned char[]){1, 0, 1, 0, 0, 0});
+    // A has new ones on top: B's go up with them, the rest stays as it was.
+    CheckStable("new top", (size_t[]){2, 4}, 2, (unsigned char[]){A, B, S, B, S}, 5, (long[]){0, 1, 2, 4}, 4,
+                (unsigned char[]){0, 0, 0, 1, 0});
+    // A's next page belongs among B's rows on screen: it goes under them.
+    CheckStable("next page", (size_t[]){0, 1, 3}, 3, (unsigned char[]){S, BS, A, BS, A, BS, P}, 7,
+                (long[]){0, 1, 3, 2, 4, 5, 6}, 7, (unsigned char[]){0, 0, 0, 0, 0, 0, 0});
+    // The reader opened a gap in A's list: it fills where it was.
+    CheckStable("gap", (size_t[]){0, 1, 4}, 3, (unsigned char[]){S, BS, A, A, S, S}, 6, (long[]){0, 1, 2, 3, 4, 5}, 6,
+                (unsigned char[]){0, 0, 0, 0, 0, 0});
+    // Rows put under the screen earlier keep the order they are shown in.
+    CheckStable("order on screen", (size_t[]){0, 2, 1}, 3, (unsigned char[]){S, S, BS, S}, 4, (long[]){0, 2, 1, 3}, 4,
+                (unsigned char[]){0, 0, 0, 0});
+    // One further down that is already on the list never waits.
+    CheckStable("already shown", (size_t[]){0, 2}, 2, (unsigned char[]){S, BS, BS}, 3, (long[]){0, 2, 1}, 3,
+                (unsigned char[]){0, 0, 0});
+    // Nothing kept: the new list as it is.
+    CheckStable("none", NULL, 0, (unsigned char[]){B, A}, 2, (long[]){0, 1}, 2, (unsigned char[]){0, 0});
+}
+
 int main(void) {
+    TestStable();
     TestFreeze();
     TestOrderedPlaces();
     TestOddOldKeyDoesNotDropBottom();

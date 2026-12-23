@@ -94,7 +94,10 @@ jobs:
           submodules: recursive
 
       - name: Install Dependencies
-        run: brew install make dpkg ldid
+        run: |
+          # The Intel image links openssl@1.1, which fails the link of ldid's openssl@3.
+          if [ "$(uname -m)" = x86_64 ]; then brew unlink openssl@1.1 || true; fi
+          brew install make dpkg ldid
 
       - name: Add GNU Make to PATH
         run: |

@@ -273,12 +273,28 @@ static NSString* AccountTitle(id account) {
 }
 
 static NSString* ProbedImageString(id account);
+static NSString* ProfileImageString(id value);
 
 static NSURL* AccountImageURL(id account) {
     if (!account) {
         return nil;
     }
     id user = ObjectProp(account, @"user");
+    // 7.3.236: X 12.53 has none of the names below; the address is
+    // -[TFNTwitterCanonicalUser profileImageMediaEntity].mediaURL (X's own avatar
+    // refresh reads it there). Without it a picture, once kept, never changed.
+    NSString* current = ProfileImageString(ObjectProp(ObjectProp(user, @"profileImageMediaEntity"), @"mediaURL"));
+    if (current.length > 0) {
+        // 200 px, one of X's own sizes: a dock circle is about 60 pt.
+        current = [current stringByReplacingOccurrencesOfString:@"_normal." withString:@"_200x200."];
+        if ([current hasPrefix:@"http://"]) {
+            current = [@"https://" stringByAppendingString:[current substringFromIndex:7]];
+        }
+        NSURL* url = [NSURL URLWithString:current];
+        if (url) {
+            return url;
+        }
+    }
     for (id source in @[ user ?: [NSNull null], account ]) {
         if (source == [NSNull null]) {
             continue;
@@ -381,6 +397,10 @@ static NSString* ProbedImageString(id account) {
             continue;
         }
         for (NSString* name in GettersMatching(source, @[ @"image", @"avatar" ])) {
+            // The badge of the company an account belongs to, not its picture.
+            if ([name isEqualToString:@"designatorImageUrl"]) {
+                continue;
+            }
             NSString* string = ProfileImageString(ObjectProp(source, name));
             if (string) {
                 ProbeNote([NSString stringWithFormat:@"image: -[%@ %@]", NSStringFromClass([source class]), name]);
@@ -842,6 +862,8 @@ static void StoreAvatar(NSString* key, NSData* data, UIImage* image, NSString* s
     SaveAvatarIndex();
 }
 
+static NSUInteger gAvatarsRenewed;  // pictures downloaded since the start, for the dump
+
 // Hands back the stored picture right away, then a fresh one only if the
 // account's picture address differs from the one the stored file came from.
 // `done` runs on the main thread, once or twice.
@@ -875,10 +897,42 @@ static void LoadAvatar(id account, void (^done)(UIImage* image)) {
                                                          error.localizedDescription ?: @"no image data"]);
                     return;
                 }
+                // The address changed while this was on its way: the newer one wins.
+                if (![AccountImageURL(account).absoluteString isEqualToString:source]) {
+                    return;
+                }
+                gAvatarsRenewed++;
                 StoreAvatar(key, data, image, source);
                 done(image);
             });
         }] resume];
+}
+
+// 7.3.236: a picture changed on another device is only known once the account's
+// user is read again. This is X's own read, made as that same account and kept
+// by X to one per few minutes (X does it for accounts not in use, too, but
+// seldom). The block's arguments are not used.
+static void RenewAvatar(id account, void (^done)(UIImage* image)) {
+    SEL refresh = NSSelectorFromString(@"refreshMyUserIfNecessaryWithCompletion:");
+    Method method = account ? class_getInstanceMethod(object_getClass(account), refresh) : NULL;
+    const char* types = method ? method_getTypeEncoding(method) : NULL;
+    if (!types || strcmp(types, "v24@0:8@?16") != 0) {
+        return;
+    }
+    NSString* before = AccountImageURL(account).absoluteString;
+    void (^completion)(void) = ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSString* now = AccountImageURL(account).absoluteString;
+            if (now && ![now isEqualToString:before]) {
+                LoadAvatar(account, done);
+            }
+        });
+    };
+    @try {
+        ((void (*)(id, SEL, id))objc_msgSend)(account, refresh, completion);
+    } @catch (NSException* exception) {
+        ProbeNote([NSString stringWithFormat:@"image: asking for the user threw %@", exception.name]);
+    }
 }
 
 // MARK: - Unread numbers from the side drawer
@@ -965,7 +1019,9 @@ static NSString* PictureID(NSString* address) {
         return nil;
     }
     NSString* rest = [address substringFromIndex:NSMaxRange(range)];
-    return [rest componentsSeparatedByString:@"/"].firstObject;
+    NSString* picture = [rest componentsSeparatedByString:@"/"].firstObject;
+    // The default picture has no number and is the same for many accounts.
+    return picture.length > 0 && picture.longLongValue > 0 ? picture : nil;
 }
 
 static NSString* DrawerAvatarKey(UIView* avatar, NSArray* accounts, NSString** how) {
@@ -1955,6 +2011,10 @@ static BOOL gCaughtMoved = NO;
 static NSString* gBubbleLog = @"(no account sheet seen)";
 
 NSString* NFBAccountBubblesDebugText(void) {
+    NSUInteger addresses = 0;
+    for (id account in TwitterAccounts()) {
+        addresses += AccountImageURL(account) != nil;
+    }
     NFBWeakView* known = nil;
     for (UIWindow* window in UIApplication.sharedApplication.windows) {
         NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:window];
@@ -1971,8 +2031,8 @@ NSString* NFBAccountBubblesDebugText(void) {
             [queue addObjectsFromArray:view.subviews];
         }
     }
-    return [NSString stringWithFormat:@"on=%d accounts=%lu pressHost=%@ last=%@%c%@", BubblesOn(),
-                                      (unsigned long)TwitterAccounts().count,
+    return [NSString stringWithFormat:@"on=%d accounts=%lu pictures: address known %lu, downloaded %lu | pressHost=%@ last=%@%c%@", BubblesOn(),
+                                      (unsigned long)TwitterAccounts().count, (unsigned long)addresses, (unsigned long)gAvatarsRenewed,
                                       known.view ? NSStringFromClass(known.view.class) : @"(none)", gBubbleLog, 10,
                                       gProbeLog.count ? [gProbeLog componentsJoinedByString:@"\n"] : @"(no probes yet)"];
 }
@@ -2602,9 +2662,11 @@ static id UnifiedMarker(void) {
                 [names addObject:name];
 
                 __weak NFBAccountBubble* weakBubble = bubble;
-                LoadAvatar(account, ^(UIImage* image) {
+                void (^showPicture)(UIImage*) = ^(UIImage* image) {
                     [weakBubble setImage:image];
-                });
+                };
+                LoadAvatar(account, showPicture);
+                RenewAvatar(account, showPicture);
                 // The screen is not lifted yet, so the tab bar can still be read.
                 NSInteger count = SameAccount(account, current) ? CurrentBadgeCount(account, window) : BadgeCountFor(account);
                 if (unified) {

@@ -97,8 +97,8 @@ jobs:
         run: |
           # On the Intel image brew ends with an error only because /usr/local/bin/openssl
           # is taken (openssl@1.1), with everything installed: go by the tools themselves.
-          brew install make dpkg ldid || echo "brew reported an error; checking the tools"
-          command -v gmake && command -v dpkg-deb && command -v ldid
+          brew install make dpkg ldid xcodegen || echo "brew reported an error; checking the tools"
+          command -v gmake && command -v dpkg-deb && command -v ldid && command -v xcodegen
           ldid 2>&1 | head -n 3
 
       - name: Add GNU Make to PATH

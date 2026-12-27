@@ -101,7 +101,7 @@ jobs:
           submodules: recursive
 
       - name: Install Dependencies
-        run: brew install make dpkg ldid
+        run: brew install make dpkg ldid xcodegen
 
       - name: Add GNU Make to PATH
         run: |

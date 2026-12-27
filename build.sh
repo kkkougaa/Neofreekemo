@@ -27,6 +27,9 @@ strip_plugins() {
     unzip -q "$ipa" -d "$tmp"
     rm -rf "$tmp/Payload/Twitter.app/PlugIns" "$tmp/Payload/decrypt.day"
 
+    say "Adding the Shortcuts actions."
+    python3 "$SCRIPT_DIR/scripts/merge_app_intents.py" "$tmp/Payload/Twitter.app"
+
     # SideStore compares this to the source. Keep it on the tweak version
     # (7.3.2, then 7.3.3, ...) instead of the bundled X version, which is
     # numerically higher and blocks the update. The original strings are kept
@@ -55,6 +58,23 @@ strip_plugins() {
     )
 
     rm -rf "$tmp"
+}
+
+# The Shortcuts app actions (apps/Shortcuts), built with Xcode for the IPA builds.
+SHORTCUTS_FRAMEWORK="apps/Shortcuts/build/Release-iphoneos/NFBShortcuts.framework"
+build_shortcuts() {
+    require_cmd xcodegen
+    say "Building the Shortcuts actions."
+    (
+        cd "$SCRIPT_DIR/apps/Shortcuts"
+        rm -rf build
+        xcodegen generate
+        xcodebuild -project NFBShortcuts.xcodeproj -target NFBShortcuts -sdk iphoneos \
+            -configuration Release SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+    )
+    [[ -f "$SCRIPT_DIR/$SHORTCUTS_FRAMEWORK/Metadata.appintents/extract.actionsdata" ]] ||
+        die "Xcode wrote no App Intents metadata for NFBShortcuts."
 }
 
 inject_appex() {
@@ -206,10 +226,11 @@ case "$MODE" in
     if [[ -e ./packages/com.atebits.Tweetie2.ipa ]]; then
       say "Building the IPA."
       if command -v cyan >/dev/null 2>&1; then
+        build_shortcuts
         cyan -i packages/com.atebits.Tweetie2.ipa -o packages/NeoFreeBird-adhoc --ignore-encrypted \
           -uwf .theos/obj/debug/zxPluginsInject.dylib .theos/obj/debug/libbhFLEX.dylib \
           .theos/obj/debug/BHTwitter.dylib layout/Library/Application\ Support/BHT/BHTwitter.bundle \
-          .theos/obj/debug/CallessKit.dylib
+          .theos/obj/debug/CallessKit.dylib "$SHORTCUTS_FRAMEWORK"
         # X's own extensions go (widgets, notifications...), only the Safari one is added.
         strip_plugins packages/NeoFreeBird-adhoc.ipa
         say "Injecting OpenTwitterSafariExtension.appex into the IPA."
@@ -232,10 +253,11 @@ case "$MODE" in
     if [[ -e ./packages/com.atebits.Tweetie2.ipa ]]; then
       say "Building the IPA."
       if command -v cyan >/dev/null 2>&1; then
+        build_shortcuts
         cyan -i packages/com.atebits.Tweetie2.ipa -o packages/NeoFreeBird-sideloaded --ignore-encrypted \
           -uwf .theos/obj/debug/zxPluginsInject.dylib .theos/obj/debug/libbhFLEX.dylib \
           .theos/obj/debug/BHTwitter.dylib layout/Library/Application\ Support/BHT/BHTwitter.bundle \
-          .theos/obj/debug/CallessKit.dylib
+          .theos/obj/debug/CallessKit.dylib "$SHORTCUTS_FRAMEWORK"
         # SideStore rejects this IPA when PlugIns are present: the widget path
         # contains a space, and extension bundle IDs no longer match after
         # SideStore appends the team id. The app itself does not need them.

@@ -16,7 +16,7 @@
 extern NSString* BHTMediaProbeSummary(void);
 #import "Core/NFBFirstResponder.h"
 
-extern NSString* NFBBubbleDebugText(void);
+extern NSString* NFBHeaderDebugText(void);
 extern NSString* NFBAccountBubblesDebugText(void);
 extern NSString* NFBTimelineFilterDebugText(void);
 extern NSString* NFBChatDebugText(void);
@@ -591,7 +591,7 @@ static void DumpRowProbe(UIWindow* window, NSMutableString* out) {
     [out appendFormat:@"== CLICKER ==%c%@", 10, NFBClickerDebugText()];
     DumpCardRows(window, out);
     // The header (logo place and look), early so it is never cut off.
-    [out appendFormat:@"== HEADER ==%c%@%c%@%cparodyLabel: %@%c", 10, NFBBubbleDebugText(), 10, NFBPullAnimationDebugText(),
+    [out appendFormat:@"== HEADER ==%c%@%c%@%cparodyLabel: %@%c", 10, NFBHeaderDebugText(), 10, NFBPullAnimationDebugText(),
                       10, NFBParodyLabelDebugText(), 10];
     [out appendFormat:@"== UNDO REFRESH SWITCHES ==%c%@%c", 10, NFBUndoSwitchDebugText(), 10];
     // The top navigation bar (where the logo is), hidden pieces included, with
@@ -912,7 +912,7 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
     }
 
     // What the speech bubble has seen and decided.
-    [out appendFormat:@"== BUBBLE STATE ==%c%@%c", 10, NFBBubbleDebugText(), 10];
+    [out appendFormat:@"== HEADER STATE ==%c%@%c", 10, NFBHeaderDebugText(), 10];
     [out appendFormat:@"== ACCOUNT BUBBLES ==%c%@%c", 10, NFBAccountBubblesDebugText(), 10];
     [out appendFormat:@"== TIMELINE FILTER ==%c%@%c", 10, NFBTimelineFilterDebugText(), 10];
     [out appendFormat:@"== CHAT ==%c%@%c", 10, NFBChatDebugText(), 10];

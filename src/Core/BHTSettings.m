@@ -522,19 +522,17 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"key": @"kemo_bubble_dday",
                         @"default": @YES,
                         @"type": @"toggle",
-                        @"parentKey": @"kemo_header_bubble"
+                        @"requires": @[ @"kemo_clicker" ]
                     },
                     @{
                         @"key": @"kemo_bubble_spotify",
                         @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_header_bubble"
+                        @"type": @"toggle"
                     },
                     @{
                         @"key": @"kemo_bubble_lyrics",
                         @"default": @YES,
-                        @"type": @"toggle",
-                        @"parentKey": @"kemo_header_bubble"
+                        @"type": @"toggle"
                     },
                     @{
                         @"type": @"compactButton",
@@ -1287,6 +1285,7 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsIndex(void) {
 // names to the normalised keys, so existing installs keep their settings.
 + (void)load {
     [self migrateUndoTweetToggle];
+    [self migrateHeaderBubble];
 
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     if ([defaults boolForKey:@"nfb_key_migration_v1_done"]) {
@@ -1337,6 +1336,22 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsIndex(void) {
     }];
 
     [defaults setBool:YES forKey:@"nfb_key_migration_v1_done"];
+}
+
+// Until 7.3.239 the speech bubble's switch also held the lyrics, the song check and the
+// D-day. Where it was off they stay off now that each has only its own switch.
++ (void)migrateHeaderBubble {
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults boolForKey:@"nfb_key_migration_bubble_done"]) {
+        return;
+    }
+    id bubble = [defaults objectForKey:@"kemo_header_bubble"];
+    if (bubble != nil && ![bubble boolValue]) {
+        for (NSString* key in @[ @"kemo_bubble_lyrics", @"kemo_bubble_spotify", @"kemo_bubble_dday" ]) {
+            [defaults setBool:NO forKey:key];
+        }
+    }
+    [defaults setBool:YES forKey:@"nfb_key_migration_bubble_done"];
 }
 
 // The Undo Tweet on/off toggle was merged into the timeout picker, where a

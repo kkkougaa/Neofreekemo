@@ -476,12 +476,12 @@
 "KEMO_HIDE_PARODY_LABEL_TITLE" = "Hide parody account labels";
 "KEMO_CORNER_MEDIA_TITLE" = "A single photo beside the text";
 "KEMO_THUMB_SIDE" = "Small photo size";
-"KEMO_HEADER_BUBBLE_TITLE" = "Logo speech bubble";
-"KEMO_BUBBLE_SPOTIFY_TITLE" = "Bubble when the Spotify song changes";
+"KEMO_HEADER_BUBBLE_TITLE" = "Home logo at the right end";
+"KEMO_BUBBLE_SPOTIFY_TITLE" = "Check the song playing on Spotify";
 "KEMO_BUBBLE_LYRICS_TITLE" = "Spotify live lyrics next to the profile picture";
-"KEMO_BUBBLE_MENU_TITLE" = "Speech bubble";
-"KEMO_BUBBLE_PAGE_TITLE" = "Speech bubble";
-"KEMO_BUBBLE_DDAY_TITLE" = "D-day (from D-1, once a day)";
+"KEMO_BUBBLE_MENU_TITLE" = "Logo, lyrics and D-day";
+"KEMO_BUBBLE_PAGE_TITLE" = "Logo, lyrics and D-day";
+"KEMO_BUBBLE_DDAY_TITLE" = "Character announces D-day (from D-1, once a day)";
 "KEMO_BUBBLE_SPOTIFY_INTERVAL_TITLE" = "Song check interval";
 "KEMO_BUBBLE_SECONDS" = "%ld s";
 "KEMO_DRAFT_AUTOSAVE_TITLE" = "Autosave drafts";
@@ -586,7 +586,7 @@
 "KEMO_CLICKER_ADJUST_X" = "X";
 "KEMO_CLICKER_ADJUST_Y" = "Y";
 "KEMO_CLICKER_SPOTIFY_TITLE" = "Character announces song changes";
-"KEMO_CLICKER_SPOTIFY_DETAIL" = "When the Spotify song changes, the character says it with notes instead of the header bubble. The header bubble's Spotify notice must be on.";
+"KEMO_CLICKER_SPOTIFY_DETAIL" = "When the Spotify song changes, the character says it with notes. The song check in Logo, lyrics and D-day must be on.";
 "KEMO_CLICKER_MUSIC_BEAT_TITLE" = "Nod to the Spotify beat";
 "KEMO_CLICKER_MUSIC_BEAT_DETAIL" = "Finds the playing song's tempo (BPM) on Deezer, or measures it from the 30-second preview, and moves to it. The song title and artist go to Deezer. The tempo is right; where the beat falls may not be.";
 "KEMO_CLICKER_VIDEO_BEAT_TITLE" = "Nod to X video sound (experimental)";

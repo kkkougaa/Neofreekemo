@@ -118,11 +118,6 @@ static void ApplyHighlight(UIView* row) {
     }
 }
 
-%hook T1StandardStatusView
-
-- (void)layoutSubviews {
-    %orig;
-    ApplyHighlight((UIView*)self);
+void NFBHighlightAfterLayout(UIView* tweet) {
+    ApplyHighlight(tweet);
 }
-
-%end

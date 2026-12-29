@@ -863,16 +863,11 @@ static void LeaveTweet(NFBTextScope was) {
 
 // After X has laid a tweet out, its photo goes up beside the text. Quoted
 // tweets and other kinds of tweet view keep X's layout.
-%hook T1StandardStatusView
-
-- (void)layoutSubviews {
-    %orig;
-    if (gStatusViewClass && object_getClass(self) == gStatusViewClass) {
-        NFBPlaceCornerMedia((UIView*)self);
+void NFBCornerMediaAfterLayout(UIView* tweet) {
+    if (gStatusViewClass && object_getClass(tweet) == gStatusViewClass) {
+        NFBPlaceCornerMedia(tweet);
     }
 }
-
-%end
 
 // X shrinks a tweet's avatar so a wide strip of photos can pass under it.
 // With small media the strip is short and never reaches the avatar, so the

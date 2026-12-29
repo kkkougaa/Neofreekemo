@@ -1511,12 +1511,12 @@ void NFBClickerLog(NSString* line) {
 }
 
 // The character says it in its speech bubble (with floating notes for music). NO when it is
-// not on screen, so the caller can show it its own way (HeaderBubble.x).
-BOOL NFBClickerSay(NSString* text, BOOL music) {
-    if (text.length == 0 || !NFBClickerVisible() || ![BHTSettings boolForKey:@"kemo_clicker_spotify"]) {
+// not on screen.
+static BOOL ClickerSpeak(NSString* text, BOOL music) {
+    if (text.length == 0 || !NFBClickerVisible()) {
         return NO;
     }
-    // The Spotify mark goes in front of the title, as in the header bubble.
+    // The Spotify mark goes in front of the title.
     static NSString* mark;
     if (music && !mark) {
         NSData* png = [NSData dataWithContentsOfURL:[[BHTBundle sharedBundle] pathForFile:@"nfb_spotify_logo.png"]];
@@ -1526,6 +1526,16 @@ BOOL NFBClickerSay(NSString* text, BOOL music) {
                                          ClickerJSON(music ? mark : @"")]];
     ClickerLog([@"say " stringByAppendingString:text]);
     return YES;
+}
+
+// A plain notice (the D-day of HeaderLyrics.x).
+BOOL NFBClickerNotice(NSString* text) {
+    return ClickerSpeak(text, NO);
+}
+
+// A song change (HeaderLyrics.x), when the character is set to tell.
+BOOL NFBClickerSay(NSString* text, BOOL music) {
+    return [BHTSettings boolForKey:@"kemo_clicker_spotify"] && ClickerSpeak(text, music);
 }
 
 // Pull to refresh: held down while the timeline loads, let go when it is done, like a long

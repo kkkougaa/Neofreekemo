@@ -3,7 +3,6 @@
 //  NeoFreeBird
 //
 
-#import "Core/NFBLaunchTimes.h"
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import "HookHelpers.h"
@@ -640,24 +639,14 @@ static void DimActions(UIView* actions) {
     }
 }
 
-%hook T1StandardStatusView
-
-- (void)layoutSubviews {
-    %orig;
-    UIView* actions = [self respondsToSelector:@selector(visibleInlineActionsView)]
-                          ? [(T1StandardStatusView*)self visibleInlineActionsView]
+void NFBDimActionsAfterLayout(UIView* tweet) {
+    UIView* actions = [tweet respondsToSelector:@selector(visibleInlineActionsView)]
+                          ? [(T1StandardStatusView*)tweet visibleInlineActionsView]
                           : nil;
     if (actions) {
         DimActions(actions);
     }
-    static BOOL noted;
-    if (!noted && ((UIView*)self).window) {
-        noted = YES;
-        NFBLaunchStep(@"first tweet");
-    }
 }
-
-%end
 
 // MARK: Pull to refresh
 // Nothing here adds to, moves or hooks the refresh control (the pill behind

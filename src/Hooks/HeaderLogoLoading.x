@@ -7,14 +7,11 @@
 
 // MARK: - The header logo
 
-// Finding the logo in the top bar and drawing it from the bundled SVGs, for
-// the header bubble and the logo menu. (Until 7.3.105 the bird inside the logo
+// Finding the logo in the top bar, for HeaderLyrics.x. (Until 7.3.105 the bird inside the logo
 // was swapped for counting dots while the timeline refreshed.)
 
 // Readability.x: notes what the pull looked like, for the shake dump.
 extern void NFBNotePullStatus(UIView* control, unsigned long long status);
-
-static const CGFloat kLogoViewBox = 1024.0;
 
 // The view X's home title plugin hands out (the logo), marked when it is made.
 // X 12.44 put it in UIKit's bar (_UINavigationBarTitleControl). From 12.48 X
@@ -62,20 +59,48 @@ NSString* NFBHomeLogoDebugText(UIWindow* window) {
     return [NSString stringWithFormat:@"marked=%lu%@", (unsigned long)marked, out];
 }
 
-UIImageView* HeaderLogoInWindow(UIWindow* window) {
-    NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:window];
+static BOOL IsShownHeaderLogo(UIView* view) {
+    return [view isKindOfClass:[UIImageView class]] && !view.hidden && view.alpha > 0.01 &&
+           CGRectGetWidth(view.bounds) <= 80 && CGRectGetWidth(view.bounds) >= 24 &&
+           (NFBIsHomeLogo(view) ||
+            [NSStringFromClass([view.superview.superview class]) containsString:@"NavigationBarTitleControl"]);
+}
+
+static UIImageView* FindHeaderLogo(UIWindow* window) {
+    NSMutableArray<UIView*>* queue = window ? [NSMutableArray arrayWithObject:window] : [NSMutableArray array];
     while (queue.count > 0) {
         UIView* view = queue.firstObject;
         [queue removeObjectAtIndex:0];
-        if ([view isKindOfClass:[UIImageView class]] && !view.hidden && view.alpha > 0.01 &&
-            CGRectGetWidth(view.bounds) <= 80 && CGRectGetWidth(view.bounds) >= 24 &&
-            (NFBIsHomeLogo(view) ||
-             [NSStringFromClass([view.superview.superview class]) containsString:@"NavigationBarTitleControl"])) {
+        if (IsShownHeaderLogo(view)) {
             return (UIImageView*)view;
         }
         [queue addObjectsFromArray:view.subviews];
     }
     return nil;
+}
+
+// Asked for up to ten times a second (the lyrics), and a search walks every view on screen.
+// The logo found is used again while it still fits, and looked for afresh every 2 seconds;
+// "not on this screen" is believed for just under a second.
+UIImageView* HeaderLogoInWindow(UIWindow* window) {
+    static __weak UIImageView* last;
+    static __weak UIWindow* lastWindow;
+    static CFAbsoluteTime lookedAt;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    UIImageView* known = last;
+    if (window && lastWindow == window && now >= lookedAt) {
+        if (known && known.window == window && IsShownHeaderLogo(known) && now - lookedAt < 2) {
+            return known;
+        }
+        if (!known && now - lookedAt < 0.9) {
+            return nil;
+        }
+    }
+    known = FindHeaderLogo(window);
+    last = known;
+    lastWindow = window;
+    lookedAt = now;
+    return known;
 }
 
 UIWindow* NFBKeyWindow(void) {
@@ -90,57 +115,6 @@ UIWindow* NFBKeyWindow(void) {
         }
     }
     return nil;
-}
-
-// The logo without its bird: the bundled SVG is plain polygons (M x y x y ... Z, even-odd).
-UIImage* NFBRenderLogoSVG(NSString* fileName, CGSize size, UIColor* color) {
-    NSURL* url = [[BHTBundle sharedBundle] pathForFile:fileName];
-    NSString* svg = url ? [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSRange start = [svg rangeOfString:@" d=\""];
-    if (start.location == NSNotFound) {
-        return nil;
-    }
-    NSString* rest = [svg substringFromIndex:NSMaxRange(start)];
-    NSRange end = [rest rangeOfString:@"\""];
-    if (end.location == NSNotFound) {
-        return nil;
-    }
-    NSString* data = [rest substringToIndex:end.location];
-
-    UIBezierPath* path = [UIBezierPath bezierPath];
-    path.usesEvenOddFillRule = YES;
-    NSScanner* scanner = [NSScanner scannerWithString:data];
-    BOOL open = NO;
-    while (!scanner.isAtEnd) {
-        if ([scanner scanString:@"M" intoString:nil]) {
-            double x = 0, y = 0;
-            if ([scanner scanDouble:&x] && [scanner scanDouble:&y]) {
-                [path moveToPoint:CGPointMake(x, y)];
-                open = YES;
-            }
-        } else if ([scanner scanString:@"Z" intoString:nil]) {
-            [path closePath];
-            open = NO;
-        } else {
-            double x = 0, y = 0;
-            if ([scanner scanDouble:&x] && [scanner scanDouble:&y]) {
-                if (open) {
-                    [path addLineToPoint:CGPointMake(x, y)];
-                }
-            } else {
-                scanner.scanLocation += 1;
-            }
-        }
-    }
-
-    CGFloat scale = size.width / kLogoViewBox;
-    UIGraphicsImageRendererFormat* format = [UIGraphicsImageRendererFormat preferredFormat];
-    UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext* context) {
-        CGContextScaleCTM(context.CGContext, scale, scale);
-        [color setFill];
-        [path fill];
-    }];
 }
 
 %hook TFNPullToRefreshControl

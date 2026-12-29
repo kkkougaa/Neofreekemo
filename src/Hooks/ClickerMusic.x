@@ -13,7 +13,7 @@
 // ({kind: 'beat', strength, interval} to the page), from two sources, neither of them the
 // microphone:
 //
-// - Spotify: the header bubble already polls what is playing (HeaderBubble.x CheckSpotify).
+// - Spotify: HeaderLyrics.x already polls what is playing (CheckSpotify).
 //   Spotify no longer gives tempo to new apps, so the song's BPM is looked up on Deezer's
 //   public API (title and artist are sent there) and beats are timed from Spotify's playback
 //   position. The tempo is right; where the beat falls is a guess, since nothing says where
@@ -347,7 +347,7 @@ static void StopClock(void) {
     gLastBeat = -1;
 }
 
-// From HeaderBubble.x after each Spotify poll; nil title = nothing playing.
+// From HeaderLyrics.x after each Spotify poll; nil title = nothing playing.
 void NFBClickerMusicUpdate(NSString* title, NSString* artist) {
     if (title.length == 0) {
         gTrackKey = nil;

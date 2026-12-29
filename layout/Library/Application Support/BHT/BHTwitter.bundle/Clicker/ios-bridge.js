@@ -366,7 +366,7 @@
     true
   );
 
-  /* 네이티브가 말을 시킨다 — 스포티파이 노래 바뀜(HeaderBubble.x)은 음표와 함께.
+  /* 네이티브가 말을 시킨다 — 스포티파이 노래 바뀜(HeaderLyrics.x)은 음표와 함께.
      pet.js 의 sayText · FX 를 그대로 부른다(같은 전역 범위의 함수 · const). */
   /* 새로고침 — 로딩 동안 꾹 누르고 있다가, 끝나면 뗀다 (pet.js press · release) */
   window.__clkPress = function (down) {

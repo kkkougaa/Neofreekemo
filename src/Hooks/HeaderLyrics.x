@@ -1,5 +1,5 @@
 //
-//  HeaderBubble.x
+//  HeaderLyrics.x
 //  NeoFreeBird
 //
 
@@ -9,217 +9,34 @@
 #import "Core/BHTSpotify.h"
 #import "HookHelpers.h"
 
-// MARK: - Header logo speech bubble
+// MARK: - Header logo, lyrics and Spotify
 
-// The home logo sits at the right end of the top bar (mirroring the profile button) and
-// "talks": a small accent-colored bubble opens in the empty space to its left with short
-// notices. Everything here reads what the app already shows; the only network call is the
-// optional Spotify now-playing check, which talks to Spotify and not to X.
+// The home logo sits at the right end of the top bar (mirroring the profile button), with
+// the live Spotify lyrics in the space to its left. The Spotify now-playing check lives here
+// too and talks to Spotify, not to X. (Until 7.3.239 the logo also "talked" in a speech
+// bubble; the clicker character says those notices now.)
 
 extern UIImageView* HeaderLogoInWindow(UIWindow* window);
 extern BOOL NFBIsHomeLogo(UIView* view);
 extern NSString* NFBHomeLogoDebugText(UIWindow* window);
 extern UIWindow* NFBKeyWindow(void);
 extern void NFBRecentTick(void);
-extern UIImage* NFBRenderLogoSVG(NSString* fileName, CGSize size, UIColor* color);
+extern BOOL NFBClickerVisible(void);
+extern BOOL NFBClickerNotice(NSString* text);
 extern BOOL NFBClickerSay(NSString* text, BOOL music);
 extern void NFBClickerMusicUpdate(NSString* title, NSString* artist);
 
-static const NSInteger kBubbleTag = 0x4E464C42;
-static const NSInteger kBubbleHostTag = 0x4E464C48;
-static const CGFloat kBubbleHeight = 30.0;
-static const CGFloat kBubbleTail = 8.0;
 static const CGFloat kEdgeMargin = 20.0;
 static const CGFloat kLeftLimit = 72.0; // profile button and a little air
 
-static BOOL BubbleEnabled(void) {
+// The key is from the time of the speech bubble; it is only about the logo's place now.
+static BOOL LogoAtRight(void) {
     return [BHTSettings boolForKey:@"kemo_header_bubble"];
 }
 
-// MARK: Bubble view
-
-@interface NFBBubbleView : UIView
-// Set when the bubble shows the new-tweets count: the number gets its own label so it can
-// roll to the next value.
-@property (nonatomic, strong) UILabel* numberLabel;
-@property (nonatomic, assign) NSUInteger digitCount;
-@end
-
-@implementation NFBBubbleView
-@end
-
-static UIBezierPath* BubblePath(CGFloat width, CGFloat height) {
-    CGFloat bodyWidth = width - kBubbleTail;
-    UIBezierPath* path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, bodyWidth, height)
-                                                    cornerRadius:height / 2];
-    // A soft, leaf-shaped tail pointing right at the logo.
-    CGFloat midY = height / 2;
-    UIBezierPath* tail = [UIBezierPath bezierPath];
-    [tail moveToPoint:CGPointMake(bodyWidth - 7, midY - 7)];
-    [tail addCurveToPoint:CGPointMake(width, midY + 1)
-            controlPoint1:CGPointMake(bodyWidth - 1, midY - 6)
-            controlPoint2:CGPointMake(bodyWidth + 4, midY - 3)];
-    [tail addCurveToPoint:CGPointMake(bodyWidth - 7, midY + 7)
-            controlPoint1:CGPointMake(bodyWidth + 3, midY + 4)
-            controlPoint2:CGPointMake(bodyWidth - 1, midY + 7)];
-    [tail closePath];
-    [path appendPath:tail];
-    return path;
-}
-
-// What the bubble says: a short notice (transient) wins over the new-tweets count.
-static NSString* gTransientText;
-static NSString* gPersistentText;
-static NSUInteger gNewShown; // how many new tweets are still above the screen
-static NSString* gShownText;
-static BOOL gTransientSpotify; // the notice is a song change: Spotify mark and floating notes
-static NSString* gTransientSymbol; // otherwise: SF Symbol name for a notice, or nil
-
-// The official Spotify mark, shipped as nfb_spotify_logo.png in the tweak bundle.
-static UIImage* SpotifyMark(void) {
-    NSURL* url = [[BHTBundle sharedBundle] pathForFile:@"nfb_spotify_logo.png"];
-    UIImage* image = url ? [UIImage imageWithContentsOfFile:url.path] : nil;
-    return image.CGImage ? [UIImage imageWithCGImage:image.CGImage
-                                               scale:6.0
-                                         orientation:UIImageOrientationUp]
-                         : nil;
-}
-
-static void SparkleBurst(UIWindow* window, CGPoint at) {
-    UIColor* color = CurrentAccentColor();
-    for (int i = 0; i < 5; i++) {
-        CGFloat angle = (M_PI * 2 / 5) * i + 0.4;
-        UIView* dot = [[UIView alloc] initWithFrame:CGRectMake(0, 0, i % 2 ? 3 : 4.5, i % 2 ? 3 : 4.5)];
-        dot.backgroundColor = color;
-        dot.layer.cornerRadius = CGRectGetWidth(dot.bounds) / 2;
-        dot.center = at;
-        dot.alpha = 1;
-        [window addSubview:dot];
-        CGFloat distance = 9 + (i % 2) * 4;
-        [UIView animateWithDuration:0.4
-            delay:0
-            options:UIViewAnimationOptionCurveEaseOut
-            animations:^{
-                dot.center = CGPointMake(at.x + cos(angle) * distance, at.y + sin(angle) * distance);
-                dot.alpha = 0;
-                dot.transform = CGAffineTransformMakeScale(0.2, 0.2);
-            }
-            completion:^(BOOL finished) {
-                [dot removeFromSuperview];
-            }];
-    }
-}
-
-// The note is the picture "nfb_note.png" from the tweak bundle (a plain black note on
-// transparent), painted in the accent colour. All the movement is on this view as a whole.
-static UIImage* NoteImage(void) {
-    static UIImage* image;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSURL* url = [[BHTBundle sharedBundle] pathForFile:@"nfb_note.png"];
-        UIImage* loaded = url ? [UIImage imageWithContentsOfFile:url.path] : nil;
-        image = [loaded imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-    });
-    return image;
-}
-
-static UIView* NoteView(CGFloat size, UIColor* color) {
-    UIView* view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, size, size)];
-    view.userInteractionEnabled = NO;
-    UIImage* image = NoteImage();
-    if (image) {
-        UIImageView* note = [[UIImageView alloc] initWithImage:image];
-        note.tintColor = color;
-        note.contentMode = UIViewContentModeScaleAspectFit;
-        note.frame = view.bounds;
-        [view addSubview:note];
-    } else {
-        UILabel* fallback = [UILabel new];
-        fallback.text = @"♪";
-        fallback.textColor = color;
-        fallback.font = [UIFont systemFontOfSize:size weight:UIFontWeightHeavy];
-        fallback.textAlignment = NSTextAlignmentCenter;
-        fallback.frame = view.bounds;
-        [view addSubview:fallback];
-    }
-    return view;
-}
-
-// A note pops out like jelly, sways up and to the left, then goes "pop" in a few sparkles.
-// The small one is a little smaller, a little later, and goes its own way.
-static void FloatNote(UIWindow* window, CGFloat left, CGFloat midY, BOOL small) {
-    CGFloat size = small ? 12 : 17.5;
-    UIView* note = NoteView(size, CurrentAccentColor());
-    CGFloat sideways = MAX(0, MIN(34, left - 64));
-    CGPoint start = CGPointMake(left - (small ? 5 : 9), midY + (small ? 6 : -3));
-    CGPoint end = CGPointMake(start.x - sideways * (small ? 0.55 : 1.0), midY - (small ? 22 : 14));
-    note.center = start;
-    note.alpha = 0;
-    [window addSubview:note];
-
-    // Jelly pop: it overshoots, squashes, and settles, with a little wobble.
-    CAKeyframeAnimation* jelly = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
-    jelly.values = @[ @0.0, @1.4, @0.82, @1.12, @0.96, @1.0 ];
-    jelly.keyTimes = @[ @0, @0.28, @0.5, @0.7, @0.85, @1 ];
-    CAKeyframeAnimation* wobble = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.z"];
-    CGFloat tilt = small ? 0.4 : -0.3;
-    wobble.values = @[ @(tilt * 2), @(-tilt), @(tilt * 0.6), @(-tilt * 0.3), @0 ];
-    wobble.keyTimes = @[ @0, @0.3, @0.55, @0.8, @1 ];
-    CAAnimationGroup* pop = [CAAnimationGroup animation];
-    pop.animations = @[ jelly, wobble ];
-    pop.duration = 0.55;
-    note.alpha = 1;
-    [note.layer addAnimation:pop forKey:@"pop"];
-
-    // Drifts along a soft curve while bobbing.
-    UIBezierPath* path = [UIBezierPath bezierPath];
-    [path moveToPoint:start];
-    [path addCurveToPoint:end
-            controlPoint1:CGPointMake(start.x + 3, start.y - 10)
-            controlPoint2:CGPointMake(end.x + (small ? -4 : 5), end.y + 8)];
-    CAKeyframeAnimation* drift = [CAKeyframeAnimation animationWithKeyPath:@"position"];
-    drift.path = path.CGPath;
-    drift.duration = 1.0;
-    drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-    drift.fillMode = kCAFillModeForwards;
-    drift.removedOnCompletion = NO;
-    [note.layer addAnimation:drift forKey:@"drift"];
-
-    // Then it swells for an instant and bursts.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-                       [UIView animateWithDuration:0.12
-                           animations:^{
-                               note.transform = CGAffineTransformMakeScale(1.5, 1.5);
-                           }
-                           completion:^(BOOL finished) {
-                               [note.layer removeAllAnimations];
-                               [note removeFromSuperview];
-                               SparkleBurst(window, end);
-                           }];
-                   });
-}
-
-// Two notes, a big one and a small one right behind it, once.
-static void StartNoteEffect(UIWindow* window, CGFloat left, CGFloat midY) {
-    static const double times[] = {0.25};
-    for (int i = 0; i < 1; i++) {
-        for (int k = 0; k < 2; k++) {
-            BOOL small = k == 1;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                                         (int64_t)((times[i] + (small ? 0.18 : 0)) * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), ^{
-                               if (gTransientSpotify && [window viewWithTag:kBubbleTag]) {
-                                   FloatNote(window, left, midY, small);
-                               }
-                           });
-        }
-    }
-}
-
-// The bubble lives inside a host strip that follows the logo: when the top bar slides away
+// The lyrics live inside a host strip that follows the logo: when the top bar slides away
 // or fades while scrolling, the host moves and fades with it.
-@interface NFBBubbleFollow : NSObject
+@interface NFBHeaderFollow : NSObject
 @property (nonatomic, strong) CADisplayLink* link;
 @property (nonatomic, weak) UIView* host;
 @property (nonatomic, weak) UIView* logo;
@@ -228,7 +45,7 @@ static void StartNoteEffect(UIWindow* window, CGFloat left, CGFloat midY) {
 - (void)step:(CADisplayLink*)link;
 @end
 
-@implementation NFBBubbleFollow
+@implementation NFBHeaderFollow
 
 - (void)step:(CADisplayLink*)link {
     UIView* host = self.host;
@@ -272,331 +89,6 @@ static void StartNoteEffect(UIWindow* window, CGFloat left, CGFloat midY) {
 
 @end
 
-static NFBBubbleFollow* gFollow;
-
-static void RemoveHostOf(UIView* bubble) {
-    UIView* host = bubble.superview;
-    [(host.tag == kBubbleHostTag ? host : bubble) removeFromSuperview];
-}
-
-static void RemoveBubble(UIView* bubble) {
-    bubble.tag = 0;
-    UIWindow* window = bubble.window;
-    // A small swell first, then it shrinks away.
-    [UIView animateWithDuration:0.15
-        delay:0
-        options:UIViewAnimationOptionCurveEaseOut
-        animations:^{
-            bubble.transform = CGAffineTransformMakeScale(1.08, 1.08);
-        }
-        completion:^(BOOL swelled) {
-            [UIView animateWithDuration:0.375
-                delay:0
-                options:UIViewAnimationOptionCurveEaseIn
-                animations:^{
-                    bubble.alpha = 0;
-                    bubble.transform = CGAffineTransformMakeScale(0.8, 0.8);
-                }
-                completion:^(BOOL finished) {
-                    RemoveHostOf(bubble);
-                    if (![window viewWithTag:kBubbleHostTag]) {
-                        [gFollow stop];
-                    }
-                }];
-        }];
-}
-
-// The logo blinks once as the bubble opens: the eye is squashed for a moment (a second
-// bundled drawing with the eye closed), then the normal logo is back. Nothing runs
-// between bubbles.
-static void BlinkLogo(UIImageView* logo) {
-    if (!logo.image || [logo viewWithTag:0x4E464C44]) {
-        return; // the loading dots own the logo image right now
-    }
-    UIColor* color = logo.tintColor ?: CurrentAccentColor();
-    UIImage* closed = NFBRenderLogoSVG(@"logo_blink.svg", logo.bounds.size, color);
-    if (!closed) {
-        return;
-    }
-    UIImage* open = logo.image;
-    __weak UIImageView* weakLogo = logo;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-                       UIImageView* current = weakLogo;
-                       if (!current || current.image != open || [current viewWithTag:0x4E464C44]) {
-                           return;
-                       }
-                       current.image = closed;
-                       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.13 * NSEC_PER_SEC)),
-                                      dispatch_get_main_queue(), ^{
-                                          if (current.image == closed) {
-                                              current.image = open;
-                                          }
-                                      });
-                   });
-}
-
-static void RenderBubble(void) {
-    // A notice and the new-tweets count at the same time share one bubble.
-    NSString* text = (gTransientText && gPersistentText)
-                         ? [NSString stringWithFormat:@"%@ · %@", gPersistentText, gTransientText]
-                         : (gTransientText ?: gPersistentText);
-    UIWindow* window = NFBKeyWindow();
-    UIImageView* logo = window ? HeaderLogoInWindow(window) : nil;
-    UIView* existing = [window viewWithTag:kBubbleTag];
-
-    if (text.length == 0 || !logo || !logo.window) {
-        if (existing) {
-            RemoveBubble(existing);
-        }
-        gShownText = nil;
-        return;
-    }
-    BOOL withSpotify = gTransientText && gTransientSpotify;
-    NSString* symbol = (gTransientText && !gTransientSpotify) ? gTransientSymbol : nil;
-    BOOL withMark = withSpotify || symbol.length > 0;
-    NSString* shownKey = [NSString stringWithFormat:@"%@|%d|%@", text, withSpotify, symbol ?: @""];
-    if (existing && [gShownText isEqualToString:shownKey]) {
-        return;
-    }
-
-    // The count on its own (no notice mixed in) rolls from one number to the next.
-    BOOL splitMode = !gTransientText && gPersistentText.length > 0 && gNewShown > 0;
-    NSString* numberText = splitMode ? [NSString stringWithFormat:@"%lu", (unsigned long)gNewShown] : nil;
-    if (existing && splitMode && [existing isKindOfClass:[NFBBubbleView class]]) {
-        NFBBubbleView* current = (NFBBubbleView*)existing;
-        if (current.numberLabel && current.digitCount == numberText.length) {
-            NSString* oldText = current.numberLabel.text;
-            if (![oldText isEqualToString:numberText]) {
-                CATransition* roll = [CATransition animation];
-                roll.type = kCATransitionPush;
-                roll.subtype = numberText.integerValue < oldText.integerValue ? kCATransitionFromTop
-                                                                              : kCATransitionFromBottom;
-                roll.duration = 0.32;
-                roll.timingFunction =
-                    [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-                [current.numberLabel.layer addAnimation:roll forKey:@"roll"];
-                current.numberLabel.text = numberText;
-            }
-            gShownText = shownKey;
-            return;
-        }
-    }
-
-    CGRect logoFrame = [window convertRect:logo.bounds fromView:logo];
-    CGFloat right = CGRectGetMinX(logoFrame) - 6;
-    CGFloat available = right - kLeftLimit;
-    if (available < 60) {
-        return;
-    }
-
-    UIFont* font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-    UILabel* label = [UILabel new];
-    UILabel* prefixLabel = nil;
-    UILabel* numberLabel = nil;
-    UILabel* suffixLabel = nil;
-    CGFloat prefixWidth = 0;
-    CGFloat numberWidth = 0;
-    CGFloat suffixWidth = 0;
-    CGFloat textWidth = 0;
-    if (splitMode) {
-        prefixLabel = [UILabel new];
-        prefixLabel.text = @"새 트윗 ";
-        prefixLabel.font = font;
-        numberLabel = [UILabel new];
-        numberLabel.text = numberText;
-        numberLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightSemibold];
-        numberLabel.clipsToBounds = YES;
-        suffixLabel = [UILabel new];
-        suffixLabel.text = @"건";
-        suffixLabel.font = font;
-        for (UILabel* part in @[ prefixLabel, numberLabel, suffixLabel ]) {
-            part.textColor = [UIColor whiteColor];
-        }
-        prefixWidth = ceil([prefixLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
-        numberWidth = ceil([numberLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
-        suffixWidth = ceil([suffixLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
-        textWidth = prefixWidth + numberWidth + suffixWidth;
-    } else {
-        label.text = text;
-        label.font = font;
-        label.textColor = [UIColor whiteColor];
-        label.lineBreakMode = NSLineBreakByTruncatingTail;
-        textWidth = ceil([label sizeThatFits:CGSizeMake(CGFLOAT_MAX, kBubbleHeight)].width);
-    }
-    // The Spotify mark takes the place of the music note in front of the title.
-    CGFloat markSpace = withMark ? 24 : 0;
-    CGFloat width = MIN(textWidth + 24 + markSpace + kBubbleTail, available);
-
-    NFBBubbleView* bubble = [[NFBBubbleView alloc]
-        initWithFrame:CGRectMake(right - width, 0, width, kBubbleHeight)];
-    bubble.tag = kBubbleTag;
-    bubble.userInteractionEnabled = NO;
-
-    CAShapeLayer* shape = [CAShapeLayer layer];
-    shape.path = BubblePath(width, kBubbleHeight).CGPath;
-    shape.fillColor = CurrentAccentColor().CGColor;
-    [bubble.layer addSublayer:shape];
-
-    if (splitMode) {
-        prefixLabel.frame = CGRectMake(12, 0, prefixWidth, kBubbleHeight);
-        numberLabel.frame = CGRectMake(12 + prefixWidth, 0, numberWidth, kBubbleHeight);
-        suffixLabel.frame = CGRectMake(12 + prefixWidth + numberWidth, 0, suffixWidth, kBubbleHeight);
-        [bubble addSubview:prefixLabel];
-        [bubble addSubview:numberLabel];
-        [bubble addSubview:suffixLabel];
-        bubble.numberLabel = numberLabel;
-        bubble.digitCount = numberText.length;
-    } else {
-        label.frame = CGRectMake(12 + markSpace, 0, width - 24 - markSpace - kBubbleTail, kBubbleHeight);
-        [bubble addSubview:label];
-    }
-    if (withMark) {
-        UIImage* markImage = SpotifyMark();
-        if (!withSpotify) {
-            UIImageSymbolConfiguration* config =
-                [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
-            markImage = [[UIImage systemImageNamed:symbol withConfiguration:config]
-                imageWithTintColor:[UIColor whiteColor]
-                     renderingMode:UIImageRenderingModeAlwaysOriginal];
-        }
-        UIImageView* mark = [[UIImageView alloc] initWithImage:markImage];
-        mark.contentMode = UIViewContentModeScaleAspectFit;
-        mark.frame = CGRectMake(10, (kBubbleHeight - 18) / 2, 18, 18);
-        [bubble addSubview:mark];
-    }
-
-    // Opens out of the logo: scales from the tail side.
-    bubble.layer.anchorPoint = CGPointMake(1, 0.5);
-    bubble.layer.position = CGPointMake(right, kBubbleHeight / 2);
-
-    // A strip across the screen at the logo's height that carries the bubble.
-    UIView* host = [[UIView alloc]
-        initWithFrame:CGRectMake(0, CGRectGetMidY(logoFrame) - kBubbleHeight / 2,
-                                 CGRectGetWidth(window.bounds), kBubbleHeight)];
-    host.tag = kBubbleHostTag;
-    host.userInteractionEnabled = NO;
-    [host addSubview:bubble];
-    [window addSubview:host];
-    if (!gFollow) {
-        gFollow = [NFBBubbleFollow new];
-    }
-    [gFollow attachHost:host logo:logo];
-
-    if (existing) {
-        // Just a change of words (or of the count): swapped in place.
-        RemoveHostOf(existing);
-    } else {
-        if ([BHTSettings boolForKey:@"kemo_haptics"]) {
-            [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
-        }
-        bubble.alpha = 0;
-        bubble.transform = CGAffineTransformMakeScale(0.6, 0.6);
-        [UIView animateWithDuration:0.35
-                              delay:0
-             usingSpringWithDamping:0.7
-              initialSpringVelocity:0
-                            options:0
-                         animations:^{
-                             bubble.alpha = 1;
-                             bubble.transform = CGAffineTransformIdentity;
-                         }
-                         completion:nil];
-    }
-    gShownText = shownKey;
-    if (withSpotify && !existing) {
-        StartNoteEffect(window, right - width, CGRectGetMidY(logoFrame));
-    }
-    if (!existing) {
-        BlinkLogo(logo);
-    }
-}
-
-// MARK: Queue
-
-static NSMutableArray<NSDictionary*>* gQueue;
-static BOOL gShowing;
-
-static void PumpQueue(void) {
-    if (gShowing || gQueue.count == 0) {
-        return;
-    }
-    // Everything waiting is said in one go ("새 DM 2건 · 새 알림 3건"); stale notices drop.
-    NSMutableArray<NSString*>* parts = [NSMutableArray array];
-    BOOL spotify = NO;
-    NSMutableSet<NSString*>* icons = [NSMutableSet set];
-    for (NSDictionary* queued in gQueue) {
-        if (-[queued[@"at"] timeIntervalSinceNow] <= 20 && parts.count < 3) {
-            [parts addObject:queued[@"text"]];
-            spotify = spotify || [queued[@"icon"] isEqualToString:@"spotify"];
-            [icons addObject:queued[@"icon"] ?: @""];
-        }
-    }
-    [gQueue removeAllObjects];
-    if (parts.count == 0) {
-        return;
-    }
-    gShowing = YES;
-    gTransientText = [parts componentsJoinedByString:@" · "];
-    gTransientSpotify = spotify;
-    // One kind of notice keeps its own icon; a mix of kinds shows none.
-    NSString* only = icons.count == 1 ? icons.anyObject : nil;
-    gTransientSymbol = [only isEqualToString:@"dm"]         ? @"envelope.fill"
-                       : [only isEqualToString:@"bell"]     ? @"bell.fill"
-                       : [only isEqualToString:@"calendar"] ? @"calendar"
-                                                            : nil;
-    RenderBubble();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-                       gTransientText = nil;
-                       gTransientSpotify = NO;
-                       gTransientSymbol = nil;
-                       RenderBubble();
-                       gShowing = NO;
-                       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
-                                      dispatch_get_main_queue(), ^{
-                                          PumpQueue();
-                                      });
-                   });
-}
-
-void NFBShowBubbleWithIcon(NSString* text, NSString* icon) {
-    if (!BubbleEnabled() || text.length == 0) {
-        return;
-    }
-    dispatch_async(dispatch_get_main_queue(), ^{
-        // The same words are not repeated within two minutes.
-        static NSMutableDictionary<NSString*, NSDate*>* recent;
-        if (!recent) {
-            recent = [NSMutableDictionary dictionary];
-        }
-        NSDate* said = recent[text];
-        if (said && -[said timeIntervalSinceNow] < 120) {
-            return;
-        }
-        recent[text] = [NSDate date];
-        if (!gQueue) {
-            gQueue = [NSMutableArray array];
-        }
-        for (NSDictionary* queued in gQueue) {
-            if ([queued[@"text"] isEqualToString:text]) {
-                return;
-            }
-        }
-        [gQueue addObject:@{@"text" : text, @"at" : [NSDate date], @"icon" : icon ?: @""}];
-        // A short wait so notices that arrive together are shown together.
-        static BOOL pumpScheduled;
-        if (!pumpScheduled) {
-            pumpScheduled = YES;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), ^{
-                               pumpScheduled = NO;
-                               PumpQueue();
-                           });
-        }
-    });
-}
-
 // MARK: Tab bar badges
 
 static NSInteger FirstInteger(NSString* text) {
@@ -609,10 +101,6 @@ static NSInteger FirstInteger(NSString* text) {
     NSInteger value = 0;
     return [scanner scanInteger:&value] ? value : 0;
 }
-
-// Unread counts the tab bar exposes through accessibility, keyed "dm" / "notifications".
-extern void NFBChatNote(NSString* line);
-static NSString* gDMBadgeRaw;
 
 // Only X's own tab bar says unread numbers. Until 7.3.173 any labelled view in
 // the bottom strip counted, and timeline rows parked below the screen did too:
@@ -634,10 +122,24 @@ static BOOL InTabBar(UIView* view, UIWindow* window) {
     return NO;
 }
 
-static NSDictionary<NSString*, NSNumber*>* ScanBadges(UIWindow* window) {
+// The notifications tab's unread number as the tab bar shows it right now, read from its
+// accessibility text (-1 when the tab bar is not where it can be read). The account dock
+// uses it for the account in use, whose number X's account list does not give.
+NSInteger NFBTabNotificationCount(UIWindow* window) {
+    if (!window) {
+        return -1;
+    }
     NSArray* dmWords = @[ @"쪽지", @"메시지", @"DM", @"Messages", @"Message", @"Chat", @"채팅", @"メッセージ", @"チャット" ];
     NSArray* notificationWords = @[ @"알림", @"Notifications", @"通知", @"お知らせ" ];
-    NSMutableDictionary<NSString*, NSNumber*>* found = [NSMutableDictionary dictionary];
+    BOOL (^says)(NSString*, NSArray*) = ^BOOL(NSString* label, NSArray* words) {
+        for (NSString* word in words) {
+            if ([label localizedCaseInsensitiveContainsString:word]) {
+                return YES;
+            }
+        }
+        return NO;
+    };
+    NSInteger found = -1;
     CGFloat bottomEdge = CGRectGetHeight(window.bounds) - 160;
 
     NSMutableArray<UIView*>* queue = [NSMutableArray arrayWithObject:window];
@@ -649,51 +151,30 @@ static NSDictionary<NSString*, NSNumber*>* ScanBadges(UIWindow* window) {
         NSString* label = view.accessibilityLabel;
         CGRect inWindow = label.length > 0 && view.window ? [window convertRect:view.bounds fromView:view] : CGRectNull;
         if (label.length > 0 && view.window && CGRectGetMinY(inWindow) > bottomEdge &&
-            CGRectGetMinY(inWindow) < CGRectGetHeight(window.bounds) && InTabBar(view, window)) {
-            NSString* kind = nil;
-            for (NSString* word in dmWords) {
-                if ([label localizedCaseInsensitiveContainsString:word]) {
-                    kind = @"dm";
-                }
+            CGRectGetMinY(inWindow) < CGRectGetHeight(window.bounds) && InTabBar(view, window) &&
+            !says(label, dmWords) && says(label, notificationWords)) {
+            NSString* source = view.accessibilityValue.length > 0 ? view.accessibilityValue : label;
+            NSInteger count = FirstInteger(source);
+            // A badge with words but no number ("새 항목.") is a dot: one thing new.
+            if (count == 0 && view.accessibilityValue.length > 0) {
+                count = 1;
             }
-            for (NSString* word in notificationWords) {
-                if (!kind && [label localizedCaseInsensitiveContainsString:word]) {
-                    kind = @"notifications";
-                }
-            }
-            if (kind) {
-                NSString* source = view.accessibilityValue.length > 0 ? view.accessibilityValue : label;
-                NSInteger count = FirstInteger(source);
-                // A badge with words but no number ("새 항목.") is a dot: one thing new.
-                if (count == 0 && view.accessibilityValue.length > 0) {
-                    count = 1;
-                }
-                if (!found[kind] || count > [found[kind] integerValue]) {
-                    found[kind] = @(count);
-                    if ([kind isEqualToString:@"dm"]) {
-                        gDMBadgeRaw = [NSString stringWithFormat:@"%@ | %@ | %@", NSStringFromClass(view.class), label,
-                                                                 view.accessibilityValue ?: @"-"];
-                    }
-                }
-            }
+            found = MAX(found, count);
         }
         [queue addObjectsFromArray:view.subviews];
     }
     return found;
 }
 
-static NSMutableDictionary<NSString*, NSNumber*>* gBadgeLast;
-static NSString* gAccountKey;
-static NSString* gLastScanText;
 static NSString* gLogoShiftDebug;
 static NSString* gSpotifyLog;
 
 static NSString* LyricsDebugLine(void);
 
-NSString* NFBBubbleDebugText(void) {
+NSString* NFBHeaderDebugText(void) {
     NSMutableString* out = [NSMutableString string];
-    [out appendFormat:@"bubble=%d dday=%d spotify=%d interval=%ld%c",
-                      BubbleEnabled(),
+    [out appendFormat:@"logoAtRight=%d dday=%d spotify=%d interval=%ld%c",
+                      LogoAtRight(),
                       [BHTSettings boolForKey:@"kemo_bubble_dday"],
                       [BHTSettings boolForKey:@"kemo_bubble_spotify"],
                       (long)[BHTSettings integerForKey:@"kemo_bubble_spotify_interval"], 10];
@@ -702,100 +183,37 @@ NSString* NFBBubbleDebugText(void) {
     [out appendFormat:@"spotify: connected=%d last=%@%c", [BHTSpotify shared].isConnected, gSpotifyLog, 10];
     [out appendFormat:@"%@%c", LyricsDebugLine(), 10];
     [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
-    [out appendFormat:@"account=%@ badgeLast=%@ lastScan=%@%c", gAccountKey, gBadgeLast, gLastScanText, 10];
     return out;
-}
-
-// Identity of the account in use, to notice a switch.
-static NSString* CurrentAccountKey(void) {
-    Class hostClass = NSClassFromString(@"T1HostViewController");
-    if (![hostClass respondsToSelector:@selector(sharedHostViewController)]) {
-        return nil;
-    }
-    id host = [hostClass performSelector:@selector(sharedHostViewController)];
-    if (![host respondsToSelector:@selector(currentAccount)]) {
-        return nil;
-    }
-    id account = [host performSelector:@selector(currentAccount)];
-    // Something that stays the same for the same account; the object's address does not
-    // (it can be a fresh object every call), so without a real id there is no switch check.
-    for (NSString* key in @[ @"userID", @"accountID", @"userIdentifier", @"screenName", @"username" ]) {
-        if (![account respondsToSelector:NSSelectorFromString(key)]) {
-            continue;
-        }
-        id value = [account valueForKey:key];
-        if (value && [[value description] length] > 0 && ![[value description] isEqualToString:@"0"]) {
-            return [value description];
-        }
-    }
-    return nil;
-}
-
-// The notifications tab's unread number as the tab bar shows it right now
-// (-1 when the tab bar is not where it can be read). The account dock uses it
-// for the account in use, whose number X's account list does not give.
-NSInteger NFBTabNotificationCount(UIWindow* window) {
-    if (!window) {
-        return -1;
-    }
-    NSNumber* count = ScanBadges(window)[@"notifications"];
-    return count ? count.integerValue : -1;
-}
-
-static void CheckBadges(UIWindow* window) {
-    NSDictionary<NSString*, NSNumber*>* now = ScanBadges(window);
-    static NSNumber* lastDM;
-    if (now[@"dm"] && ![now[@"dm"] isEqual:lastDM]) {
-        NFBChatNote([NSString stringWithFormat:@"tab badge dm %@ -> %@ [%@]", lastDM ?: @"?", now[@"dm"], gDMBadgeRaw]);
-        lastDM = now[@"dm"];
-    }
-    gLastScanText = [NSString stringWithFormat:@"%@ at %@", now, [NSDate date]];
-    NSString* accountKey = CurrentAccountKey();
-    BOOL switched = gAccountKey && accountKey && ![gAccountKey isEqualToString:accountKey];
-    gAccountKey = accountKey ?: gAccountKey;
-    if (switched) {
-        // The other account's unread counts are all news: count them from zero.
-        gBadgeLast = [@{@"dm" : @0, @"notifications" : @0} mutableCopy];
-    }
-    if (!gBadgeLast) {
-        gBadgeLast = [now mutableCopy];
-        return;
-    }
-    for (NSString* kind in now) {
-        NSInteger count = [now[kind] integerValue];
-        // (Until 7.3.105 a rise was said in the bubble: "새 DM 2건".)
-        gBadgeLast[kind] = @(count);
-    }
 }
 
 // MARK: D-day
 
+// Said by the clicker character, once a day, the first time it is on screen.
 static void CheckDDay(void) {
-    if (![BHTSettings boolForKey:@"kemo_bubble_dday"]) {
+    if (![BHTSettings boolForKey:@"kemo_bubble_dday"] || !NFBClickerVisible()) {
         return;
     }
-    NSDateFormatter* formatter = [NSDateFormatter new];
-    formatter.dateFormat = @"yyyy-MM-dd";
+    static NSDateFormatter* formatter;
+    if (!formatter) {
+        formatter = [NSDateFormatter new];
+        formatter.dateFormat = @"yyyy-MM-dd";
+    }
     NSString* today = [formatter stringFromDate:[NSDate date]];
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     if ([[defaults stringForKey:@"nfb_bubble_dday_day"] isEqualToString:today]) {
         return;
     }
-
-    UIWindow* window = NFBKeyWindow();
-    if (!window || !HeaderLogoInWindow(window)) {
-        return;
-    }
-    [defaults setObject:today forKey:@"nfb_bubble_dday_day"];
-
+    NSMutableArray<NSString*>* parts = [NSMutableArray array];
     for (NSDictionary* event in [BHTEvents upcoming:4]) {
-        NSDate* date = [NSDate dateWithTimeIntervalSince1970:[event[@"time"] doubleValue]];
-        NSInteger days = [BHTEvents daysUntil:date];
+        NSInteger days = [BHTEvents daysUntil:[NSDate dateWithTimeIntervalSince1970:[event[@"time"] doubleValue]]];
         if (days == 0) {
-            NFBShowBubbleWithIcon([NSString stringWithFormat:@"오늘 D-Day · %@", event[@"name"]], @"calendar");
+            [parts addObject:[NSString stringWithFormat:@"오늘 D-Day · %@", event[@"name"]]];
         } else if (days == 1) {
-            NFBShowBubbleWithIcon([NSString stringWithFormat:@"내일 D-1 · %@", event[@"name"]], @"calendar");
+            [parts addObject:[NSString stringWithFormat:@"내일 D-1 · %@", event[@"name"]]];
         }
+    }
+    if (parts.count == 0 || NFBClickerNotice([parts componentsJoinedByString:@" / "])) {
+        [defaults setObject:today forKey:@"nfb_bubble_dday_day"];
     }
 }
 
@@ -823,7 +241,7 @@ static const NSTimeInterval kLyricBreak = 3.0;
 static NSString* const kLyricsHiddenKey = @"kemo_lyrics_hidden";
 
 static BOOL LyricsEnabled(void) {
-    return BubbleEnabled() && [BHTSettings boolForKey:@"kemo_bubble_lyrics"];
+    return [BHTSettings boolForKey:@"kemo_bubble_lyrics"];
 }
 
 // Tapping the lyrics turns them off (a small note stays to turn them on again).
@@ -939,18 +357,11 @@ static CGFloat LyricFilled(NFBLyricLineView* view, NSTimeInterval at) {
     return x;
 }
 
-// Every frame: the fill, and stepping aside while the bubble talks.
+// Every frame: how far the line is filled.
 static void UpdateLyricFill(UIView* host) {
     UIView* stage = [host viewWithTag:kLyricStageTag];
     if (!stage) {
         return;
-    }
-    CGFloat wanted = [host.window viewWithTag:kBubbleTag] ? 0 : 1;
-    if (fabs(stage.alpha - wanted) > 0.01) {
-        stage.alpha += (wanted - stage.alpha) * 0.2;
-        if (fabs(stage.alpha - wanted) < 0.02) {
-            stage.alpha = wanted;
-        }
     }
     NFBLyricLineView* view = (NFBLyricLineView*)[stage viewWithTag:kLyricLineTag];
     if (![view isKindOfClass:[NFBLyricLineView class]]) {
@@ -964,7 +375,7 @@ static void UpdateLyricFill(UIView* host) {
 
 static void RenderLyric(void);
 
-@interface NFBLyricFollow : NFBBubbleFollow
+@interface NFBLyricFollow : NFBHeaderFollow
 @end
 
 @implementation NFBLyricFollow
@@ -1373,8 +784,8 @@ static void CheckSpotify(void) {
                                                      changed ? @"changed, showing" : @"same or first"];
             gLastTrack = track;
             // The clicker character says it (with notes) when it is on screen.
-            if (changed && notices && !NFBClickerSay(title, YES)) {
-                NFBShowBubbleWithIcon(title, @"spotify");
+            if (changed && notices) {
+                NFBClickerSay(title, YES);
             }
         }];
 }
@@ -1387,8 +798,7 @@ static NSUInteger gTicks;
 
 // Twice a second: the cheap checks every time, the heavier ones every few seconds.
 static void Tick(void) {
-    if (!BubbleEnabled() ||
-        [UIApplication sharedApplication].applicationState != UIApplicationStateActive) {
+    if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) {
         return;
     }
     UIWindow* window = NFBKeyWindow();
@@ -1403,7 +813,6 @@ static void Tick(void) {
     }
     CheckSpotify();
     if (gTicks % 8 == 0) {
-        CheckBadges(window);
         CheckDDay();
     }
 }
@@ -1474,7 +883,7 @@ static void ApplyLogoShift(UIView* control) {
         }];
     }
 
-    BOOL enabled = BubbleEnabled();
+    BOOL enabled = LogoAtRight();
     CATransform3D current = control.layer.sublayerTransform;
     if (!enabled) {
         if (!CATransform3DIsIdentity(current)) {

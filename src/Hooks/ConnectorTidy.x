@@ -515,14 +515,9 @@ NSString* NFBConnectorTidyText(void) {
                                       gTidySamples.count ? [gTidySamples componentsJoinedByString:@"\n"] : @"(none)"];
 }
 
-%hook T1StandardStatusView
-
-- (void)layoutSubviews {
-    %orig;
+void NFBTidyConnectorsAfterLayout(UIView* tweet) {
     @try {
-        TidyConnectors((UIView*)self);
+        TidyConnectors(tweet);
     } @catch (NSException* exception) {
     }
 }
-
-%end

@@ -58,7 +58,7 @@ extern void NFBShowNotice(NSString* text);
 extern UIColor* NFBUnifiedBColor(void);
 extern UIFont* NFBXFont(CGFloat size, UIFontWeight weight);
 extern void NFBUnifiedGuardNote(NSSet<NSNumber*>* ids, id bAccount);
-extern NSInteger NFBTabNotificationCount(UIWindow* window);  // HeaderBubble.x: the tab bar's notifications number, -1 unknown
+extern NSInteger NFBTabNotificationCount(UIWindow* window);  // HeaderLyrics.x: the tab bar's notifications number, -1 unknown
 
 NSInteger NFBUnifiedNotificationsBadgeOverride(id account);
 static void UNUpdateBadgesSoon(void);

@@ -221,7 +221,7 @@
     return unmet.array;
 }
 
-// "헤더 말풍선 › 스포티파이 알림" for a required key.
+// "윗항목 › 항목" for a required key.
 - (NSString*)requirementNameForKey:(NSString*)key {
     NSDictionary* entry = [BHTSettings settingForKey:key];
     if (!entry) {

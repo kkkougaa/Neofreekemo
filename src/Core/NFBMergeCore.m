@@ -88,6 +88,13 @@ size_t NFBMergeMissed(const long long* bKeys, const unsigned char* onList, const
     return missed;
 }
 
+long long NFBMergeFloor(long long bottom, long long opened, long long openedAt) {
+    if (bottom > openedAt || opened >= bottom) {
+        return bottom;
+    }
+    return opened;
+}
+
 size_t NFBFreezePlan(const int* shown, size_t shownCount, const unsigned char* keyed, size_t rawCount, int dropGone,
                      long* out, size_t* tailAt) {
     size_t n = 0;

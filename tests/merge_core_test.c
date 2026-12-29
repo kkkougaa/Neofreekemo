@@ -176,7 +176,46 @@ static void TestStable(void) {
     CheckStable("none", NULL, 0, (unsigned char[]){B, A}, 2, (long[]){0, 1}, 2, (unsigned char[]){0, 0});
 }
 
+// Pages of A with B's waiting tweets (7.3.241): at every page the list is in
+// order, nothing goes in above what was already shown, and once A has no next
+// page every tweet of both is on it.
+static size_t Paged(const long long* a, size_t aCount, const long long* b, size_t bCount, long long floor, long long* list) {
+    long long places[32];
+    size_t before[32], n = 0, shown = 0;
+    long long bottom = NFBMergePlaces(a, aCount, places);
+    floor = floor == LLONG_MAX ? bottom : floor;
+    while (shown < bCount && b[shown] > floor) shown++;
+    NFBMergePlan(a, places, aCount, b, shown, before);
+    for (size_t i = 0, next = 0; i <= aCount; i++) {
+        while (next < shown && before[next] <= i) list[n++] = b[next++];
+        if (i < aCount) list[n++] = a[i];
+    }
+    return n;
+}
+
+static void TestPages(void) {
+    long long a[] = {100, 95, 90, 80, 75, 70, 40, 35, 30};
+    long long b[] = {105, 92, 78, 60, 50, 33, 20, 10};
+    long long last[32], list[32];
+    size_t lastCount = 0;
+    for (size_t pages = 1; pages <= 3; pages++) {
+        size_t n = Paged(a, pages * 3, b, 8, LLONG_MAX, list);
+        for (size_t i = 1; i < n; i++) CHECK(list[i] < list[i - 1], "page %zu: out of order at %zu", pages, i);
+        for (size_t i = 0; i < lastCount; i++) CHECK(list[i] == last[i], "page %zu: row %zu changed", pages, i);
+        for (size_t i = 0; i < n; i++) last[i] = list[i];
+        lastCount = n;
+    }
+    CHECK(lastCount == 15, "two of B's wait: %zu", lastCount);
+    // A's end: what waits (20, 10) goes in.
+    size_t n = Paged(a, 9, b, 8, NFBMergeFloor(30, 9, 30), list);
+    CHECK(n == 17 && list[15] == 20 && list[16] == 10, "all shown: %zu", n);
+    CHECK(NFBMergeFloor(25, 9, 30) == 9, "A's late page keeps what is shown");
+    CHECK(NFBMergeFloor(200, 9, 30) == 200, "a new list starts at A's bottom");
+    CHECK(NFBMergeFloor(5, 9, 30) == 5, "A went past it");
+}
+
 int main(void) {
+    TestPages();
     TestStable();
     TestFreeze();
     TestOrderedPlaces();

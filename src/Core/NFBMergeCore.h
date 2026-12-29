@@ -38,6 +38,13 @@ size_t NFBMergePlan(const long long* keys, const long long* places, size_t aCoun
 size_t NFBMergeMissed(const long long* bKeys, const unsigned char* onList, const unsigned char* excused, size_t bCount,
                       long long bottom);
 
+// How far down B's units go (7.3.241): units with a key above the result show,
+// the rest wait for A's next page. `bottom`: A's bottom now. `opened`: how far
+// they went when A turned out to have no next page, with A's bottom then in
+// `openedAt`. Once A's list starts again (a newer bottom) or has passed
+// `opened`, it is A's bottom again.
+long long NFBMergeFloor(long long bottom, long long opened, long long openedAt);
+
 // A list kept as it is while it is read (7.3.234, For You). `shown[j]` says
 // what each block on screen is: the index of the same block in X's new list,
 // or one of the kinds below. `keyed[i]`: X's block i holds a tweet or a module

@@ -175,11 +175,16 @@ static CFAbsoluteTime gBLastBottom;
 static long long gLastASource = 101;
 static void FollowBottomLoad(id stream, long long source);
 static void LoadMoreB(id controller, long long source, NSString* why);
-static void LoadMoreA(id controller, NSUInteger below);
-static NSUInteger gAMorePages;  // 7.3.231: A pages asked for B's older tweets since A's last refresh
-static NSString* gAMoreNote = @"-";
-static BOOL gOwnAMore;              // 7.3.232: inside our own A load-more call
-static NSUInteger gAMoreLastBelow;  // 7.3.232: B tweets under A's last row when the last page was asked
+// 7.3.241: what the last merge of a Following list left for later:
+// @[ B's tweets still waiting for A's next page, the oldest one's key, A's
+// bottom, B's bottom, gBStreamGen then ].
+static const void* kMergeStateKey = &kMergeStateKey;
+// @[ how far down B's tweets show under A's last row, A's bottom then, pair ];
+// only once A has no next page to give (BottomTick).
+static const void* kFloorKey = &kFloorKey;
+static NSUInteger gFloorOpened;
+static void WatchBottom(id controller);
+static NSString* gBAskedSignature;  // B's stream when it was last asked for something
 static NSSet<NSNumber*>* gBOnlyIDs;
 static NSSet<NSNumber*>* gBothIDs;
 static NSSet<NSNumber*>* gAOnlyIDs;
@@ -608,9 +613,8 @@ static void RefreshB(long long source, NSString* why) {
     if (CFAbsoluteTimeGetCurrent() - gBLastRefresh < 3) return;
     gBLastRefresh = CFAbsoluteTimeGetCurrent();
     gLastASource = source;
-    gAMorePages = 0;
-    gAMoreLastBelow = 0;
     gReqRefresh++;
+    gBAskedSignature = StreamSignature(timeline);
     NFBUnifiedAskBBadge(3 * 60, @"home refresh");  // 7.3.233
     UnifiedLog([NSString stringWithFormat:@"refresh B (%@, source %lld)", why, source]);
     // 7.3.185: when B was asked and when it answered, for the B status sign
@@ -1429,7 +1433,20 @@ static BOOL FilterTakesOff(id controller, id row) {
     return YES;
 }
 
+// How far down B's tweets go on this list: to A's bottom (7.3.241), or further
+// once A turned out to have no next page. That is forgotten when A's list
+// starts again (its bottom is newer than it was) or the pair changes.
+static long long BFloor(id controller, long long bottom) {
+    NSArray* opened = objc_getAssociatedObject(controller, kFloorKey);
+    if (!opened) return bottom;
+    BOOL samePair = [opened[2] isEqual:gPairKey ?: @"-"];
+    long long floor = samePair ? NFBMergeFloor(bottom, [opened[0] longLongValue], [opened[1] longLongValue]) : bottom;
+    if (floor == bottom) objc_setAssociatedObject(controller, kFloorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return floor;
+}
+
 static NSArray* MergedSections(id controller, NSArray* sections) {
+    objc_setAssociatedObject(controller, kMergeStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSMutableDictionary* record = NewRecord();
     id stream = Getter(gBTimeline, @"stream");
     id bObjects = Getter(stream, @"streamObjects");
@@ -1568,9 +1585,21 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         LoadMoreB(controller, gLastASource, @"A is older than B");
     }
     NSUInteger dupes = 0, older = 0, promoted = 0, followedByA = 0, newer = 0;
-    // 7.3.231: B's tweets older than A's bottom go in under A's last row.
-    // Only while A has a list to put them under (not while it is loading).
-    BOOL fillBelowA = oldestA != LLONG_MAX;
+    // 7.3.241 (the user: load both, merge, sort, show): the list goes only as
+    // far down as A's is loaded. B's older tweets wait and go in at their own
+    // time with A's next page (7.3.231 put them under A's last row, where that
+    // page then belonged between them). When A has no next page they all go in
+    // (BottomTick), so none is lost.
+    BOOL aHasList = oldestA != LLONG_MAX;
+    long long showDownTo = aHasList ? BFloor(controller, oldestA) : LLONG_MAX;
+    __block NSUInteger waiting = 0;
+    __block long long waitingLowest = LLONG_MAX;
+    NSMutableSet<NSNumber*>* waitingIDs = [NSMutableSet set];
+    void (^keepWaiting)(long long, NSArray*) = ^(long long key, NSArray* models) {
+        waiting++;
+        waitingLowest = MIN(waitingLowest, key);
+        for (id model in models) [waitingIDs addObject:@(NumberGetter(model, @"statusID"))];
+    };
     NSMutableSet<NSNumber*>* bTaken = [NSMutableSet set];  // B's statuses that are going in
     // 7.3.183: B's reposts that go in where A's older copy of the same tweet
     // stood, and A's rows they stand for (left off the list).
@@ -1629,12 +1658,12 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             continue;
         }
         if (SortKey(object) <= oldestA) {
-            // 7.3.231 (the user: B has few tweets, put them all in): B's tweets
-            // older than A's bottom are no longer left out. They go in under
-            // A's last row, above X's loader, and take their place among A's
-            // rows once A loads its next page (every merge sorts again).
-            if (!fillBelowA) {
+            if (!aHasList) {
                 NoteLeftOut(object, @"older than A's bottom");
+                continue;
+            }
+            if (SortKey(object) <= showDownTo) {
+                keepWaiting(SortKey(object), @[ object ]);
                 continue;
             }
             older++;
@@ -1678,9 +1707,13 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
                 NoteLeftOut(model, [why stringByAppendingString:@", not a row A has alone"]);
                 continue;
             }
-            if (SortKey(model) <= 0 || (!fillBelowA && SortKey(model) <= oldestA)) {
+            if (SortKey(model) <= 0 || (!aHasList && SortKey(model) <= oldestA)) {
                 modAloneSkipped++;
                 NoteLeftOut(model, [why stringByAppendingString:@", older than A's bottom"]);
+                continue;
+            }
+            if (SortKey(model) <= showDownTo) {
+                keepWaiting(SortKey(model), @[ model ]);
                 continue;
             }
             [bItems addObject:model];
@@ -1763,9 +1796,13 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             continue;
         }
         long long key = BlockKey(rows);
-        // 7.3.231: older than A's bottom goes in too (under A's last row),
-        // except a thread that would take A's lone tweet away from its place.
-        if (key <= 0 || (key <= oldestA && (!fillBelowA || takeFromA.count))) {  // 7.3.170: newer than A goes in at the top too
+        if (aHasList && key > 0 && key <= showDownTo && !takeFromA.count) {
+            keepWaiting(key, children);
+            continue;
+        }
+        // Under A's last row (A has no next page): all but a thread that would
+        // take A's lone tweet away from its place.
+        if (key <= 0 || (key <= oldestA && (!aHasList || takeFromA.count))) {  // 7.3.170: newer than A goes in at the top too
             modRange++;
             if (takeFromA.count == 0) alone(info, @"module out of range");
             else NoteModuleWhy(@"thread sharing A's lone tweet, out of range: A's row stays");
@@ -1790,9 +1827,8 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     NSMutableArray* merged = [NSMutableArray arrayWithCapacity:aItems.count + bItems.count];
     NSUInteger next = 0, outOfOrder = 0;
     long long previous = LLONG_MAX;
-    // 7.3.231: what is older than A's bottom goes in after A's last keyed
-    // block, before what follows it (X's cursor and loader), so scrolling
-    // down still asks X for A's next page.
+    // What is older than A's bottom (only once A has no next page) goes in after
+    // A's last keyed block, before what follows it (X's cursor and loader).
     NSInteger lastKeyed = -1;
     for (NSUInteger i = 0; i < blocks.count; i++) {
         if (BlockKey(blocks[i]) > 0) lastKeyed = (NSInteger)i;
@@ -1800,7 +1836,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     for (NSUInteger i = 0; i <= blocks.count; i++) {
         NSArray* block = i < blocks.count ? blocks[i] : nil;
         long long key = block ? BlockKey(block) : 0;
-        BOOL tail = fillBelowA && lastKeyed >= 0 && (NSInteger)i > lastKeyed;
+        BOOL tail = aHasList && lastKeyed >= 0 && (NSInteger)i > lastKeyed;
         if (key > 0 || tail) {
             long long place = LLONG_MIN;  // the tail: everything B has left
             if (key > 0) {
@@ -1850,16 +1886,10 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
         if (block.count == 1 && [aRowsMoved containsObject:block[0]]) continue;
         [merged addObjectsFromArray:block];
     }
-    // 7.3.231 (the user: put them in at their own time, not at the bottom):
-    // B's tweets that only fit under A's last row get their place when A's
-    // next page is there, so A's next page is asked for (as A, X's own call).
-    {
-        NSUInteger below = 0;
-        for (id unit in bItems) {
-            if (UnitKey(unit) > 0 && UnitKey(unit) <= oldestA) below++;
-        }
-        if (below && fillBelowA) LoadMoreA(controller, below);
-    }
+    objc_setAssociatedObject(controller, kMergeStateKey,
+                             @[ @(waiting), @(waitingLowest), @(oldestA), @(oldestB), @(gBStreamGen) ],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    WatchBottom(controller);
     NSMutableArray<NSString*>* otherParts = [NSMutableArray array];
     for (NSString* name in otherClasses) [otherParts addObject:[NSString stringWithFormat:@"%@ x%@", name, otherClasses[name]]];
     gModuleNote = [NSString stringWithFormat:@"transformer %@ | B's other objects: %@ | B rows %@ | A rows %@ | left out: %@",
@@ -1903,7 +1933,7 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
             long long acted = ActedID(model);
             bKeys[j] = SortKey(model);
             onList[j] = [placedIDs containsObject:@(statusID)];
-            excused[j] = [aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)]);
+            excused[j] = [waitingIDs containsObject:@(statusID)] || [aIDs containsObject:@(statusID)] || (acted > 0 && [aActed containsObject:@(acted)]);
         }
         gHealthMissed = NFBMergeMissed(bKeys, onList, excused, n, oldestA);
         gHealthInRange = 0;
@@ -1945,14 +1975,14 @@ static NSArray* MergedSections(id controller, NSArray* sections) {
     objc_setAssociatedObject(controller, kRecordKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     gLastMerge = [NSString stringWithFormat:@"A items=%lu blocks=%lu statuses=%lu (raw %lu, wrapped %lu) | B inserted=%lu "
                                             @"(followed by A %lu, newer than A %lu) "
-                                            @"both=%lu belowA(put at the bottom)=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
+                                            @"both=%lu waiting for A's next page=%lu under A's end=%lu promoted=%lu leftOver=%lu | A outOfOrder=%lu | "
                                             @"B modules seen=%lu inserted=%lu duplicate=%lu untransformable=%lu "
                                             @"notConversation=%lu outOfRange=%lu | module tweets alone=%lu (skipped %lu) | "
                                             @"moved up over A's older copy=%lu | threads taking A's lone tweet=%lu",
                                             (unsigned long)aItems.count, (unsigned long)blocks.count,
                                             (unsigned long)best, (unsigned long)raw, (unsigned long)wrappedCount,
                                             (unsigned long)next, (unsigned long)followedByA, (unsigned long)newer,
-                                            (unsigned long)dupes, (unsigned long)older,
+                                            (unsigned long)dupes, (unsigned long)waiting, (unsigned long)older,
                                             (unsigned long)promoted, (unsigned long)(bItems.count - next),
                                             (unsigned long)outOfOrder, (unsigned long)modSeen, (unsigned long)modInserted,
                                             (unsigned long)modDupes, (unsigned long)modBad, (unsigned long)modOther,
@@ -3339,6 +3369,99 @@ static void ShowLatePillSoon(id controller) {
     });
 }
 
+static BOOL BReachedFurtherDown(id controller) {
+    NSArray* state = objc_getAssociatedObject(controller, kMergeStateKey);
+    if (!state || [state[2] longLongValue] >= [state[3] longLongValue]) return NO;
+    if (!DataTable(controller).indexPathsForVisibleRows.count) return NO;
+    id objects = Getter(Getter(gBTimeline, @"stream"), @"streamObjects");
+    if (![objects isKindOfClass:[NSArray class]]) return NO;
+    for (id object in objects) {
+        if (IsStatusItem(object) && SortKey(object) > 0 && SortKey(object) < [state[3] longLongValue]) return YES;
+    }
+    return NO;
+}
+
+// 7.3.241: the end of A's list. Whether A has a next page is not told by X, so
+// it is seen: the list stands at its bottom for two looks (4 s) and A's bottom
+// has not moved. Then B's waiting tweets go in under A's last row, and B's own
+// next pages after them. Two numbers are compared every 2 s, only while the
+// list is on screen and something waits.
+static const void* kBottomWatchKey = &kBottomWatchKey;  // @[ looks at the bottom, A's bottom ]
+
+// A's list reaches further down than B's: B's next page is asked for while the
+// reader is still up to 20 rows above the place where B's tweets end, so it goes
+// in under the screen. At most one page about every 6 s, only as far as is read.
+static BOOL BIsBehind(NSArray* state) {
+    return [state[3] longLongValue] != LLONG_MAX && [state[2] longLongValue] < [state[3] longLongValue];
+}
+
+static void KeepBAhead(id controller, UITableView* table, NSArray* state) {
+    NSIndexPath* last = [table.indexPathsForVisibleRows sortedArrayUsingSelector:@selector(compare:)].lastObject;
+    if (!last || ![controller respondsToSelector:@selector(itemAtIndexPath:)]) return;
+    NSInteger rows = [table numberOfRowsInSection:last.section];
+    for (NSInteger row = last.row; row < MIN(rows, last.row + 20); row++) {
+        id item = ((id (*)(id, SEL, id))objc_msgSend)(controller, @selector(itemAtIndexPath:),
+                                                      [NSIndexPath indexPathForRow:row inSection:last.section]);
+        id model = unwrapDataViewItem(item);
+        if (!IsStatusItem(model) || SortKey(model) <= 0 || SortKey(model) > [state[3] longLongValue]) continue;
+        gBMorePages = 0;
+        LoadMoreB(controller, gLastASource, @"read down to where B's tweets end");
+        return;
+    }
+}
+
+static void BottomTick(id controller) {
+    NSArray* state = objc_getAssociatedObject(controller, kMergeStateKey);
+    NSArray* opened = objc_getAssociatedObject(controller, kFloorKey);
+    NSUInteger waiting = [state[0] unsignedIntegerValue];
+    UITableView* table = DataTable(controller);
+    if (!UnifiedActive() || HomeView() == 2 || !state || (!waiting && !opened && !BIsBehind(state)) || !table || !ControllerVisible(controller)) {
+        objc_setAssociatedObject(controller, kBottomWatchKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (BIsBehind(state)) KeepBAhead(controller, table, state);
+    NSArray* watch = objc_getAssociatedObject(controller, kBottomWatchKey);
+    CGFloat end = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height;
+    BOOL atEnd = table.contentOffset.y >= end - 40 && !table.isDragging && !table.isDecelerating &&
+                 !objc_getAssociatedObject(controller, kHeldKey);
+    NSUInteger looks = atEnd && [watch[1] isEqual:state[2]] ? [watch[0] unsignedIntegerValue] + 1 : 0;
+    if (looks >= 2) {
+        looks = 0;
+        if (waiting) {
+            objc_setAssociatedObject(controller, kFloorKey, @[ @([state[1] longLongValue] - 1), state[2], gPairKey ?: @"-" ],
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            gFloorOpened++;
+            gBMorePages = 0;
+            UnifiedLog([NSString stringWithFormat:@"A has no next page: %lu of B's tweets under its last row", (unsigned long)waiting]);
+            ReapplyController(controller);
+        } else if ([state[4] unsignedIntegerValue] != gBStreamGen) {
+            ReapplyController(controller);
+        } else {
+            LoadMoreB(controller, gLastASource, @"A's end reached");
+        }
+        state = objc_getAssociatedObject(controller, kMergeStateKey) ?: state;
+    }
+    objc_setAssociatedObject(controller, kBottomWatchKey, @[ @(looks), state[2] ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak id weakController = controller;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strong = weakController;
+        if (strong) BottomTick(strong);
+    });
+}
+
+static void WatchBottom(id controller) {
+    if (objc_getAssociatedObject(controller, kBottomWatchKey)) return;  // already looking
+    NSArray* state = objc_getAssociatedObject(controller, kMergeStateKey);
+    if (!state) return;
+    if (![state[0] unsignedIntegerValue] && !objc_getAssociatedObject(controller, kFloorKey) && !BIsBehind(state)) return;
+    objc_setAssociatedObject(controller, kBottomWatchKey, @[ @0, state[2] ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak id weakController = controller;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        id strong = weakController;
+        if (strong) BottomTick(strong);
+    });
+}
+
 static void ReapplyMerge(BOOL following, BOOL forYou) {
     gReapplyFollowing = gReapplyFollowing || following;
     gReapplyForYou = gReapplyForYou || forYou;
@@ -3363,7 +3486,10 @@ static void ReapplyMerge(BOOL following, BOOL forYou) {
             // reader. What B brought later goes in with X's next list for it
             // (a refresh, more at the bottom) or when the list is shown again.
             // A list with none of B's yet (just after launch) still gets them.
-            if (ListHasB(controller)) {
+            // 7.3.241: B's next page for the part of the list A had already
+            // loaded goes in under the screen now (SteadySections keeps what is
+            // on it), not with A's next page.
+            if (ListHasB(controller) && !(!isForYou && BReachedFurtherDown(controller))) {
                 objc_setAssociatedObject(controller, kDeferredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 gReapplyDeferred++;
                 if (!isForYou) ShowLatePillSoon(controller);  // 7.3.233
@@ -5577,7 +5703,7 @@ NSString* NFBUnifiedTimelineDebugText(void) {
                       bID.length ? @"set" : @"none",
                       [[NSUserDefaults standardUserDefaults] stringForKey:kUnifiedBName] ?: @"-",
                       currentID ? @"found" : @"missing", bID.length && [bID isEqualToString:currentID]];
-    [out appendFormat:@"A more for B's older tweets: %@\n", gAMoreNote];
+    [out appendFormat:@"A's end reached, B's rest shown under it: %lu times\n", (unsigned long)gFloorOpened];
     [out appendFormat:@"followingTimelines=%lu followingControllers=%lu\n", (unsigned long)gFollowingTimelines.count,
                       (unsigned long)gFollowingControllers.count];
     id stream = Getter(gBTimeline, @"stream");
@@ -6253,7 +6379,12 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
         gMoreNote = @"Following: B's last page is still on its way";
         return;
     }
-    if (gBMoreAsked && count == gBMoreCount && oldest == gBMoreOldest) {
+    // 7.3.241: a page that failed looks the same as B's end, so it is asked for
+    // again after 30 s, twice at most until something comes.
+    static NSUInteger emptyPages;
+    BOOL nothing = gBMoreAsked && count == gBMoreCount && oldest == gBMoreOldest;
+    if (!nothing) emptyPages = 0;
+    if (nothing && (emptyPages >= 2 || CFAbsoluteTimeGetCurrent() - gBLastBottom < 30)) {
         gMoreNote = @"Following: the last page brought nothing; no further page";
         return;
     }
@@ -6266,6 +6397,7 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
         return;
     }
     gBLastBottom = CFAbsoluteTimeGetCurrent();
+    gBAskedSignature = StreamSignature(gBTimeline);
     gReqMore++;
     gMoreNote = @"-";
     @try {
@@ -6273,6 +6405,7 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
         // 7.3.183: a page X did not start is not counted against the budget
         // and is not taken for one that brought nothing.
         if (started) {
+            if (nothing) emptyPages++;
             gBMorePages++;
             gBMoreAsked = YES;
             gBMoreCount = count;
@@ -6290,69 +6423,11 @@ static void LoadMoreB(id controller, long long source, NSString* why) {
     }
 }
 
-// 7.3.231: B has tweets older than A's bottom (they sit under A's last row).
-// A's next page is asked for so they go in among A's rows at their own time:
-// the same call X makes when the list is scrolled to its end, made as A on
-// A's own stream. At most every 4s, 6 pages per A refresh, only for the
-// Following list on screen.
-// 7.3.232 (the user: unified mode stutters): 2 pages (was 6), every 8s (was
-// 4s), none when the last page did not lower the count, and our own A page no
-// longer makes B load its next page too (that fed back into more A pages).
-static const NSUInteger kAMoreBudget = 2;
-
-static void LoadMoreA(id controller, NSUInteger below) {
-    if (!UnifiedActive() || !IsFollowingController(controller) || !ControllerVisible(controller)) return;
-    id timeline = ControllerTimeline(controller);
-    id stream = Getter(timeline, @"stream");
-    SEL more = NSSelectorFromString(@"loadBottomWithSource:");
-    if (!stream || ![stream respondsToSelector:more]) {
-        gAMoreNote = @"A's stream has no loadBottomWithSource:";
-        return;
-    }
-    if (Getter(timeline, @"account") != CurrentAccount()) return;
-    if (gAMorePages >= kAMoreBudget) {
-        gAMoreNote = [NSString stringWithFormat:@"page budget used (%lu B tweets still under A's last row)", (unsigned long)below];
-        return;
-    }
-    if (gAMorePages > 0 && below >= gAMoreLastBelow) {
-        gAMoreNote = [NSString stringWithFormat:@"last page did not help (%lu B tweets still under A's last row); stopped",
-                                                (unsigned long)below];
-        return;
-    }
-    static CFAbsoluteTime last;
-    if (CFAbsoluteTimeGetCurrent() - last < 8) return;
-    last = CFAbsoluteTimeGetCurrent();
-    gAMorePages++;
-    gAMoreLastBelow = below;
-    __weak id weakStream = stream;
-    long long source = gLastASource;
-    // Not from inside X's setSections: on the next turn of the main loop.
-    dispatch_async(dispatch_get_main_queue(), ^{
-        id strongStream = weakStream;
-        if (!strongStream || !UnifiedActive()) return;
-        @try {
-            gOwnAMore = YES;
-            BOOL started = NO;
-            @try {
-                started = ((BOOL (*)(id, SEL, long long))objc_msgSend)(strongStream, more, source);
-            } @finally {
-                gOwnAMore = NO;
-            }
-            gAMoreNote = [NSString stringWithFormat:@"asked A's next page for %lu B tweets (page %lu/%lu, started %d)",
-                                                    (unsigned long)below, (unsigned long)gAMorePages,
-                                                    (unsigned long)kAMoreBudget, started];
-            UnifiedLog([@"A more: " stringByAppendingString:gAMoreNote]);
-        } @catch (NSException* exception) {
-            gAMoreNote = [NSString stringWithFormat:@"A load more threw %@", exception.name];
-        }
-    });
-}
-
 // A's own stream loaded more: the page budget starts again, and B's Following
-// loads more with A's (at most every 5s, within LoadMoreB's limits).
+// loads more with A's (at most every 5s, within LoadMoreB's limits), unless
+// enough of B's older tweets already wait for this page of A's (7.3.241).
 static void FollowBottomLoad(id stream, long long source) {
     if (!gEverActive) return;
-    if (gOwnAMore) return;  // 7.3.232: our own A page for B's older tweets: B does not follow it
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
             FollowBottomLoad(stream, source);
@@ -6368,7 +6443,8 @@ static void FollowBottomLoad(id stream, long long source) {
         // 7.3.183: B answered (or its page is long overdue): ask afresh.
         if (gBMoreAsked && (gBStreamGen != gBMoreGen || CFAbsoluteTimeGetCurrent() - gBLastBottom > 20)) gBMoreAsked = NO;
         id controller = VisibleControllerForTimeline(timeline);
-        if (controller) LoadMoreB(controller, source, @"A loaded more");
+        NSArray* state = objc_getAssociatedObject(controller, kMergeStateKey);
+        if (controller && [state[0] unsignedIntegerValue] < 10) LoadMoreB(controller, source, @"A loaded more");
         return;
     }
     for (id timeline in [gForYouTimelines allObjects]) {
@@ -6421,26 +6497,76 @@ static void NoteSectionSetter(id controller, NSString* how) {
 // same moment, is still on its way, and shown merged once B answers (or after
 // kHoldLimit at most, then B's rows come in as before). Only new lists from
 // X are held, never our own re-merge of the list it already has.
-// 7.3.233: 2 s (was 6): a slower B no longer pushes in (7.3.195), it waits
-// behind the "B 새 글" pill, so A's refresh need not stand still for it.
-static const CFAbsoluteTime kHoldLimit = 2.0;
+// 7.3.233: a slower B no longer pushes in (7.3.195), it waits behind the
+// "B 새 글" pill. 7.3.241 (the user: show them together, but why wait 2 s?): the
+// limit (3 s, was 2) is only for a B that does not answer. While a list waits,
+// B's stream is looked at every 0.1 s, so the list goes in the moment B's
+// tweets are there; they were first looked for after 1.5 s. A's next page
+// waits the same way for B's, when none of B's is waiting for it already.
+static const CFAbsoluteTime kHoldLimit = 3.0;
 static NSHashTable* gHeldControllers;
 static NSUInteger gHeldCount, gHeldTimedOut;
+static NSUInteger gHoldSerial;
+static CFAbsoluteTime gHoldStart;
 static NSString* gHeldNote = @"-";
 static BOOL gReleasingHeld;
 
-static BOOL BRefreshPending(void) {
+// B's stream differs from what it was when asked: what was asked for is in.
+static BOOL BStreamArrived(void) {
+    if (!gBAskedSignature || [StreamSignature(gBTimeline) isEqualToString:gBAskedSignature]) return NO;
+    gBAskedSignature = nil;
+    gBAnsweredAt = CFAbsoluteTimeGetCurrent();
+    gBStreamGen++;
+    BadgeMemoClear();
+    NFBUnifiedBLoadStateChanged();
+    return YES;
+}
+
+// When what B still owes this list was asked for, or 0.
+static CFAbsoluteTime BPendingSince(id controller) {
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-    return gBAskedAt > 0 && gBAnsweredAt < gBAskedAt && now - gBAskedAt < kHoldLimit;
+    if (gBAskedAt > 0 && gBAnsweredAt < gBAskedAt && now - gBAskedAt < kHoldLimit) return gBAskedAt;
+    // B's completion ran but its tweets are not on its stream yet: the release
+    // it queued (0.25 s, NFBUnifiedBAnsweredForHold) is still to come.
+    if (gBAskedAt > 0 && gBAnsweredAt >= gBAskedAt && now - gBAnsweredAt < 0.2 && gBAskedSignature) return gBAskedAt;
+    NSArray* state = objc_getAssociatedObject(controller, kMergeStateKey);
+    if (state && ![state[0] unsignedIntegerValue] && gBMoreAsked && gBMoreGen == gBStreamGen && gBAnsweredAt < gBLastBottom &&
+        now - gBLastBottom < kHoldLimit) {
+        return gBLastBottom;
+    }
+    return 0;
+}
+
+static NSUInteger StatusCount(NSArray* sections) {
+    NSUInteger count = 0;
+    for (id section in sections) {
+        if (![section isKindOfClass:[NSArray class]]) continue;
+        for (id item in section) {
+            if (IsStatusItem(unwrapDataViewItem(item))) count++;
+        }
+    }
+    return count;
 }
 
 static BOOL ShouldHold(id controller, NSArray* sections) {
     if (gReleasingHeld || !sections || !UnifiedActive() || HomeView() == 2) return NO;
     if (!IsFollowingController(controller) || IsForYouController(controller)) return NO;
     if (sections == objc_getAssociatedObject(controller, kOriginalSectionsKey)) return NO;  // our re-merge
-    // A list that already shows something waits; the very first one does not.
-    if (!objc_getAssociatedObject(controller, kShownSectionsKey)) return NO;
-    return BRefreshPending();
+    CFAbsoluteTime since = BPendingSince(controller);
+    if (since <= 0) return NO;
+    // At the bottom only A's next page waits, not X's loading row.
+    if (since == gBLastBottom && since != gBAskedAt &&
+        StatusCount(sections) <= StatusCount(objc_getAssociatedObject(controller, kOriginalSectionsKey))) {
+        return NO;
+    }
+    if (BStreamArrived()) return NO;
+    if (objc_getAssociatedObject(controller, kShownSectionsKey)) return YES;
+    // The very first list: shown at once with what B's stream kept from last
+    // time. 7.3.241: with nothing of B's yet it waits too, unless it has no
+    // tweets itself (X's loading rows).
+    id kept = Getter(Getter(gBTimeline, @"stream"), @"streamObjects");
+    if ([kept isKindOfClass:[NSArray class]] && [kept count]) return NO;
+    return StatusCount(sections) > 0;
 }
 
 static void ReleaseHeld(NSString* why) {
@@ -6470,7 +6596,22 @@ static void ReleaseHeld(NSString* why) {
     }
     NSDateFormatter* formatter = [NSDateFormatter new];
     formatter.dateFormat = @"HH:mm:ss";
-    gHeldNote = [NSString stringWithFormat:@"%@ released (%@)", [formatter stringFromDate:[NSDate date]], why];
+    gHeldNote = [NSString stringWithFormat:@"%@ released after %.1fs (%@)", [formatter stringFromDate:[NSDate date]],
+                                           CFAbsoluteTimeGetCurrent() - gHoldStart, why];
+}
+
+static void HoldLook(NSUInteger serial, CFAbsoluteTime until) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (serial != gHoldSerial || !gHeldControllers.count) return;
+        if (BStreamArrived()) {
+            ReleaseHeld(@"B's tweets are in");
+        } else if (CFAbsoluteTimeGetCurrent() >= until) {
+            gHeldTimedOut++;
+            ReleaseHeld(@"B took too long");
+        } else {
+            HoldLook(serial, until);
+        }
+    });
 }
 
 static void Hold(id controller, NSArray* held) {
@@ -6484,12 +6625,9 @@ static void Hold(id controller, NSArray* held) {
     [gHeldControllers addObject:controller];
     gHeldCount++;
     if (!first) return;
-    CFAbsoluteTime left = kHoldLimit - (CFAbsoluteTimeGetCurrent() - gBAskedAt);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0.2, left) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (!gHeldControllers.count) return;
-        gHeldTimedOut++;
-        ReleaseHeld(@"B took too long");
-    });
+    gHoldStart = CFAbsoluteTimeGetCurrent();
+    CFAbsoluteTime since = BPendingSince(controller);
+    HoldLook(++gHoldSerial, (since > 0 ? since : gHoldStart) + kHoldLimit);
 }
 
 // 7.3.234: X's newer list is about to be shown while an older one still waits
@@ -6562,6 +6700,7 @@ NSString* NFBUnifiedHoldText(void) {
 
 - (void)dataViewDidDisplay {
     %orig;
+    if (gEverActive && UnifiedActive()) WatchBottom(self);
     if (!gEverActive || !objc_getAssociatedObject(self, kReapplyOwedKey)) return;
     objc_setAssociatedObject(self, kReapplyOwedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (UnifiedActive()) ReapplyController(self);
@@ -8322,6 +8461,7 @@ static void HomeSplitSync(UIViewController* controller) {
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
     if (!gEverActive) return;
+    if (UnifiedActive()) WatchBottom(self);
     @try {
         HomeSplitSync((UIViewController*)self);
     } @catch (__unused NSException* exception) {

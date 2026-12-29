@@ -1,3 +1,4 @@
+#import <os/lock.h>
 #import "FeatureSwitches.h"
 #import "FeatureSwitchRules.h"
 
@@ -87,6 +88,36 @@ static BOOL RuleMatchesKey(BHTFeatureSwitchRule* rule, NSString* key) {
     }
     return rule.prefix && [key hasPrefix:rule.prefix] &&
            (!rule.suffix || [key hasSuffix:rule.suffix]);
+}
+
+// The first rule for a key, or nil. The rules never change while the app runs and
+// matching looks at the key alone, so the answer is kept; X asks for the same few
+// hundred keys over and over, from any thread. Only the rule is kept, never its
+// value: settings are still read on every lookup.
+static BHTFeatureSwitchRule* RuleForKey(NSString* key) {
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    static NSMutableDictionary<NSString*, id>* known;
+
+    os_unfair_lock_lock(&lock);
+    id kept = known[key];
+    os_unfair_lock_unlock(&lock);
+    if (kept) {
+        return kept == (id)NSNull.null ? nil : kept;
+    }
+
+    BHTFeatureSwitchRule* found = nil;
+    for (BHTFeatureSwitchRule* rule in BHTFeatureSwitchRules()) {
+        if (RuleMatchesKey(rule, key)) {
+            found = rule;
+            break;
+        }
+    }
+
+    os_unfair_lock_lock(&lock);
+    if (!known) known = [NSMutableDictionary dictionary];
+    known[key] = found ?: (id)NSNull.null;
+    os_unfair_lock_unlock(&lock);
+    return found;
 }
 
 // X's own Show/Hide button, or nil until the overlay has created and attached it.
@@ -220,24 +251,23 @@ id BHTFeatureSwitchOverrideValue(NSString* key, BOOL reportGenuineTabGates,
         return nil;
     }
 
-    for (BHTFeatureSwitchRule* rule in BHTFeatureSwitchRules()) {
-        if (!RuleMatchesKey(rule, key)) {
-            continue;
-        }
-        switch (rule.policy) {
-            case BHTFeatureSwitchPolicyTabGate:
-                return reportGenuineTabGates ? nil : rule.enabledValue;
-            case BHTFeatureSwitchPolicyBranding:
-                return [BHTManager isTwitterBranded] ? rule.enabledValue : rule.disabledValue;
-            case BHTFeatureSwitchPolicyPremium:
-                return isGenuinelyPremium() ? nil : rule.enabledValue;
-            case BHTFeatureSwitchPolicyVerticalBar:
-                return BHTVerticalTabRailActive() ? rule.enabledValue : nil;
-            case BHTFeatureSwitchPolicySetting:
-                return !rule.setting || [BHTSettings boolForKey:rule.setting]
-                           ? rule.enabledValue
-                           : rule.disabledValue;
-        }
+    BHTFeatureSwitchRule* rule = RuleForKey(key);
+    if (!rule) {
+        return nil;
+    }
+    switch (rule.policy) {
+        case BHTFeatureSwitchPolicyTabGate:
+            return reportGenuineTabGates ? nil : rule.enabledValue;
+        case BHTFeatureSwitchPolicyBranding:
+            return [BHTManager isTwitterBranded] ? rule.enabledValue : rule.disabledValue;
+        case BHTFeatureSwitchPolicyPremium:
+            return isGenuinelyPremium() ? nil : rule.enabledValue;
+        case BHTFeatureSwitchPolicyVerticalBar:
+            return BHTVerticalTabRailActive() ? rule.enabledValue : nil;
+        case BHTFeatureSwitchPolicySetting:
+            return !rule.setting || [BHTSettings boolForKey:rule.setting]
+                       ? rule.enabledValue
+                       : rule.disabledValue;
     }
     return nil;
 }

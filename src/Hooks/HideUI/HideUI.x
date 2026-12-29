@@ -127,6 +127,8 @@
 %hook UIView
 - (void)didMoveToWindow {
     %orig;
+    // Every view in the app comes through here; both cases below are iPad only.
+    if (!is_iPad()) return;
     if ([BHTSettings boolForKey:@"hide_trends"] && [self.accessibilityIdentifier isEqualToString:@"T1TwitterSwift.TrendsSidebarViewController"] && is_iPad()) {
         self.hidden = YES;
         self.userInteractionEnabled = NO;

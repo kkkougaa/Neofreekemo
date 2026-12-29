@@ -22,7 +22,7 @@ static NSString* const kPrivacyMaskKey = @"kemo_privacy_mask";
 static BOOL gMaskOn = NO;
 static BOOL gMaskSetting = NO;  // inside our own setText: calls
 static NSHashTable<UILabel*>* gMaskedLabels;
-static NSHashTable<UIView*>* gCovers;
+static NSHashTable<UIView*>* gCovers;  // nil until the first cover is made
 static const void* kMaskOriginalKey = &kMaskOriginalKey;  // UILabel: X's own text (NSString or NSAttributedString)
 static const void* kMaskFakeKey = &kMaskFakeKey;          // UILabel: the text we put there
 static const NSInteger kCoverTag = 0x4E4650;              // "NFP"
@@ -206,7 +206,7 @@ static void MaskEverything(BOOL on) {
 
 - (void)layoutSubviews {
     %orig;
-    if (gMaskOn ? LooksLikeProfilePicture(self) : ([self viewWithTag:kCoverTag] != nil)) UpdateCover(self);
+    if (gMaskOn ? LooksLikeProfilePicture(self) : (gCovers && [self viewWithTag:kCoverTag] != nil)) UpdateCover(self);
 }
 
 %end
@@ -215,7 +215,7 @@ static void MaskEverything(BOOL on) {
 
 - (void)layoutSubviews {
     %orig;
-    if (gMaskOn || [(UIView*)self viewWithTag:kCoverTag]) UpdateCover((UIView*)self);
+    if (gMaskOn || (gCovers && [(UIView*)self viewWithTag:kCoverTag])) UpdateCover((UIView*)self);
 }
 
 %end
@@ -224,7 +224,7 @@ static void MaskEverything(BOOL on) {
 
 - (void)layoutSubviews {
     %orig;
-    if (gMaskOn || [(UIView*)self viewWithTag:kCoverTag]) UpdateCover((UIView*)self);
+    if (gMaskOn || (gCovers && [(UIView*)self viewWithTag:kCoverTag])) UpdateCover((UIView*)self);
 }
 
 %end

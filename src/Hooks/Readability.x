@@ -3,6 +3,7 @@
 //  NeoFreeBird
 //
 
+#import "Core/NFBLaunchTimes.h"
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import "HookHelpers.h"
@@ -648,6 +649,11 @@ static void DimActions(UIView* actions) {
                           : nil;
     if (actions) {
         DimActions(actions);
+    }
+    static BOOL noted;
+    if (!noted && ((UIView*)self).window) {
+        noted = YES;
+        NFBLaunchStep(@"first tweet");
     }
 }
 

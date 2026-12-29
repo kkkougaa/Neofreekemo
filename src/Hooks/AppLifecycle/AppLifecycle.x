@@ -1,4 +1,5 @@
 #import "AppLifecycle.h"
+#import "Core/NFBLaunchTimes.h"
 
 // MARK: - App Delegate hooks
 
@@ -6,7 +7,9 @@
 
 - (_Bool)application:(__unsafe_unretained UIApplication*)application
     didFinishLaunchingWithOptions:(__unsafe_unretained id)arg2 {
+    NFBLaunchStep(@"app delegate");
     _Bool orig = %orig;
+    NFBLaunchStep(@"X set up");
 
     [BHTManager cleanCache];
     if ([BHTSettings boolForKey:@"flex_twitter"]) {
@@ -22,6 +25,7 @@
 
 - (void)applicationDidBecomeActive:(__unsafe_unretained id)arg1 {
     %orig;
+    NFBLaunchStep(@"active");
 
     applySelectedThemeColor();
     prewarmWebCookiesIfNeeded();

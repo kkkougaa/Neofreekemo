@@ -55,6 +55,7 @@ extern NSString* NFBUndoSwitchDebugText(void);
 extern NSString* NFBParodyLabelDebugText(void);
 extern NSString* NFBChirpFontDebugText(void);
 extern NSString* NFBClickerDebugText(void);
+extern NSString* NFBLaunchTimesText(void);
 #import "Core/NFBChirpFonts.h"
 
 static const NSUInteger kMaxLines = 200;
@@ -582,6 +583,7 @@ static void DumpAuthorFonts(UIView* view, int depth, NSMutableString* out, NSUIn
 }
 
 static void DumpRowProbe(UIWindow* window, NSMutableString* out) {
+    [out appendFormat:@"== LAUNCH ==%c%@%c", 10, NFBLaunchTimesText(), 10];
     [out appendFormat:@"== COMPACT MEDIA ==%c%@ mediaWidth=%.1f%c", 10, NFBCompactMediaDebugText(), NFBLastMediaWidth(), 10];
     [out appendFormat:@"== GLASS ==%c%@%c", 10, NFBGlassStyleDebugText(), 10];
     [out appendFormat:@"== READABILITY ==%c%@%c", 10, NFBReadabilityDebugText(), 10];

@@ -13,59 +13,39 @@
 #import "Core/BHTSettings.h"
 #import "Settings/ModernSettingsViewController.h"
 
-@implementation BHTManager
-+ (void)cleanCache {
-    NFBStorageCleanUp();
-    NSArray<NSURL*>* DocumentFiles = [[NSFileManager defaultManager]
-          contentsOfDirectoryAtURL:
-              [NSURL
-                  fileURLWithPath:NSSearchPathForDirectoriesInDomains(
-                                      NSDocumentDirectory, NSUserDomainMask, true)
-                                      .firstObject]
-        includingPropertiesForKeys:@[]
-                           options:NSDirectoryEnumerationSkipsHiddenFiles
-                             error:nil];
-
-    for (NSURL* file in DocumentFiles) {
-        if ([file.pathExtension.lowercaseString isEqualToString:@"mp4"]) {
-            [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-        }
+static void RemoveFilesBefore(NSDate* launch, NSString* folder, NSArray<NSString*>* extensions) {
+    if (!folder) {
+        return;
     }
-
-    NSArray<NSURL*>* TempFiles = [[NSFileManager defaultManager]
-          contentsOfDirectoryAtURL:[NSURL fileURLWithPath:NSTemporaryDirectory()]
-        includingPropertiesForKeys:@[]
-                           options:NSDirectoryEnumerationSkipsHiddenFiles
-                             error:nil];
-
-    for (NSURL* file in TempFiles) {
-        if ([file.pathExtension.lowercaseString isEqualToString:@"mp4"]) {
-            [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
+    NSFileManager* files = [NSFileManager defaultManager];
+    for (NSURL* file in [files contentsOfDirectoryAtURL:[NSURL fileURLWithPath:folder]
+                             includingPropertiesForKeys:@[ NSURLContentModificationDateKey ]
+                                                options:NSDirectoryEnumerationSkipsHiddenFiles
+                                                  error:nil]) {
+        if (![extensions containsObject:file.pathExtension.lowercaseString]) {
+            continue;
         }
-        if ([file.pathExtension.lowercaseString isEqualToString:@"mov"]) {
-            [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-        }
-        if ([file.pathExtension.lowercaseString isEqualToString:@"tmp"]) {
-            [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-        }
-        if ([file hasDirectoryPath]) {
-            if ([BHTManager isEmpty:file]) {
-                [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-            }
+        NSDate* modified = nil;
+        [file getResourceValue:&modified forKey:NSURLContentModificationDateKey error:nil];
+        if (modified && [modified compare:launch] == NSOrderedAscending) {
+            [files removeItemAtURL:file error:nil];
         }
     }
 }
-+ (BOOL)isEmpty:(NSURL*)url {
-    NSArray* FolderFiles = [[NSFileManager defaultManager]
-          contentsOfDirectoryAtURL:url
-        includingPropertiesForKeys:@[]
-                           options:NSDirectoryEnumerationSkipsHiddenFiles
-                             error:nil];
-    if (FolderFiles.count == 0) {
-        return true;
-    } else {
-        return false;
-    }
+
+@implementation BHTManager
+// Leftover videos in Documents and tmp. Runs off the main thread, after the first
+// screen, so only files from before this launch go: anything written since then may
+// still be in use.
++ (void)cleanCache {
+    NFBStorageCleanUp();
+    NSDate* launch = [NSDate date];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)),
+                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                       NSString* documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+                       RemoveFilesBefore(launch, documents, @[ @"mp4" ]);
+                       RemoveFilesBefore(launch, NSTemporaryDirectory(), @[ @"mp4", @"mov", @"tmp" ]);
+                   });
 }
 + (id)sharedFontGroup {
     // TAEStandardFontGroup was renamed to TFNUIDefaultFontGroup in 12.3.

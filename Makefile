@@ -2,6 +2,12 @@ ARCHS = arm64
 TARGET := iphone:clang:26.5:15.0
 include $(THEOS)/makefiles/common.mk
 
+# The release IPA takes its dylibs from .theos/obj/debug, and Theos builds those
+# with -O0. The tweak itself is optimized; symbols stay in, for the crash log.
+# The subprojects in deps/ have Makefiles of their own and are not affected.
+OPTFLAG = -Os
+DEBUG.CFLAGS = -DDEBUG -Os
+
 TWEAK_NAME = BHTwitter
 
 NFB_NAME := $(shell sed -n 's/^Name: //p' control)

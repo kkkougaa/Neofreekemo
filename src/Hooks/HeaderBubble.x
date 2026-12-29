@@ -1616,6 +1616,24 @@ static void ApplyLogoShift(UIView* control) {
 
 %end
 
+// Ten times a second, but only while the lyrics are switched on. The half-second
+// timer below starts it again after they are; the last step takes the line away.
+static void RunLyricTimer(void) {
+    static NSTimer* timer;
+    if (timer || !LyricsEnabled()) {
+        return;
+    }
+    timer = [NSTimer scheduledTimerWithTimeInterval:0.1
+                                            repeats:YES
+                                              block:^(NSTimer* t) {
+                                                  LyricsStep();
+                                                  if (!LyricsEnabled()) {
+                                                      [t invalidate];
+                                                      timer = nil;
+                                                  }
+                                              }];
+}
+
 %ctor {
     %init;
     [[NSNotificationCenter defaultCenter]
@@ -1629,15 +1647,9 @@ static void ApplyLogoShift(UIView* control) {
                                                                 repeats:YES
                                                                   block:^(NSTimer* t) {
                                                                       Tick();
+                                                                      RunLyricTimer();
                                                                   }];
                     }
-                    static NSTimer* lyricTimer;
-                    if (!lyricTimer) {
-                        lyricTimer = [NSTimer scheduledTimerWithTimeInterval:0.1
-                                                                     repeats:YES
-                                                                       block:^(NSTimer* t) {
-                                                                           LyricsStep();
-                                                                       }];
-                    }
+                    RunLyricTimer();
                 }];
 }

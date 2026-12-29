@@ -49,9 +49,11 @@ static unichar Hiragana(unichar c) {
 }
 
 static CFStringTokenizerRef CreateTokenizer(NSString* text) {
-    CFLocaleRef locale = (__bridge CFLocaleRef)[NSLocale localeWithLocaleIdentifier:HasJapanese(text) ? @"ja" : @"en"];
+    // Kept in a variable of its own: a bare CFLocaleRef would not keep the locale
+    // alive until the call in an optimized build.
+    NSLocale* locale = [NSLocale localeWithLocaleIdentifier:HasJapanese(text) ? @"ja" : @"en"];
     return CFStringTokenizerCreate(NULL, (__bridge CFStringRef)text, CFRangeMake(0, text.length),
-                                   kCFStringTokenizerUnitWordBoundary, locale);
+                                   kCFStringTokenizerUnitWordBoundary, (__bridge CFLocaleRef)locale);
 }
 
 #pragma mark - Layout
@@ -363,7 +365,6 @@ static CTLineRef ColoredLine(NSAttributedString* text, CGColorRef color) {
     }
     UITraitCollection* traits = self.window.traitCollection ?: self.traitCollection;
     UIColor* resolved = [[_color resolvedColorWithTraitCollection:traits] colorWithAlphaComponent:_alpha];
-    CGColorRef cg = resolved.CGColor;
     CGFloat height = CGRectGetHeight(self.bounds);
 
     // One baseline for every page: the 15pt line centred a little below the middle, which
@@ -378,7 +379,7 @@ static CTLineRef ColoredLine(NSAttributedString* text, CGColorRef color) {
     CGContextTranslateCTM(context, 0, height);
     CGContextScaleCTM(context, 1, -1);
 
-    CTLineRef line = ColoredLine(_page.text, cg);
+    CTLineRef line = ColoredLine(_page.text, resolved.CGColor);
     if (line) {
         CGContextSetTextPosition(context, 0, height - baselineDown);
         CTLineDraw(line, context);

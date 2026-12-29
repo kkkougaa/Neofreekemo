@@ -304,18 +304,19 @@ static void PlaceLoneSeparator(UITableViewCell* cell, BOOL lone) {
         HideLoneSeparator(cell);  // X drew its own
         return;
     }
-    CGColorRef color = NULL;
+    UIColor* color = nil;  // an object, so the CGColor in it stays alive until it is used
     UIView* table = cell.superview;
     while (table && ![table isKindOfClass:[UITableView class]]) table = table.superview;
     for (UITableViewCell* other in ((UITableView*)table).visibleCells) {
         if (other == cell) continue;
         CALayer* theirs = TopHairline(other.layer, other.layer, width, 0, objc_getAssociatedObject(other, kLoneSeparatorKey));
         if (theirs) {
-            color = theirs.backgroundColor;
+            CGColorRef drawn = theirs.backgroundColor;
+            color = drawn ? [UIColor colorWithCGColor:drawn] : nil;
             break;
         }
     }
-    if (!color) color = [UIColor.separatorColor resolvedColorWithTraitCollection:cell.traitCollection].CGColor;
+    if (!color) color = [UIColor.separatorColor resolvedColorWithTraitCollection:cell.traitCollection];
     if (!ours) {
         ours = [CALayer layer];
         ours.name = @"nfbLoneSeparator";
@@ -328,7 +329,7 @@ static void PlaceLoneSeparator(UITableViewCell* cell, BOOL lone) {
     [CATransaction setDisableActions:YES];
     CGFloat scale = cell.window.screen.scale ?: UIScreen.mainScreen.scale;
     ours.frame = CGRectMake(0, 0, width, 1.0 / MAX(scale, 1.0));
-    ours.backgroundColor = color;
+    ours.backgroundColor = color.CGColor;
     ours.hidden = NO;
     [CATransaction commit];
 }

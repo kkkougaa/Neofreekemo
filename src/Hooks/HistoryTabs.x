@@ -277,10 +277,11 @@ static void CoverPage(UIViewController* page, id owner) {
 
 - (void)layoutSubviews {
     %orig;
-    if (![BHTSettings boolForKey:@"kemo_history_tabs"]) {
+    // The text first: every label in the app comes through here.
+    if (![self.text isEqualToString:@"아티클"] && ![self.text isEqualToString:@"Articles"]) {
         return;
     }
-    if (![self.text isEqualToString:@"아티클"] && ![self.text isEqualToString:@"Articles"]) {
+    if (![BHTSettings boolForKey:@"kemo_history_tabs"]) {
         return;
     }
     for (UIView* view = self.superview; view; view = view.superview) {

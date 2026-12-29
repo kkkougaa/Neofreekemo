@@ -186,8 +186,6 @@
 "DISABLE_SENSITIVE_TWEET_WARNINGS_TITLE" = "No sensitive content warnings";
 "SHOW_POLL_RESULTS_TITLE" = "Show poll results before voting";
 "SHOW_POLL_RESULTS_DETAIL" = "Appends the poll results to option names before you vote, so you can see how others have voted.";
-"SHOW_ACCOUNT_LOCATION_TITLE" = "Show account location";
-"SHOW_ACCOUNT_LOCATION_DETAIL" = "Show the location of the account that posted a Tweet in the tweet footer.";
 "UPLOAD_FULL_HD_VIDEOS_TITLE" = "Upload full HD videos";
 "UPLOAD_FULL_HD_VIDEOS_DETAIL" = "Unlock the ability to upload videos in 1080p.";
 "CUSTOM_SEND_SOUND_TITLE" = "Import send sound";
@@ -323,12 +321,9 @@
 "CUSTOM_TAB_BAR_GRID_DETAIL" = "Tap a destination to add or remove it. Drag the bar below to reorder.";
 "CUSTOM_TAB_BAR_RESET_MESSAGE" = "Are you sure you'd like to restore the navigation bar to its default state?";
 "REFRESH_PILL_TEXT" = "posted";
-"HIDE_QUICK_COMPOSE_TITLE" = "Hide Quick Compose";
-"HIDE_QUICK_COMPOSE_DETAIL" = "Removes the \"What's happening?\" bar above the tab bar (only on Liquid Glass). Takes effect after a restart.";
 "MODERN_SETTINGS_PLACEHOLDER_TEXT" = "Nothing to see here - yet";
 "MODERN_SETTINGS_PLACEHOLDER_DETAIL_TEXT" = "This section is coming soon. Stay tuned for more NeoFreeBird features!";
 "SOURCE_UNAVAILABLE" = "Source Unavailable";
-"LOCATION_UNAVAILABLE" = "Location Unavailable";
 "CONTRIBUTOR_PAGE_SECTION_HEADER_TITLE" = "Contributors";
 "PADLOCK_LOCKED_LABEL" = "Locked";
 "UNKNOWN_SOURCE" = "Unknown Source";
@@ -419,7 +414,6 @@
 "CUSTOM_SEND_SOUND_REMOVE" = "Remove the sound";
 "KEMO_PAGE_TITLE" = "kemo";
 "KEMO_PAGE_SUBTITLE" = "";
-"KEMO_MEDIA_ONLY_TITLE" = "Media tweets only";
 "KEMO_COMPACT_MEDIA_TITLE" = "Small media thumbnails";
 "KEMO_COMPACT_MEDIA_DETAIL" = "While NSFW mode is off, shows a tweet's photos, videos and link previews small. Several pictures scroll sideways. Tap to open them full size.";
 "KEMO_CUSTOM_THEME_TITLE" = "Custom theme colors";
@@ -488,17 +482,9 @@
 "KEMO_HAPTICS_TITLE" = "Haptics for refresh and bubble";
 "KEMO_DRAFT_RESTORE" = "Restore draft";
 "KEMO_DRAFT_DISCARD" = "Discard";
-"KEMO_RECENT_TWEETS_TITLE" = "Remember recently viewed tweets (last 30)";
-"KEMO_MENU_RECENT" = "Recently viewed";
-"KEMO_RECENT_EMPTY" = "Nothing here yet";
-"KEMO_RECENT_LIST_TITLE" = "Recently viewed tweets";
-"KEMO_HISTORY_TABS_TITLE" = "Replace the Articles tab with recently viewed";
 "OPEN_ORIGINAL_X_TITLE" = "Open original X app";
 "KEMO_MEDIA_PAGE_TITLE" = "Media";
-"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers, media-only, and the count badge";
-"KEMO_HISTORY_PAGE_TITLE" = "History";
-"KEMO_HISTORY_PAGE_SUBTITLE" = "Recently viewed, and keeping your place";
-"KEMO_HISTORY_TAB_TITLE" = "History";
+"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers and the count badge";
 "KEMO_RETURN_READ_TITLE" = "Return to last read";
 "KEMO_RETURN_READ_DETAIL" = "Tap the status bar again within 10 seconds to jump back.";
 "KEMO_ACCOUNT_BUBBLES_TITLE" = "Account bubbles";
@@ -511,7 +497,6 @@
 "SETTINGS_CODE_TOO_BIG" = "Copied to the clipboard. The backup is too large for a QR code.";
 "SETTINGS_CODE_EMPTY" = "The clipboard does not have a settings code.";
 "SETTINGS_CODE_RESTORED" = "%ld settings restored";
-"KEMO_NOTIFICATION_SWIPE_REPLY_TITLE" = "Pull a notification to reply";
 "KEMO_DIM_ACTIONS_TITLE" = "Fade the row under tweets";
 "KEMO_DIM_ACTIONS_DETAIL" = "Fades the reply, repost, like and view counts so the text is read first.";
 "KEMO_BIGGER_TEXT_TITLE" = "Slightly bigger tweet text";
@@ -534,12 +519,10 @@
 "KEMO_CHIRP_FONT_ERROR_OPEN" = "This file can't be opened as a font.";
 "KEMO_CHIRP_FONT_ERROR_RENAME" = "This font is in a format that can't be renamed for Chirp.";
 "SETTING_RESTART_ALERT_MESSAGE" = "This setting requires a restart to take effect.";
-"KEMO_VERTICAL_TAB_BAR_TITLE" = "Vertical Tab Bar (Right)";
-"KEMO_VERTICAL_TAB_BAR_DETAIL" = "Puts the tab bar in a column on the right of the screen, with the + button at its bottom. Liquid Glass, iPhone on iOS 27.1 or later. Takes effect after a restart.";
 "KEMO_GLASS_CLEAR_TITLE" = "Clear glass";
 "KEMO_GLASS_CLEAR_DETAIL" = "Turns every Liquid Glass surface in the app into clear glass. Off: regular glass. Separate from the Clear / Tinted switch in iOS Settings; only inside the app.";
 "KEMO_TAB_BAR_PAGE_TITLE" = "Tab Bar";
-"KEMO_TAB_BAR_PAGE_SUBTITLE" = "Vertical tab bar, compose bar, account dock";
+"KEMO_TAB_BAR_PAGE_SUBTITLE" = "Glass clarity, account dock";
 
 /* Clicker */
 "KEMO_CLICKER_PAGE_TITLE" = "Clicker";

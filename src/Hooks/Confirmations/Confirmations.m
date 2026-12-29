@@ -146,21 +146,21 @@ void ComposeAccountBannerRefresh(UIViewController* composer) {
     }
 }
 
+// 7.3.240: a plain system alert. It was FLEX's, which is no longer loaded unless
+// debug mode is on.
 void ShowConfirmation(void (^confirmed)(void)) {
-    [(Class)objc_getClass("FLEXAlert")
-        makeAlert:^(FLEXAlert* make) {
-            make.message([[BHTBundle sharedBundle]
-                localizedStringForKey:@"CONFIRM_ALERT_MESSAGE"]);
-
-            make.button([[BHTBundle sharedBundle]
-                            localizedStringForKey:@"YES_ACTION_LABEL"])
-                .handler(^(NSArray<NSString*>* strings) {
-                    confirmed();
-                });
-
-            make.button([[BHTBundle sharedBundle]
-                            localizedStringForKey:@"NO_ACTION_LABEL"])
-                .cancelStyle();
-        }
-         showFrom:topMostController()];
+    BHTBundle* bundle = [BHTBundle sharedBundle];
+    UIAlertController* alert =
+        [UIAlertController alertControllerWithTitle:nil
+                                            message:[bundle localizedStringForKey:@"CONFIRM_ALERT_MESSAGE"]
+                                     preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"YES_ACTION_LABEL"]
+                                              style:UIAlertActionStyleDefault
+                                            handler:^(__unused UIAlertAction* action) {
+                                                confirmed();
+                                            }]];
+    [alert addAction:[UIAlertAction actionWithTitle:[bundle localizedStringForKey:@"NO_ACTION_LABEL"]
+                                              style:UIAlertActionStyleCancel
+                                            handler:nil]];
+    [topMostController() presentViewController:alert animated:YES completion:nil];
 }

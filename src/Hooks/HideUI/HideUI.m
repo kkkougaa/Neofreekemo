@@ -9,10 +9,7 @@ typedef struct {
 
 void HideActivityHistoryTabs(UIViewController* controller) {
     BOOL hideVideos = [BHTSettings boolForKey:@"hide_video_history"];
-    // Kemo's history tabs (HistoryTabs.x) turn the Articles page into the
-    // recently viewed list, so that page stays while they are on.
-    BOOL hideArticles = [BHTSettings boolForKey:@"hide_article_history"] &&
-                        ![BHTSettings boolForKey:@"kemo_history_tabs"];
+    BOOL hideArticles = [BHTSettings boolForKey:@"hide_article_history"];
     if (!hideVideos && !hideArticles) {
         return;
     }

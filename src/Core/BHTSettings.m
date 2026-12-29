@@ -417,12 +417,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     },
                     @{
                         @"type": @"compactButton",
-                        @"key": @"kemo_history_page",
-                        @"titleKey": @"KEMO_HISTORY_PAGE_TITLE",
-                        @"action": @"openKemoHistory:"
-                    },
-                    @{
-                        @"type": @"compactButton",
                         @"key": @"kemo_tab_bar_page",
                         @"titleKey": @"KEMO_TAB_BAR_PAGE_TITLE",
                         @"action": @"openKemoTabBar:"
@@ -580,17 +574,7 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"parentKey": @"kemo_compact_media"
                     },
                     @{
-                        @"key": @"kemo_media_only",
-                        @"default": @NO,
-                        @"type": @"toggle"
-                    },
-                    @{
                         @"key": @"kemo_media_count_badge",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"kemo_notification_swipe_reply",
                         @"default": @YES,
                         @"type": @"toggle"
                     },
@@ -598,28 +582,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"key": @"kemo_dim_actions",
                         @"default": @NO,
                         @"type": @"toggle"
-                    }
-                ]
-            },
-            @"kemo_history": @{
-                @"titleKey": @"KEMO_HISTORY_PAGE_TITLE",
-                @"subtitleKey": @"KEMO_HISTORY_PAGE_SUBTITLE",
-                @"settings": @[
-                    @{
-                        @"key": @"kemo_history_tabs",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"kemo_recent_tweets",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"kemo_recent_list",
-                        @"titleKey": @"KEMO_RECENT_LIST_TITLE",
-                        @"action": @"openRecentTweets:"
                     }
                 ]
             },
@@ -742,18 +704,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                 @"settings": @[
                     @{
                         @"key": @"kemo_glass_clear",
-                        @"parentKey": @"liquid_glass",
-                        @"default": @NO,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"kemo_vertical_tab_bar",
-                        @"parentKey": @"liquid_glass",
-                        @"default": @NO,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"hide_quick_compose",
                         @"parentKey": @"liquid_glass",
                         @"default": @NO,
                         @"type": @"toggle"
@@ -1077,11 +1027,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     @{
                         @"key": @"show_poll_results",
                         @"default": @NO,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"show_account_location",
-                        @"default": @YES,
                         @"type": @"toggle"
                     },
                     @{

@@ -45,6 +45,13 @@ static void RemoveFilesBefore(NSDate* launch, NSString* folder, NSArray<NSString
                        NSString* documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
                        RemoveFilesBefore(launch, documents, @[ @"mp4" ]);
                        RemoveFilesBefore(launch, NSTemporaryDirectory(), @[ @"mp4", @"mov", @"tmp" ]);
+                       // The recently viewed list (taken out in 7.3.240): its entries and pictures.
+                       [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"nfb_recent_tweets"];
+                       NSString* caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+                       if (caches) {
+                           [[NSFileManager defaultManager]
+                               removeItemAtPath:[caches stringByAppendingPathComponent:@"nfb_recent"] error:nil];
+                       }
                    });
 }
 + (id)sharedFontGroup {

@@ -23,7 +23,6 @@
 // Fingerprint of the custom filter's lists when the context was built, so a
 // rule edit drops the memoized verdicts like a toggle change does.
 @property (nonatomic) NSUInteger filterRulesHash;
-@property (nonatomic) BOOL mediaOnly;
 
 // Surfaces.
 @property (nonatomic) BOOL inConversation;

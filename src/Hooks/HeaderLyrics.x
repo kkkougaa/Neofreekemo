@@ -20,7 +20,6 @@ extern UIImageView* HeaderLogoInWindow(UIWindow* window);
 extern BOOL NFBIsHomeLogo(UIView* view);
 extern NSString* NFBHomeLogoDebugText(UIWindow* window);
 extern UIWindow* NFBKeyWindow(void);
-extern void NFBRecentTick(void);
 extern BOOL NFBClickerVisible(void);
 extern BOOL NFBClickerNotice(NSString* text);
 extern BOOL NFBClickerSay(NSString* text, BOOL music);
@@ -182,7 +181,6 @@ NSString* NFBHeaderDebugText(void) {
     [out appendFormat:@"homeLogo: %@%c", NFBHomeLogoDebugText(NFBKeyWindow()), 10];
     [out appendFormat:@"spotify: connected=%d last=%@%c", [BHTSpotify shared].isConnected, gSpotifyLog, 10];
     [out appendFormat:@"%@%c", LyricsDebugLine(), 10];
-    [out appendFormat:@"mediaOnly=%d%c", [BHTSettings boolForKey:@"kemo_media_only"], 10];
     return out;
 }
 
@@ -806,7 +804,6 @@ static void Tick(void) {
         return;
     }
     gTicks++;
-    NFBRecentTick();
     UIImageView* headerLogo = HeaderLogoInWindow(window);
     if (headerLogo) {
         ApplyLogoShift(headerLogo.superview.superview);

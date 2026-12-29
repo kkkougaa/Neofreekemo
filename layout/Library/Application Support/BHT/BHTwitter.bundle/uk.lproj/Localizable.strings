@@ -288,7 +288,6 @@
 "NSFW_MODE_TITLE" = "NSFW mode";
 "KEMO_PAGE_TITLE" = "kemo";
 "KEMO_PAGE_SUBTITLE" = "";
-"KEMO_MEDIA_ONLY_TITLE" = "Media tweets only";
 "KEMO_COMPACT_MEDIA_TITLE" = "Small media thumbnails";
 "KEMO_COMPACT_MEDIA_DETAIL" = "While NSFW mode is off, shows a tweet's photos, videos and link previews small. Several pictures scroll sideways. Tap to open them full size.";
 "KEMO_CUSTOM_THEME_TITLE" = "Custom theme colors";
@@ -338,17 +337,9 @@
 "KEMO_PAW_LOADING_TITLE" = "Paw prints for loading spinners";
 "KEMO_BOOKMARK_WIGGLE_TITLE" = "Bookmark icon wiggle";
 "KEMO_IMAGE_REVEAL_TITLE" = "Images fade in from a blur";
-"KEMO_RECENT_TWEETS_TITLE" = "Remember recently viewed tweets (last 30)";
-"KEMO_MENU_RECENT" = "Recently viewed";
-"KEMO_RECENT_EMPTY" = "Nothing here yet";
-"KEMO_RECENT_LIST_TITLE" = "Recently viewed tweets";
-"KEMO_HISTORY_TABS_TITLE" = "Tidy the history tabs (recent, likes, bookmarks)";
 "OPEN_ORIGINAL_X_TITLE" = "Open in X";
 "KEMO_MEDIA_PAGE_TITLE" = "Media";
-"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers, media-only, and the count badge";
-"KEMO_HISTORY_PAGE_TITLE" = "History";
-"KEMO_HISTORY_PAGE_SUBTITLE" = "Recently viewed, and keeping your place";
-"KEMO_HISTORY_TAB_TITLE" = "History";
+"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers and the count badge";
 "KEMO_RETURN_READ_TITLE" = "Return to last read";
 "KEMO_RETURN_READ_DETAIL" = "Tap the status bar again within 10 seconds to jump back.";
 "KEMO_ACCOUNT_BUBBLES_TITLE" = "Account bubbles";

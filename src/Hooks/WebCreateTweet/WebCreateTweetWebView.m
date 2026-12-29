@@ -5,6 +5,8 @@ static BOOL WebHelperReady = NO;
 static BOOL WebHelperInFlight = NO;
 
 static NSMutableDictionary<NSString*, NSString*>* WebXTIDByPath = nil;
+static NSMutableDictionary<NSString*, NSNumber*>* WebXTIDMintedAt = nil;  // key -> when its id was made
+static NSString* WebXTIDPostNote = nil;                                   // the last post's id, for the shake dump
 static NSMutableSet<NSString*>* WebXTIDInFlightKeys = nil;
 // Requests blocked in BHTTransactionIDForRequest (key -> @[method, path]), served as soon as the helper is ready.
 static NSMutableDictionary<NSString*, NSArray<NSString*>*>* WebXTIDWaiters = nil;
@@ -78,6 +80,17 @@ static void onHelperWebViewLoaded(WKWebView* webView);
     if (webView != WebHelperWebView) return;
     WebXTIDLastError = [NSString stringWithFormat:@"Helper page does not load: %@", error.localizedDescription ?: @"?"];
     [webView stopLoading];
+    [webView removeFromSuperview];
+    webView.navigationDelegate = nil;
+    WebHelperWebView = nil;
+    WebHelperReady = NO;
+    WebHelperInFlight = NO;
+}
+// iOS ends the helper page's process when memory is short. The dead page makes no
+// ids any more, so it is dropped here and the next post builds a new one.
+- (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
+    if (webView != WebHelperWebView) return;
+    WebXTIDLastError = @"Helper page was ended by iOS";
     [webView removeFromSuperview];
     webView.navigationDelegate = nil;
     WebHelperWebView = nil;
@@ -222,6 +235,7 @@ static NSObject* xtidLock(void) {
     dispatch_once(&onceToken, ^{
         WebXTIDLock = [NSObject new];
         WebXTIDByPath = [NSMutableDictionary dictionary];
+        WebXTIDMintedAt = [NSMutableDictionary dictionary];
         WebXTIDInFlightKeys = [NSMutableSet set];
         WebXTIDWaiters = [NSMutableDictionary dictionary];
     });
@@ -328,6 +342,7 @@ static void refreshXTIDForMethodPath(NSString* method, NSString* path) {
                                [WebXTIDInFlightKeys removeObject:key];
                                if (ok) {
                                    WebXTIDByPath[key] = [result copy];
+                                   WebXTIDMintedAt[key] = @(CFAbsoluteTimeGetCurrent());
                                    WebXTIDGiveUpUntil = 0;
                                }
                            }
@@ -365,6 +380,34 @@ static BOOL isPostMutationPath(NSString* path) {
     return [path hasSuffix:@"/CreateTweet"] || [path hasSuffix:@"/CreateNoteTweet"];
 }
 
+// 7.3.240 (the user: a post is refused with "add a phone number" or "daily limit",
+// and the same post goes through on the second try). x.com makes a new id for each
+// request, and the id carries the time it was made. Ours was made ahead, at launch
+// or at the previous post, so a post could go out with one that was hours old; the
+// refused try had a new one made, which is what the second try then sent. A post
+// now takes only an id made in the last few seconds, once, and waits for a new one
+// otherwise. An old one is still used when no new one comes in time, as before.
+static const CFTimeInterval PostXTIDMaxAge = 10.0;
+
+// The id for `key` if it is new enough, taken out so that it is sent once.
+static NSString* takeFreshPostXTID(NSString* key) {
+    @synchronized(xtidLock()) {
+        NSString* token = WebXTIDByPath[key];
+        CFTimeInterval age = CFAbsoluteTimeGetCurrent() - WebXTIDMintedAt[key].doubleValue;
+        if (!token.length || age < 0 || age > PostXTIDMaxAge) return nil;
+        [WebXTIDByPath removeObjectForKey:key];
+        [WebXTIDMintedAt removeObjectForKey:key];
+        WebXTIDPostNote = [NSString stringWithFormat:@"id %.1fs old", age];
+        return token;
+    }
+}
+
+NSString* BHTPostTokenNote(void) {
+    @synchronized(xtidLock()) {
+        return WebXTIDPostNote ?: @"no id";
+    }
+}
+
 // Asks whichever stage the helper is in to make progress: create it, or mint this id.
 static void kickXTIDGeneration(NSString* method, NSString* path) {
     if (!WebHelperWebView) {
@@ -382,7 +425,11 @@ NSString* BHTTransactionIDForRequest(NSURLRequest* request, BOOL* shouldWait) {
     NSString* method = (request.HTTPMethod ?: @"POST").uppercaseString;
 
     NSString* key = xtidKey(method, url.path);
-    NSString* cached = cachedXTIDForKey(key);
+    BOOL isPost = isPostMutationPath(url.path);
+    NSString* cached = isPost ? takeFreshPostXTID(key) : cachedXTIDForKey(key);
+    if (isPost && cached.length) {
+        return cached;
+    }
     if (cached.length) {
         refreshXTIDForMethodPath(method, url.path);
         return cached;
@@ -390,7 +437,6 @@ NSString* BHTTransactionIDForRequest(NSURLRequest* request, BOOL* shouldWait) {
 
     // Posts always wait (the user is waiting on them, and they have a native fallback); everything else
     // skips the wait while the helper is known to be failing, and just retries in the background.
-    BOOL isPost = isPostMutationPath(url.path);
     BOOL coolingDown;
     @synchronized(xtidLock()) {
         coolingDown = CFAbsoluteTimeGetCurrent() < WebXTIDGiveUpUntil;
@@ -405,9 +451,12 @@ NSString* BHTTransactionIDForRequest(NSURLRequest* request, BOOL* shouldWait) {
         WebXTIDWaiters[key] = @[method, url.path];
     }
 
+    __block NSString* fresh = nil;
     BOOL got = waitUntil(
         ^BOOL {
-            return cachedXTIDForKey(key).length > 0;
+            if (!isPost) return cachedXTIDForKey(key).length > 0;
+            if (!fresh) fresh = takeFreshPostXTID(key);
+            return fresh.length > 0;
         },
         ^{ kickXTIDGeneration(method, url.path); }, XTIDMaxWait);
     @synchronized(xtidLock()) {
@@ -419,7 +468,18 @@ NSString* BHTTransactionIDForRequest(NSURLRequest* request, BOOL* shouldWait) {
     if (!got) {
         BHTShowSendDiagnostic(@"No transaction id received (timeout).");
     }
-    return cachedXTIDForKey(key);
+    if (fresh.length) {
+        return fresh;
+    }
+    NSString* last = cachedXTIDForKey(key);
+    if (isPost) {
+        @synchronized(xtidLock()) {
+            WebXTIDPostNote = last.length ? [NSString stringWithFormat:@"OLD id, %.0fs", CFAbsoluteTimeGetCurrent() -
+                                                                                               WebXTIDMintedAt[key].doubleValue]
+                                          : [NSString stringWithFormat:@"no id (%@)", WebXTIDLastError ?: @"timeout"];
+        }
+    }
+    return last;
 }
 
 // MARK: - Native bootstrap webview (per-account web session)

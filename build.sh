@@ -27,6 +27,9 @@ strip_plugins() {
     unzip -q "$ipa" -d "$tmp"
     rm -rf "$tmp/Payload/Twitter.app/PlugIns" "$tmp/Payload/decrypt.day"
 
+    say "Leaving FLEX out of the launch."
+    python3 "$SCRIPT_DIR/scripts/unload_flex.py" "$tmp/Payload/Twitter.app"
+
     say "Adding the Shortcuts actions."
     python3 "$SCRIPT_DIR/scripts/merge_app_intents.py" "$tmp/Payload/Twitter.app"
 

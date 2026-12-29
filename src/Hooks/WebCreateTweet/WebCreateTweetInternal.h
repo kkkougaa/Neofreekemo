@@ -23,5 +23,7 @@ void BHTSeedWebSessionCookies(WKHTTPCookieStore* store,
                               void (^done)(void));
 // With shouldWait set, never waits: returns nil and sets *shouldWait if it would have.
 NSString* BHTTransactionIDForRequest(NSURLRequest* request, BOOL* shouldWait);
+// How old the last post's transaction id was, for the shake dump.
+NSString* BHTPostTokenNote(void);
 // Shows the reason a post could not be sent through the web path (at most once per 30 s).
 void BHTShowSendDiagnostic(NSString* text);

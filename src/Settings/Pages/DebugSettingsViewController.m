@@ -6,6 +6,7 @@
 //
 
 #import "Settings/Pages/DebugSettingsViewController.h"
+#import "Core/NFBFlex.h"
 #import "Headers/TWHeaders.h"
 
 @implementation DebugSettingsViewController
@@ -19,9 +20,9 @@
     NSString* key = objc_getAssociatedObject(sender, @"prefKey");
     if ([key isEqualToString:@"flex_twitter"]) {
         if (sender.isOn) {
-            [[objc_getClass("FLEXManager") sharedManager] showExplorer];
+            NFBFlexShow();
         } else {
-            [[objc_getClass("FLEXManager") sharedManager] hideExplorer];
+            NFBFlexHide();
         }
     }
 }

@@ -263,7 +263,6 @@ static void UHCollect(UIViewController* controller, int depth, NSMutableSet<NSVa
     if ([seen containsObject:key]) return;
     [seen addObject:key];
     NSString* name = NSStringFromClass([controller class]);
-    if ([name containsString:@"NFBRecent"]) return;  // our own page (HistoryTabs.x): no account
     NSString* accountID = UHAccountID(UHHeldAccount(controller));
     if (accountID) [refs addObject:@{@"where" : name, @"id" : accountID}];
     // What the dump shows these screens keep besides their children.
@@ -1448,8 +1447,6 @@ BOOL NFBUnifiedHistoryIsBView(UIView* view) {
         BOOL sawAccount = NO;
         for (UIResponder* responder = view; responder && responder != b; responder = responder.nextResponder) {
             if (![responder isKindOfClass:[UIViewController class]]) continue;
-            // Our own recently-viewed page (HistoryTabs.x) is not B's list.
-            if ([NSStringFromClass([responder class]) containsString:@"NFBRecent"]) return NO;
             if (sawAccount) continue;
             NSString* heldID = UHAccountID(UHHeldAccount(responder));
             if (!heldID) continue;

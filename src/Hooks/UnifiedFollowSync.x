@@ -31,6 +31,12 @@ extern BOOL NFBUnifiedIsActive(void);
 
 static const NSTimeInterval kSyncEvery = 3 * 24 * 60 * 60;
 static const NSTimeInterval kRetryEvery = 6 * 60 * 60;  // a read that stored nothing is not tried again sooner
+// 7.3.240 (the user: the two lists are read at different times). They used to be read
+// one right after the other. Now one account is read per turn, and the other waits
+// this long after that read; the 3 days then keep them apart. An account with no
+// list yet waits less, since the merge does not know whom it follows.
+static const NSTimeInterval kApartEvery = 20 * 60 * 60;
+static const NSTimeInterval kApartFirst = 60 * 60;
 static const NSTimeInterval kTickSeconds = 2.5;
 static const NSUInteger kMaxTicks = 160;   // about 7 minutes per account at most
 static const NSUInteger kStaleTicks = 8;   // this many pages in a row (app in front) with nobody new: stalled
@@ -425,7 +431,22 @@ static void FSNext(void) {
     FSStart(accountID);
 }
 
-// A and B whose lists are older than 3 days (or never read).
+// How much longer `accountID` waits because the other account was just read (0: not at
+// all). A read that stored nothing counts for an hour only, so that one account whose
+// reads keep failing does not hold the other back for good.
+static NSTimeInterval FSApartWait(NSString* accountID, NSString* otherID) {
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    BOOL first = [defaults arrayForKey:FSKey(@"kemo_unified_follows_", accountID)].count == 0;
+    NSDate* read = [defaults objectForKey:FSKey(@"kemo_unified_follows_at_", otherID)];
+    NSDate* tried = [defaults objectForKey:FSKey(@"kemo_unified_follows_try_", otherID)];
+    NSTimeInterval wait = 0;
+    if ([read isKindOfClass:[NSDate class]])
+        wait = (first ? kApartFirst : kApartEvery) - fabs([read timeIntervalSinceNow]);
+    if ([tried isKindOfClass:[NSDate class]]) wait = MAX(wait, kApartFirst - fabs([tried timeIntervalSinceNow]));
+    return MAX(0, wait);
+}
+
+// A or B, whichever's list is older than 3 days (or never read): one per turn.
 // 7.3.151: only while the unified mode is in use, and A is the saved A (it has
 // to be the account in use), never "whoever is in use".
 static void FSScheduleIfDue(void) {
@@ -454,6 +475,13 @@ static void FSScheduleIfDue(void) {
         if ([tried isKindOfClass:[NSDate class]] && fabs([tried timeIntervalSinceNow]) < kRetryEvery) {
             FSGateLog([NSString stringWithFormat:@"follow sync: %@ due but tried %.0f min ago, waiting", FSRole(accountID),
                                                  fabs([tried timeIntervalSinceNow]) / 60]);
+            continue;
+        }
+        if (gSyncQueue.count || gSyncController) continue;  // the other one is being read
+        NSTimeInterval apart = FSApartWait(accountID, [accountID isEqualToString:aID] ? bID : aID);
+        if (apart > 0) {
+            FSGateLog([NSString stringWithFormat:@"follow sync: %@ due, waits %.1f h after the other account's read",
+                                                 FSRole(accountID), apart / 3600]);
             continue;
         }
         [gSyncQueue addObject:accountID];

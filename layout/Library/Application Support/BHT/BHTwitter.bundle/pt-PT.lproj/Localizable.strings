@@ -184,8 +184,6 @@
 "DISABLE_SENSITIVE_TWEET_WARNINGS_TITLE" = "Sem avisos de conteúdo sensível";
 "SHOW_POLL_RESULTS_TITLE" = "Ver resultados das sondagens antes de votar";
 "SHOW_POLL_RESULTS_DETAIL" = "Mostra os resultados junto às opções antes de votar.";
-"SHOW_ACCOUNT_LOCATION_TITLE" = "Mostrar localização da conta";
-"SHOW_ACCOUNT_LOCATION_DETAIL" = "Mostra, no rodapé do Tweet, a localização da conta que o publicou.";
 "UPLOAD_FULL_HD_VIDEOS_TITLE" = "Carregar vídeos em Full HD";
 "UPLOAD_FULL_HD_VIDEOS_DETAIL" = "Desbloqueia o carregamento de vídeos em 1080p.";
 "CUSTOM_SEND_SOUND_TITLE" = "Importar som de envio";
@@ -321,12 +319,9 @@
 "CUSTOM_TAB_BAR_GRID_DETAIL" = "Toque num destino para o adicionar ou remover. Arraste a barra abaixo para alterar a ordem.";
 "CUSTOM_TAB_BAR_RESET_MESSAGE" = "Pretende repor a barra de navegação predefinida?";
 "REFRESH_PILL_TEXT" = "publicou";
-"HIDE_QUICK_COMPOSE_TITLE" = "Ocultar composição rápida";
-"HIDE_QUICK_COMPOSE_DETAIL" = "Remove o botão de composição rápida da barra de navegação (apenas com Liquid Glass).";
 "MODERN_SETTINGS_PLACEHOLDER_TEXT" = "Ainda não há nada para mostrar";
 "MODERN_SETTINGS_PLACEHOLDER_DETAIL_TEXT" = "Esta secção estará disponível em breve. Fique atento a mais funcionalidades do NeoFreeBird!";
 "SOURCE_UNAVAILABLE" = "Origem indisponível";
-"LOCATION_UNAVAILABLE" = "Localização indisponível";
 "CONTRIBUTOR_PAGE_SECTION_HEADER_TITLE" = "Colaboradores";
 "PADLOCK_LOCKED_LABEL" = "Bloqueado";
 "UNKNOWN_SOURCE" = "Origem desconhecida";

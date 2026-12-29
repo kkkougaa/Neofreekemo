@@ -1,4 +1,5 @@
 #import "WebCreateTweet.h"
+#import "WebCreateTweetInternal.h"
 #import "../HookHelpers.h"
 #import "DeferredResume.h"
 
@@ -184,8 +185,9 @@ static NSData* HandleSendResponse(NSURLRequest* request, NSURLResponse* response
         }
     }
 
-    AddSendLine([NSString stringWithFormat:@"answer %@ %@ status=%ld tweet=%@ type=%@ text=%@ errors=%@%@",
-                                           operation, request.URL.host ?: @"-", (long)code, tweetID ?: @"-",
+    AddSendLine([NSString stringWithFormat:@"answer %@ %@ status=%ld (%@) tweet=%@ type=%@ text=%@ errors=%@%@",
+                                           operation, request.URL.host ?: @"-", (long)code,
+                                           [request.URL.path hasPrefix:@"/i/api/"] ? BHTPostTokenNote() : @"native", tweetID ?: @"-",
                                            typeName ?: @"-", ShortKey(textKey),
                                            errors.count ? [errors componentsJoinedByString:@" | "] : @"none", note]);
     return answer;

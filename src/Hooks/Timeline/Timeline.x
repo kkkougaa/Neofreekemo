@@ -88,7 +88,6 @@
     context.hideVerified = [BHTSettings boolForKey:@"hide_verified_tweets"] &&
                            !context.inProfile && !context.inSearch && !context.inEditHistory;
     context.hideBlockedRetweets = [BHTSettings boolForKey:@"hide_blocked_retweets"];
-    context.mediaOnly = [BHTSettings boolForKey:@"kemo_media_only"] && IsHomeTimeline(dataViewController);
     BOOL inPostInteractions =
         IsInHierarchyOfClass(dataViewController, @"T1PostInteractionsViewController");
     BOOL openedTweetFromProfile = context.inProfile || context.openedFromProfile;
@@ -108,7 +107,7 @@
 
 - (BOOL)shouldFilter {
     return self.hideWhoToFollow || self.hidePrompts || self.hideVerified ||
-           self.hideAITweets || self.hidePaidTweets || self.hideCustomFilter || self.hideQuoteTweets || self.hideRetweets || self.hideBlockedRetweets || self.mediaOnly ||
+           self.hideAITweets || self.hidePaidTweets || self.hideCustomFilter || self.hideQuoteTweets || self.hideRetweets || self.hideBlockedRetweets ||
            self.inConversation;
 }
 
@@ -145,7 +144,6 @@
            self.hidePaidTweets == other.hidePaidTweets &&
            self.hideCustomFilter == other.hideCustomFilter &&
            self.filterRulesHash == other.filterRulesHash &&
-           self.mediaOnly == other.mediaOnly &&
            (self.authorRepliedToUserIDs == other.authorRepliedToUserIDs ||
             [self.authorRepliedToUserIDs isEqualToSet:other.authorRepliedToUserIDs]);
 }

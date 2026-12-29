@@ -247,8 +247,7 @@ void prewarmWebCookiesIfNeeded(void) {
         haveCookieLogin = WebCookieLoginUserIDs.count > 0;
     }
 
-    if (!haveCookieLogin && !BHTNativeCreateTweetInterceptEnabled() &&
-        ![BHTSettings boolForKey:@"show_account_location"]) {
+    if (!haveCookieLogin && !BHTNativeCreateTweetInterceptEnabled()) {
         return;
     }
 

@@ -13,7 +13,6 @@
 // is built when its class names aren't known.
 
 // Defined in Hooks/Timeline.x
-extern NSString* BHTMediaProbeSummary(void);
 #import "Core/NFBFirstResponder.h"
 
 extern NSString* NFBHeaderDebugText(void);
@@ -46,7 +45,6 @@ extern NSString* NFBTweetSendDebugText(void);
 extern NSString* NFBLastCrashText(void);
 extern NSString* NFBCompactMediaDebugText(void);
 extern NSString* NFBGlassStyleDebugText(void);
-extern NSString* NFBVerticalTabBarDebugText(void);
 extern NSString* NFBReadabilityDebugText(void);
 extern NSArray<NSString*>* NFBRowLayoutClasses(void);
 extern CGFloat NFBLastMediaWidth(void);
@@ -587,7 +585,6 @@ static void DumpRowProbe(UIWindow* window, NSMutableString* out) {
     [out appendFormat:@"== COMPACT MEDIA ==%c%@ mediaWidth=%.1f%c", 10, NFBCompactMediaDebugText(), NFBLastMediaWidth(), 10];
     [out appendFormat:@"== GLASS ==%c%@%c", 10, NFBGlassStyleDebugText(), 10];
     [out appendFormat:@"== READABILITY ==%c%@%c", 10, NFBReadabilityDebugText(), 10];
-    [out appendFormat:@"== VERTICAL TAB BAR ==%c%@%c", 10, NFBVerticalTabBarDebugText(), 10];
     [out appendFormat:@"== CLICKER ==%c%@", 10, NFBClickerDebugText()];
     DumpCardRows(window, out);
     // The header (logo place and look), early so it is never cut off.
@@ -1013,7 +1010,6 @@ static void PerformDumpInto(UIWindow* window, NSMutableString* out) {
         DumpTexts(profilePage, 0, out);
     }
 
-    [out appendFormat:@"== TIMELINE ITEM PROBE ==%c%@%c", 10, BHTMediaProbeSummary(), 10];
 
     UIView* dash = FindViewOfController(window, @"DashHostingController");
     if (dash) {

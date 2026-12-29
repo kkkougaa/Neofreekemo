@@ -184,8 +184,6 @@
 "DISABLE_SENSITIVE_TWEET_WARNINGS_TITLE" = "Keine Warnungen wegen sensibler Inhalte";
 "SHOW_POLL_RESULTS_TITLE" = "Umfrageergebnisse vor dem Abstimmen anzeigen";
 "SHOW_POLL_RESULTS_DETAIL" = "Hängt die Ergebnisse vor deiner Abstimmung an die Antwortoptionen an, damit du siehst, wie andere abgestimmt haben.";
-"SHOW_ACCOUNT_LOCATION_TITLE" = "Account-Standort anzeigen";
-"SHOW_ACCOUNT_LOCATION_DETAIL" = "Zeigt im Tweet-Footer den Standort des Accounts an, der den Tweet gepostet hat.";
 "UPLOAD_FULL_HD_VIDEOS_TITLE" = "Videos in Full HD hochladen";
 "UPLOAD_FULL_HD_VIDEOS_DETAIL" = "Schaltet das Hochladen von Videos in 1080p frei.";
 "CUSTOM_SEND_SOUND_TITLE" = "Sendeton importieren";
@@ -319,12 +317,9 @@
 "CUSTOM_TAB_BAR_GRID_DETAIL" = "Tap a destination to add or remove it. Drag the bar below to reorder.";
 "CUSTOM_TAB_BAR_RESET_MESSAGE" = "Möchtest du die Navigationsleiste wirklich auf Standard zurücksetzen?";
 "REFRESH_PILL_TEXT" = "Post gesendet";
-"HIDE_QUICK_COMPOSE_TITLE" = "Schnell-Tweet ausblenden";
-"HIDE_QUICK_COMPOSE_DETAIL" = "Entfernt den Schnell-Tweet-Button aus der Navigationsleiste (nur bei Liquid Glass).";
 "MODERN_SETTINGS_PLACEHOLDER_TEXT" = "Hier gibt es noch nichts zu sehen.";
 "MODERN_SETTINGS_PLACEHOLDER_DETAIL_TEXT" = "Dieser Bereich kommt bald. Freu dich auf weitere NeoFreeBird-Funktionen!";
 "SOURCE_UNAVAILABLE" = "Quelle nicht verfügbar";
-"LOCATION_UNAVAILABLE" = "Standort nicht verfügbar";
 "CONTRIBUTOR_PAGE_SECTION_HEADER_TITLE" = "Mitwirkende";
 "PADLOCK_LOCKED_LABEL" = "Locked";
 "UNKNOWN_SOURCE" = "Unknown Source";
@@ -364,7 +359,6 @@
 "NSFW_MODE_TITLE" = "NSFW mode";
 "KEMO_PAGE_TITLE" = "kemo";
 "KEMO_PAGE_SUBTITLE" = "";
-"KEMO_MEDIA_ONLY_TITLE" = "Media tweets only";
 "KEMO_COMPACT_MEDIA_TITLE" = "Small media thumbnails";
 "KEMO_COMPACT_MEDIA_DETAIL" = "While NSFW mode is off, shows a tweet's photos, videos and link previews small. Several pictures scroll sideways. Tap to open them full size.";
 "KEMO_CUSTOM_THEME_TITLE" = "Custom theme colors";
@@ -414,22 +408,10 @@
 "KEMO_PAW_LOADING_TITLE" = "Paw prints for loading spinners";
 "KEMO_BOOKMARK_WIGGLE_TITLE" = "Bookmark icon wiggle";
 "KEMO_IMAGE_REVEAL_TITLE" = "Images fade in from a blur";
-"KEMO_RECENT_TWEETS_TITLE" = "Remember recently viewed tweets (last 30)";
-"KEMO_MENU_RECENT" = "Recently viewed";
-"KEMO_RECENT_EMPTY" = "Nothing here yet";
-"KEMO_RECENT_LIST_TITLE" = "Recently viewed tweets";
-"KEMO_HISTORY_TABS_TITLE" = "Tidy the history tabs (recent, likes, bookmarks)";
-
 "OPEN_ORIGINAL_X_TITLE" = "Open in X";
 
 "KEMO_MEDIA_PAGE_TITLE" = "Media";
-"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers, media-only, and the count badge";
-"KEMO_HISTORY_PAGE_TITLE" = "History";
-"KEMO_HISTORY_PAGE_SUBTITLE" = "Recently viewed, and keeping your place";
-"KEMO_HISTORY_TAB_TITLE" = "History";
-
-
-
+"KEMO_MEDIA_PAGE_SUBTITLE" = "Covers and the count badge";
 "KEMO_RETURN_READ_TITLE" = "Return to last read";
 "KEMO_RETURN_READ_DETAIL" = "Tap the status bar again within 10 seconds to jump back.";
 "KEMO_ACCOUNT_BUBBLES_TITLE" = "Account bubbles";

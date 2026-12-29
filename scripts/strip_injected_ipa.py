@@ -37,7 +37,7 @@ INJECTED_LOADS = {
 DYLIB_CMDS = {0xC, 0x80000018, 0x8000001F, 0x23}  # LOAD, LOAD_WEAK, REEXPORT, LAZY_LOAD
 
 
-def strip_loads(path):
+def strip_loads(path, names=INJECTED_LOADS):
     data = bytearray(open(path, "rb").read())
     magic, _, _, _, ncmds, sizeofcmds = struct.unpack_from("<IiiIII", data, 0)
     if magic != 0xFEEDFACF:
@@ -51,7 +51,7 @@ def strip_loads(path):
         if cmd in DYLIB_CMDS:
             name_off = struct.unpack_from("<I", blob, 8)[0]
             name = blob[name_off:].split(b"\0")[0].decode()
-            if name in INJECTED_LOADS:
+            if name in names:
                 removed.append(name)
                 continue
         keep.append(blob)

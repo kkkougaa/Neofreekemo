@@ -1,4 +1,5 @@
 #import "AppLifecycle.h"
+#import "Core/NFBFlex.h"
 #import "Core/NFBLaunchTimes.h"
 
 // MARK: - App Delegate hooks
@@ -13,7 +14,7 @@
 
     [BHTManager cleanCache];
     if ([BHTSettings boolForKey:@"flex_twitter"]) {
-        [[%c(FLEXManager) sharedManager] showExplorer];
+        NFBFlexShow();
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -67,7 +68,7 @@
     }
 
     if ([BHTSettings boolForKey:@"flex_twitter"]) {
-        [[%c(FLEXManager) sharedManager] showExplorer];
+        NFBFlexShow();
     }
 }
 

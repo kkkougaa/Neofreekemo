@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.240",
+  "subtitle": "NeoFreeBird version 7.3.241",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.240",
+      "subtitle": "NeoFreeBird version 7.3.241",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.240",
-          "buildVersion": "240",
-          "date": "2026-12-29T03:24:49Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.240/NeoFreeBird-Twitter-sideloaded_7.3.240_12.53.ipa",
-          "size": 293841560,
+          "version": "7.3.241",
+          "buildVersion": "241",
+          "date": "2026-12-29T03:32:43Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.241/NeoFreeBird-Twitter-sideloaded_7.3.241_12.53.ipa",
+          "size": 293845037,
           "minOSVersion": "15.0",
-          "localizedDescription": "트윗이 가끔 전화번호 추가나 일일 한도 오류로 막히던 문제를 고쳤어요. 안 쓰는 기능(미디어만 보기, 알림 밀어서 답글, 기록, 세로 탭바, 입력창 숨기기, 계정 위치)을 빼고, 디버그 도구는 켤 때만 불러와요."
+          "localizedDescription": "통합 모드의 팔로우 중 탭이 두 계정의 트윗을 함께 받아 시간순으로 합친 뒤 한 번에 보여줘요. B 계정 글이 도착하면 기다리지 않고 바로 표시해요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.240",
-      "versionDate": "2026-12-29T03:24:49Z",
-      "versionDescription": "트윗이 가끔 전화번호 추가나 일일 한도 오류로 막히던 문제를 고쳤어요. 안 쓰는 기능(미디어만 보기, 알림 밀어서 답글, 기록, 세로 탭바, 입력창 숨기기, 계정 위치)을 빼고, 디버그 도구는 켤 때만 불러와요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.240/NeoFreeBird-Twitter-sideloaded_7.3.240_12.53.ipa",
-      "size": 293841560
+      "version": "7.3.241",
+      "versionDate": "2026-12-29T03:32:43Z",
+      "versionDescription": "통합 모드의 팔로우 중 탭이 두 계정의 트윗을 함께 받아 시간순으로 합친 뒤 한 번에 보여줘요. B 계정 글이 도착하면 기다리지 않고 바로 표시해요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.241/NeoFreeBird-Twitter-sideloaded_7.3.241_12.53.ipa",
+      "size": 293845037
     }
   ]
 }

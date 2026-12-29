@@ -399,7 +399,7 @@ static CTLineRef ColoredLine(NSAttributedString* text, CGColorRef color) {
         NSAttributedString* reading = [[NSAttributedString alloc]
             initWithString:ruby[@"reading"]
                 attributes:@{NSFontAttributeName : rubyFont}];
-        CTLineRef rubyLine = ColoredLine(reading, cg);
+        CTLineRef rubyLine = ColoredLine(reading, resolved.CGColor);
         if (!rubyLine) {
             continue;
         }

@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.238",
+  "subtitle": "NeoFreeBird version 7.3.239",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.238",
+      "subtitle": "NeoFreeBird version 7.3.239",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.238",
-          "buildVersion": "238",
-          "date": "2026-12-29T03:04:48Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.238/NeoFreeBird-Twitter-sideloaded_7.3.238_12.53.ipa",
-          "size": 293889001,
+          "version": "7.3.239",
+          "buildVersion": "239",
+          "date": "2026-12-29T03:17:52Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.239/NeoFreeBird-Twitter-sideloaded_7.3.239_12.53.ipa",
+          "size": 293873038,
           "minOSVersion": "15.0",
-          "localizedDescription": "앱을 켤 때와 스크롤할 때 우리 기능이 더 가볍게 돌아요. 타임라인과 알림에 보이는 내용은 그대로예요."
+          "localizedDescription": "상단 로고 말풍선을 없애고 D-day와 노래 알림을 클리커 캐릭터로 옮겼어요. 로고 찾기, 키워드 강조, 트윗 배치도 더 가볍게 정리했어요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.238",
-      "versionDate": "2026-12-29T03:04:48Z",
-      "versionDescription": "앱을 켤 때와 스크롤할 때 우리 기능이 더 가볍게 돌아요. 타임라인과 알림에 보이는 내용은 그대로예요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.238/NeoFreeBird-Twitter-sideloaded_7.3.238_12.53.ipa",
-      "size": 293889001
+      "version": "7.3.239",
+      "versionDate": "2026-12-29T03:17:52Z",
+      "versionDescription": "상단 로고 말풍선을 없애고 D-day와 노래 알림을 클리커 캐릭터로 옮겼어요. 로고 찾기, 키워드 강조, 트윗 배치도 더 가볍게 정리했어요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.239/NeoFreeBird-Twitter-sideloaded_7.3.239_12.53.ipa",
+      "size": 293873038
     }
   ]
 }

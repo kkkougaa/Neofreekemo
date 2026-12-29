@@ -1,6 +1,6 @@
 {
   "name": "NeoFreeBird",
-  "subtitle": "NeoFreeBird version 7.3.237",
+  "subtitle": "NeoFreeBird version 7.3.238",
   "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
   "headerURL": "https://pbs.twimg.com/profile_banners/1878595268255297537/1755453861/1500x500",
   "website": "https://neofreebird.com",
@@ -14,7 +14,7 @@
       "name": "Twitter",
       "bundleIdentifier": "com.atebits.Tweetie2",
       "developerName": "actuallyaridan, orionblur, nyaathea",
-      "subtitle": "NeoFreeBird version 7.3.237",
+      "subtitle": "NeoFreeBird version 7.3.238",
       "localizedDescription": "NeoFreeBird, changed to look like the app before the rebrand.",
       "iconURL": "https://raw.githubusercontent.com/kkkougaa/Neofreekemo/refs/heads/v7/resources/sidestore_icon.png",
       "tintColor": "#1DA1F2",
@@ -28,13 +28,13 @@
       ],
       "versions": [
         {
-          "version": "7.3.237",
-          "buildVersion": "237",
-          "date": "2026-12-27T13:35:46Z",
-          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.237/NeoFreeBird-Twitter-sideloaded_7.3.237_12.53.ipa",
-          "size": 294317881,
+          "version": "7.3.238",
+          "buildVersion": "238",
+          "date": "2026-12-29T03:04:48Z",
+          "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.238/NeoFreeBird-Twitter-sideloaded_7.3.238_12.53.ipa",
+          "size": 293889001,
           "minOSVersion": "15.0",
-          "localizedDescription": "단축어 앱에서 NSFW 모드를 켜고 끄는 동작을 추가했어요. 앱을 열지 않아도 바뀌어요."
+          "localizedDescription": "앱을 켤 때와 스크롤할 때 우리 기능이 더 가볍게 돌아요. 타임라인과 알림에 보이는 내용은 그대로예요."
         }
       ],
       "appPermissions": {
@@ -68,11 +68,11 @@
           "NSUserTrackingUsageDescription": "This helps X show you more relevant ads."
         }
       },
-      "version": "7.3.237",
-      "versionDate": "2026-12-27T13:35:46Z",
-      "versionDescription": "단축어 앱에서 NSFW 모드를 켜고 끄는 동작을 추가했어요. 앱을 열지 않아도 바뀌어요.",
-      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.237/NeoFreeBird-Twitter-sideloaded_7.3.237_12.53.ipa",
-      "size": 294317881
+      "version": "7.3.238",
+      "versionDate": "2026-12-29T03:04:48Z",
+      "versionDescription": "앱을 켤 때와 스크롤할 때 우리 기능이 더 가볍게 돌아요. 타임라인과 알림에 보이는 내용은 그대로예요.",
+      "downloadURL": "https://github.com/kkkougaa/Neofreekemo/releases/download/v7.3.238/NeoFreeBird-Twitter-sideloaded_7.3.238_12.53.ipa",
+      "size": 293889001
     }
   ]
 }
